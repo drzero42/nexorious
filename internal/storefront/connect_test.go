@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -238,28 +236,25 @@ func TestConnectGOG(t *testing.T) {
 	})
 }
 
-// epicAccount is the account the fake legendary signs in as.
+// epicAccount is the account the fake Epic signs in as.
 var epicAccount = epictest.Account{DisplayName: "Player", AccountID: "acct"}
 
 func TestConnectEpicGamesStore(t *testing.T) {
 	ctx := context.Background()
-	epictest.Install(t, epicAccount)
 
 	for _, tc := range []struct {
 		name       string
-		workDir    string
 		code       string
 		want       error
 		wantReason string // the start of the message
 	}{
-		{name: "legendary not configured", workDir: "", code: epictest.CodeGood, want: ErrEpicGamesStoreNotConfigured, wantReason: "epic games store: legendary is not configured"},
-		{name: "no code", workDir: t.TempDir(), code: "", want: ErrEpicGamesStoreAuthCodeMissing, wantReason: "epic games store: auth code is required"},
-		{name: "legendary rejects the code", workDir: t.TempDir(), code: "secret-bad-code", want: ErrEpicGamesStoreSignInFailed, wantReason: "epic: legendary rejected the auth code: [EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.oauth.authorization_code_not_found"},
+		{name: "no code", code: "", want: ErrEpicGamesStoreAuthCodeMissing, wantReason: "epic games store: auth code is required"},
+		{name: "Epic refuses the code", code: "secret-bad-code", want: ErrEpicGamesStoreSignInFailed, wantReason: "epic: the authorization code was not accepted: "},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			userID := seedUser(t)
-			conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(tc.workDir)})
+			conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epictest.Serve(t, epicAccount).Client()})
 			_, err := conns.ConnectEpicGamesStore(ctx, userID, tc.code)
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
@@ -276,36 +271,25 @@ func TestConnectEpicGamesStore(t *testing.T) {
 		})
 	}
 
-	// A sign-in that fails on the server's side is not the code's fault, so it
-	// is not a rejection (#1528).
-	for _, tc := range []struct {
-		name, code string
-		noPath     bool
-	}{
-		{name: "legendary missing", code: epictest.CodeGood, noPath: true},
-		{name: "legendary crashes", code: epictest.CodeCrash}, // #1532
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			truncateAllTables(t)
-			if tc.noPath {
-				t.Setenv("PATH", t.TempDir())
-			}
-			userID := seedUser(t)
-			conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
-			_, err := conns.ConnectEpicGamesStore(ctx, userID, tc.code)
-			if !errors.Is(err, ErrEpicGamesStoreSignInBroken) || errors.Is(err, ErrEpicGamesStoreSignInFailed) {
-				t.Fatalf("err = %v, want only %v", err, ErrEpicGamesStoreSignInBroken)
-			}
-			if connected(t, conns, userID, "epic-games-store") {
-				t.Error("a failed sign-in was stored")
-			}
-		})
-	}
-
-	t.Run("stores legendary's snapshot", func(t *testing.T) {
+	// A sign-in that fails for another reason than the code is not the code's
+	// fault, so it is not a rejection (#1528).
+	t.Run("an answer that is not Epic's", func(t *testing.T) {
 		truncateAllTables(t)
 		userID := seedUser(t)
-		conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
+		conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epictest.Serve(t, epicAccount).Client()})
+		_, err := conns.ConnectEpicGamesStore(ctx, userID, epictest.CodeBroken)
+		if !errors.Is(err, ErrEpicGamesStoreSignInBroken) || errors.Is(err, ErrEpicGamesStoreSignInFailed) {
+			t.Fatalf("err = %v, want only %v", err, ErrEpicGamesStoreSignInBroken)
+		}
+		if connected(t, conns, userID, "epic-games-store") {
+			t.Error("a failed sign-in was stored")
+		}
+	})
+
+	t.Run("stores Epic's sign-in", func(t *testing.T) {
+		truncateAllTables(t)
+		userID := seedUser(t)
+		conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epictest.Serve(t, epicAccount).Client()})
 		displayName, err := conns.ConnectEpicGamesStore(ctx, userID, epictest.CodeGood)
 		if err != nil {
 			t.Fatal(err)
@@ -313,45 +297,9 @@ func TestConnectEpicGamesStore(t *testing.T) {
 		if displayName != epicAccount.DisplayName {
 			t.Errorf("display name = %q, want %q", displayName, epicAccount.DisplayName)
 		}
-		snapshot := loadedAs[map[string]string](t, conns, userID, "epic-games-store")
-		if !strings.Contains(snapshot["user.json"], `"displayName":"`+epicAccount.DisplayName+`"`) {
-			t.Errorf("stored snapshot %v, want legendary's user.json", snapshot)
-		}
-	})
-}
-
-func TestDisconnectEpicGamesStore(t *testing.T) {
-	ctx := context.Background()
-
-	t.Run("removes the sign-in and the legacy legendary directory", func(t *testing.T) {
-		truncateAllTables(t)
-		userID := seedUser(t)
-		workDir := t.TempDir()
-		conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(workDir)})
-		if err := conns.Store(ctx, userID, "epic-games-store", map[string]string{"user.json": "{}"}); err != nil {
-			t.Fatal(err)
-		}
-		legacyDir := filepath.Join(workDir, userID)
-		if err := os.MkdirAll(legacyDir, 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := conns.DisconnectEpicGamesStore(ctx, userID); err != nil {
-			t.Fatal(err)
-		}
-		if connected(t, conns, userID, "epic-games-store") {
-			t.Error("the sign-in is still stored")
-		}
-		if _, err := os.Stat(legacyDir); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("legacy dir still there (stat err %v)", err)
-		}
-	})
-
-	t.Run("a cleanup failure is only logged", func(t *testing.T) {
-		truncateAllTables(t)
-		conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
-		// Cleanup refuses a user id that is not a single safe path element.
-		if err := conns.DisconnectEpicGamesStore(ctx, "../escape"); err != nil {
-			t.Fatalf("err = %v, want the disconnect to succeed", err)
+		stored := loadedAs[epicgamesstoresvc.SignIn](t, conns, userID, "epic-games-store")
+		if stored.RefreshToken != epictest.RefreshGood || stored.DisplayName != epicAccount.DisplayName || stored.AccountID != epicAccount.AccountID {
+			t.Errorf("stored %v, want Epic's sign-in for the account", stored)
 		}
 	})
 }

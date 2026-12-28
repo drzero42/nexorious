@@ -5,17 +5,7 @@ sidebar:
 
 # Storefront sync
 
-## Epic Games Store sync
-
-Most storefront syncs need nothing from you as the operator — each user supplies their own credentials from their profile, and Nexorious talks to the store's API directly. **Epic is the exception:** it works through the `legendary` command-line tool (from the legendary-gl project), so `legendary` has to be available to the server, and you point Nexorious at a writable directory for its temporary files with `LEGENDARY_WORK_DIR`. While `LEGENDARY_WORK_DIR` is unset, Epic sync is disabled and users can't connect an Epic account: the sync pages show Epic as unavailable on this server, and users' scheduled Epic syncs pause until it is set again.
-
-Getting `legendary` in place depends on how you deploy:
-
-- **Official container image** — `legendary` is already bundled in the image, so there's nothing to install. Just set `LEGENDARY_WORK_DIR` to a writable path. The provided `deploy/docker/docker-compose.yml` already does this (it sets `LEGENDARY_WORK_DIR` and mounts a volume for it), so Epic sync works out of the box there.
-- **Single binary / from source** — install `legendary` (the legendary-gl package) on the host yourself, so the `legendary` command is on the server's `PATH`, then set `LEGENDARY_WORK_DIR`.
-- **Native package (`.deb`/`.rpm`)** — `legendary` is **not** bundled in the packages (it is a pip tool with no distro package). Install it yourself (`pipx install legendary-gl` or `pip install --user legendary-gl`) so `legendary` is on the service's `PATH`, then set `LEGENDARY_WORK_DIR`. Epic sync degrades gracefully — everything else works — while it is absent.
-
-Either way, point `LEGENDARY_WORK_DIR` at a writable directory and restart the server. It doesn't need to persist: the Epic sign-in is stored (encrypted) in the database, and the directory only holds files while a sign-in or sync runs. Steam, PlayStation, GOG, and Humble Bundle sync have no such requirement.
+Most storefront syncs need nothing from you as the operator: each user supplies their own credentials from their profile, and Nexorious talks to the store's own services directly. **Amazon Games is the exception.**
 
 ## Amazon Games sync
 

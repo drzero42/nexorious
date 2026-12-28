@@ -20,7 +20,6 @@ import {
   DisconnectDialog,
   HandoffControls,
   helpMarkup,
-  UnavailableNotice,
   UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -44,7 +43,6 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.EPIC_GAMES_STORE);
-  // A store this server cannot sync (no legendary) shows a notice instead.
   const { status, showForm, signInError } = state;
 
   const {
@@ -78,8 +76,6 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
   const markup = helpMarkup();
   const authCodeField = register('authCode');
 
-  // Offered wherever a sign-in is stored: connected, or with legendary
-  // missing from the server.
   const disconnectButton = (
     <DisconnectDialog
       serviceLabel={service}
@@ -110,10 +106,7 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
         </div>
       </CardHeader>
       <CardContent>
-        {status === 'unavailable' ? (
-          // A sign-in stored before the store became unavailable can still be removed.
-          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
-        ) : !showForm ? (
+        {!showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {playtimeNote}

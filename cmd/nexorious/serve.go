@@ -270,16 +270,10 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	lifecycle := joblifecycle.New(db, txRiverClient)
 	tasks.RegisterLifecycleKinds(lifecycle)
 
-	epicClient := epicgamesstoresvc.NewClient(cfg.LegendaryWorkDir)
-	// A sign-in or sync interrupted by a crash leaves its session directory,
-	// with the user's Epic credentials, behind (#1387).
-	if n := epicClient.RemoveStaleSessions(ctx, epicgamesstoresvc.StaleSessionAge); n > 0 {
-		slog.InfoContext(ctx, "epic: removed session directories left by an earlier crash", "count", n)
-	}
 	steamClient := newSteamClient(cfg, db, steamsvc.Options{})
 	connections := storefront.NewConnections(db, encrypter, storefront.Clients{
 		Steam:          steamClient,
-		Epic:           epicClient,
+		Epic:           epicgamesstoresvc.NewClient(),
 		Amazon:         amazongamessvc.NewClient(),
 		GOG:            gogsvc.NewClient(),
 		ItchIO:         itchiosvc.NewClient(),

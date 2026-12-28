@@ -14,21 +14,13 @@
 //     decodes it, through that one type, so a field connect starts storing
 //     survives a sync's refresh. Unknown fields in older rows are ignored on
 //     decode.
-//   - Epic Games Store and Amazon Games store an opaque value the service
-//     package owns: legendary's sign-in files and nile's user data. This
-//     package stores and loads them unchanged. Which of legendary's files are
-//     the sign-in is the Epic package's call (SplitSnapshot): user.json alone.
-//
-// legendary's per-game metadata cache is kept apart from the sign-in, in
-// epic_metadata_cache (epic_metadata_cache.go), unencrypted, one row per file:
-// it is public catalog data and on a large library tens of megabytes. This
-// package is its only writer (guard_test.go). A sync loads it, and writes the
-// files a run changed in statements of a bounded size; disconnecting removes
-// it, reconnecting keeps it, and the admin reset removes every user's
-// (DeleteAllEpicMetadataCaches). An Epic sign-in stored before #1722 holds
-// legendary's whole directory: the first sync moves its metadata files into
-// the cache, replacing rows of the same name, before legendary runs, and then
-// stores the sign-in as user.json alone.
+//   - Epic Games Store stores Epic's own sign-in as go-epicgames gives it
+//     (the Epic package's SignIn), decoded through that one type. A value
+//     stored by a version that synced through legendary decodes to a sign-in
+//     without a refresh token, which a sync fails as a credentials error, so
+//     the user is asked to reconnect.
+//   - Amazon Games stores an opaque value the service package owns: nile's
+//     user data. This package stores and loads it unchanged.
 //
 // The admin reset deletes every user's sync config row, and every Connection
 // stored on it with it (DeleteAllSyncConfigs).
@@ -51,16 +43,15 @@
 // decode or a log line, so the sync config routes report it for every
 // storefront at the cost of their one query.
 //
-// The registry knows which storefronts this server cannot reach: Epic Games
-// Store without legendary, Amazon Games without nile. Disabled reports it;
+// The registry knows which storefronts this server cannot reach: Amazon Games
+// without nile. Disabled reports it;
 // Status then reports only whether a sign-in is stored, so it can be
 // removed. A sync may start only for a storefront that is reachable and has a
 // sign-in stored: CanSync checks that for the sync route, and Schedulable
-// returns the scheduler's rows that pass it, read without their sign-ins. Two
-// storefronts tear down more on disconnect, best effort:
-// DisconnectEpicGamesStore removes the legendary files older versions left on
-// disk, and DisconnectAmazonGames signs the removed sign-in's device out of
-// Amazon in the background.
+// returns the scheduler's rows that pass it, read without their sign-ins. One
+// storefront tears down more on disconnect, best effort:
+// DisconnectAmazonGames signs the removed sign-in's device out of Amazon in
+// the background.
 //
 // Steam's Connection may hold a second, optional sign-in, the store sign-in
 // (steam_store.go, #2081): the refresh token its Owned extras are read with.

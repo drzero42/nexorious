@@ -54,3 +54,14 @@ This amends "the module stores and loads them unchanged" for Epic. Epic's stored
 - **Compare-before-write compares a hash.** The save of a refreshed sign-in and `RecordCredentialsFailure` compare a SHA-256 of the ciphertext the database computes with one computed in Go, so no query sends a stored ciphertext back. This holds for every storefront. Saving a store's sync settings (`HandleUpdateConfig`) names only the columns its upsert writes, so it does not send the sign-in back either.
 
 Older versions read a sign-in without `metadata/` and refetch the metadata, so a rollback leaves every stored sign-in readable.
+
+## Update: Epic's sign-in is typed and its metadata cache is gone (#2082)
+
+This amends the stored shape for Epic and withdraws the update above. Epic sync no longer runs legendary: it asks Epic through the Go library `go-epicgames` ([ADR 0025](0025-storefront-clients-live-in-their-own-repositories.md)).
+
+- **The stored sign-in is the library's sign-in**, Epic's own answer to a sign-in or a renewal, stored as the Epic package's `SignIn` type. The reason for not typing it is gone: there is no tool whose files the value must carry. A sync that had to renew the sign-in stores the new one before it goes on.
+- **`epic_metadata_cache` is dropped.** A sync reads the library from Epic each time and keeps nothing between runs, so the module no longer writes that table and the guard no longer names it.
+- **A sign-in stored before the switch is not converted.** It decodes to a sign-in without a refresh token, which a sync reports as an ordinary credentials failure: the user connects Epic again, once.
+- **Epic has no disconnect of its own.** With no legendary files to remove, it uses the common one (`DisconnectEpicGamesStore` is gone), and Epic can no longer be disabled on a server: it needs nothing installed.
+
+A rollback to a version that ran legendary cannot read the new sign-in, so Epic sync fails there until the user connects again. Only Amazon's nile user data is still opaque.

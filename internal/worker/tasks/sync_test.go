@@ -163,7 +163,7 @@ func TestDispatchSync_FailsJob(t *testing.T) {
 			},
 		},
 		{
-			name:       "epic_not_configured",
+			name:       "epic_credentials_error",
 			storefront: "epic-games-store",
 			withConfig: true,
 			factory:    credErrFactory,

@@ -3,10 +3,8 @@ package storefront
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -22,7 +20,7 @@ import (
 
 // Clients are the storefront service clients Connections reaches the
 // storefronts through. They are passed in so tests can stand fakes in for the
-// third parties; Epic's also needs LEGENDARY_WORK_DIR.
+// third parties.
 type Clients struct {
 	Steam            SteamClient
 	PlayStationStore PlayStationStoreClient
@@ -79,7 +77,7 @@ func (d definition) reachableBy(c *Connections) bool {
 var definitions = []definition{
 	{slug: "steam", adapter: steamAdapter, account: steamAccount, storeLinks: &storeLinks{url: steamStoreURL, resolver: steamResolver}, igdbSource: igdb.SourceSteam},
 	{slug: "playstation-store", adapter: playStationStoreAdapter, account: playStationStoreAccount, storeLinks: &storeLinks{url: playStationStoreURL, resolver: playStationStoreResolver}, igdbSource: igdb.SourcePlayStationStoreUS, looseStoreIDs: true},
-	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured, unreachable: ErrEpicGamesStoreNotConfigured, igdbSource: igdb.SourceEpicGamesStore},
+	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, igdbSource: igdb.SourceEpicGamesStore},
 	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}, igdbSource: igdb.SourceGOG},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
 	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},
@@ -231,79 +229,18 @@ func humbleBundleAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 }
 
 func epicGamesStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {
-	stored, err := decode[map[string]string](s.plaintext)
+	stored, err := decode[epicgamesstoresvc.SignIn](s.plaintext)
 	if err != nil {
 		return nil, err
 	}
-	return &epicGamesStoreLibrary{s: s, stored: stored}, nil
-}
-
-// epicGamesStoreLibrary loads the user's Epic metadata cache before each
-// library fetch and hands it, with the stored sign-in, to the Epic adapter.
-// GetOwnedExtras asks the adapter of the last GetLibrary.
-type epicGamesStoreLibrary struct {
-	s      *signIn
-	stored map[string]string
-	// fetched is the adapter of the last GetLibrary, nil before one ran.
-	fetched *epicgamesstoresvc.Adapter
-}
-
-// errEpicExtrasNotFetched is GetOwnedExtras' error before any GetLibrary.
-var errEpicExtrasNotFetched = errors.New("epic: owned extras not listed: the library was not fetched")
-
-// GetOwnedExtras implements storefrontadapter.ExtraLister: the Owned extras
-// of the last GetLibrary, or an error when it did not complete.
-func (l *epicGamesStoreLibrary) GetOwnedExtras(ctx context.Context) ([]storefrontadapter.OwnedExtra, error) {
-	if l.fetched == nil {
-		return nil, errEpicExtrasNotFetched
-	}
-	return l.fetched.GetOwnedExtras(ctx)
-}
-
-// GetLibrary implements storefrontadapter.Adapter. A sign-in stored before
-// #1722 holds legendary's whole snapshot: before legendary runs, its metadata
-// files are written to the cache, replacing rows of the same name, and then
-// the sign-in is stored as user.json alone, under the usual compare-before-
-// write rule.
-func (l *epicGamesStoreLibrary) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
-	l.fetched = nil
-	db := l.s.stored.conns.db
-	signInFiles, storedCache, legacy := epicgamesstoresvc.SplitSnapshot(l.stored)
-	cache, err := loadEpicMetadataCache(ctx, db, l.s.userID)
-	if err != nil {
-		return err
-	}
-	if legacy {
-		if err := saveEpicMetadataCache(ctx, db, l.s.userID, epicgamesstoresvc.CacheChanges{Written: storedCache}); err != nil {
+	onSignIn := func(renewed epicgamesstoresvc.SignIn) error {
+		plain, err := json.Marshal(renewed) //nolint:gosec // marshaled only to be encrypted before storage; never logged or returned
+		if err != nil {
 			return err
 		}
-		maps.Copy(cache, storedCache)
-		if err := l.s.save(marshalEpicSignIn(signInFiles)); err != nil {
-			return err
-		}
-		l.stored = signInFiles
+		return s.save(plain)
 	}
-	// Cache writes run detached from the sync's cancellation, like the
-	// sign-in's (signIn.save): a capture taken before a cancel is still
-	// worth keeping. They take the factory's context, as signIn.save does.
-	detached := context.WithoutCancel(l.s.ctx)
-	metadata := epicgamesstoresvc.MetadataCache{
-		Files: cache,
-		Save: func(changes epicgamesstoresvc.CacheChanges) error {
-			return saveEpicMetadataCache(detached, db, l.s.userID, changes)
-		},
-	}
-	onSignIn := func(signIn map[string]string) error {
-		return l.s.save(marshalEpicSignIn(signIn))
-	}
-	l.fetched = epicgamesstoresvc.NewAdapter(l.s.clients.Epic, l.s.userID, metadata, signInFiles, onSignIn)
-	return l.fetched.GetLibrary(ctx, batchSize, onBatch)
-}
-
-// marshalEpicSignIn encodes an Epic sign-in for storage.
-func marshalEpicSignIn(signIn map[string]string) []byte {
-	plain, _ := json.Marshal(signIn) //nolint:errcheck,gosec // marshaling a map[string]string cannot fail; encrypted before storage, never logged
-	return plain
+	return epicgamesstoresvc.NewAdapter(s.clients.Epic, s.userID, stored, onSignIn), nil
 }
 
 func amazonGamesAdapter(s *signIn) (storefrontadapter.Adapter, error) {

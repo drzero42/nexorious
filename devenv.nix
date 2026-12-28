@@ -38,7 +38,6 @@ in
     # Read by ui/frontend/vite.config.ts: Vite proxies the API to this worktree's server.
     API_TARGET = "http://localhost:${toString config.processes.nexorious.ports.http.value}";
     OTEL_LGTM_IMAGE = otelLgtmImage;
-    LEGENDARY_WORK_DIR = "${root}/.legendary-work";
   };
 
   # https://devenv.sh/packages/
@@ -49,7 +48,6 @@ in
     golangci-lint
     imagemagick
     jq
-    legendary-gl
     librsvg
     (callPackage ./nix/nile-patched.nix { })
     nodejs_26

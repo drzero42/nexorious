@@ -1,7 +1,8 @@
 # Epic Games Store library sync: research
 
-What the Epic Games Store sync reads from `legendary list --json`, the library it lists through
-the legendary CLI. [Games, extras and apps](#games-extras-and-apps) covers telling the games in
+What the Epic Games Store sync read from `legendary list --json` when it listed the library
+through the legendary CLI; it now reads Epic's services directly, and the catalog categories
+below are the same there. [Games, extras and apps](#games-extras-and-apps) covers telling the games in
 the library from the apps and extras listed with them.
 
 Markers used below:

@@ -47,8 +47,8 @@ RUN CGO_ENABLED=0 GOOS=linux \
       ./cmd/nexctl
 
 # ─── Shared runtime layer (defined exactly once) ─────────────────────────────
-# legendary (Epic) and nile (Amazon Games) are the storefront CLIs the sync
-# adapters run. nile has no PyPI release: its tagged source is installed with
+# nile (Amazon Games) is the storefront CLI the sync adapter runs. It has no
+# PyPI release: its tagged source is installed with
 # its icon folder removed, because setuptools refuses a flat layout with two
 # top-level folders ("Multiple top-level packages discovered: nile, assets").
 # One patch is applied: nile 1.2.0 checks a library page's HTTP status only
@@ -56,37 +56,29 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # last page is accepted and a partial library written as complete. The patch
 # moves that check ahead of reading the page (deploy/docker/nile/).
 #
-# Renovate bumps LEGENDARY_VERSION and NILE_VERSION, and both are installed
-# only if they match the sha256 pinned next to them. A legendary bump also
-# runs deploy/docker/legendary/update-sha256.sh, which rewrites
-# LEGENDARY_SHA256 (its wheel on PyPI). A nile bump also runs
+# Renovate bumps NILE_VERSION, and nile is installed only if it matches the
+# sha256 pinned next to it. A nile bump also runs
 # deploy/docker/nile/update-sha256.sh, which rewrites NILE_SHA256 and the
 # install block in docs/admin/storefront-sync.md; a nile release the patch no longer
 # applies to fails the build, so check whether upstream fixed the bug.
 #
-# legendary and nile are GPL-3.0, and the image ships a modified nile, so
-# THIRD-PARTY.md and the nile patch go into /usr/share/doc/nexorious/ next to
-# them: they say what was modified and where the complete source is. The
-# licenses' own texts come with each package's dist-info.
+# nile is GPL-3.0, and the image ships a modified nile, so THIRD-PARTY.md and
+# the nile patch go into /usr/share/doc/nexorious/ next to it: they say what
+# was modified and where the complete source is. The license's own text comes
+# with the package's dist-info.
 FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime-base
-# renovate: datasource=pypi depName=legendary-gl
-ARG LEGENDARY_VERSION=0.21.1
-ARG LEGENDARY_SHA256=e1beedfaaed45ab372b7af047c092723f62a69e65666d81ffe654c61fac09e9c
 # renovate: datasource=github-releases depName=imLinguin/nile extractVersion=^v(?<version>.*)$
 ARG NILE_VERSION=1.2.0
 ARG NILE_SHA256=a06dd595248f0b4bf8fccf2b14a534391c94b810f725b6bbeaca92bc3ac2673d
 LABEL org.opencontainers.image.source="https://github.com/drzero42/nexorious" \
-      org.opencontainers.image.licenses="MIT AND GPL-3.0-or-later AND GPL-3.0-only"
+      org.opencontainers.image.licenses="MIT AND GPL-3.0-only"
 COPY LICENSE THIRD-PARTY.md /usr/share/doc/nexorious/
 COPY deploy/docker/nile/library-status.patch /usr/share/doc/nexorious/nile-library-status.patch
 RUN apk add --no-cache \
       ca-certificates tini \
-      python3 py3-requests py3-filelock \
-      py3-protobuf py3-pycryptodome py3-pycryptodomex py3-zstandard py3-json5 py3-platformdirs \
+      python3 py3-requests \
+      py3-protobuf py3-pycryptodome py3-zstandard py3-json5 py3-platformdirs \
  && apk add --no-cache --virtual .pip-tmp py3-pip py3-setuptools patch \
- && echo "legendary-gl==${LEGENDARY_VERSION} --hash=sha256:${LEGENDARY_SHA256}" > /tmp/legendary.txt \
- && pip install --no-cache-dir --break-system-packages --no-deps --require-hashes -r /tmp/legendary.txt \
- && rm /tmp/legendary.txt \
  && wget -qO /tmp/nile.tar.gz "https://github.com/imLinguin/nile/archive/refs/tags/v${NILE_VERSION}.tar.gz" \
  && echo "${NILE_SHA256}  /tmp/nile.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/nile.tar.gz -C /tmp \
@@ -101,9 +93,9 @@ WORKDIR /app
 RUN mkdir -p /app/storage/backups && chown -R nexorious:nexorious /app
 USER nexorious
 EXPOSE 8000
-# tini runs as PID 1: it reaps the processes orphaned in the container (each
-# legendary run leaves a multiprocessing helper behind, #1724) and forwards
-# signals to the server, so SIGTERM still drains River jobs.
+# tini runs as PID 1: it reaps the processes orphaned in the container (a
+# storefront CLI's helpers can outlive its run, #1724) and forwards signals to
+# the server, so SIGTERM still drains River jobs.
 ENTRYPOINT ["/sbin/tini", "--", "/app/nexorious"]
 CMD ["serve"]
 

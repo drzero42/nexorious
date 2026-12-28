@@ -164,7 +164,6 @@ var (
 	SessionCookieFormat          = define("session_cookie_format", http.StatusBadRequest, "session_cookie must be the ory_session_ cookie as name=value")
 	HumbleUnreachable            = define("humble_unreachable", http.StatusBadGateway, "could not reach Humble Bundle")
 	AuthCodeRequired             = define("auth_code_required", http.StatusBadRequest, "auth_code is required")
-	EpicNotConfigured            = define("epic_not_configured", http.StatusServiceUnavailable, "Epic sync not configured (LEGENDARY_WORK_DIR unset)")
 	EpicSignInFailed             = define("epic_sign_in_failed", http.StatusBadRequest, "epic auth failed")
 	EpicSignInBroken             = define("epic_sign_in_broken", http.StatusInternalServerError, "Epic sign-in failed on the server; see the server log")
 	GOGSignInFailed              = define("gog_sign_in_failed", http.StatusBadRequest, "gog auth failed")

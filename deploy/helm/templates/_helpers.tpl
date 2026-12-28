@@ -502,27 +502,6 @@ so the loader sees the mutated values.
 {{- end }}
 
 {{/*
-Inject legendary persistence entry and LEGENDARY_WORK_DIR env var when
-nexorious.legendaryWorkDir is set. Call this BEFORE bjw-s.common.loader.all
-so the loader sees the injected values.
-*/}}
-{{- define "nexorious.injectLegendaryIfEnabled" -}}
-{{- if .Values.nexorious.legendaryWorkDir -}}
-  {{- $_ := set .Values.persistence "legendary" (dict
-      "enabled"        true
-      "type"           "emptyDir"
-      "advancedMounts" (dict
-        "nexorious" (dict
-          "main" (list (dict "path" .Values.nexorious.legendaryWorkDir))
-        )
-      )
-  ) -}}
-  {{- $_ = set .Values.controllers.nexorious.containers.main.env
-      "LEGENDARY_WORK_DIR" .Values.nexorious.legendaryWorkDir -}}
-{{- end -}}
-{{- end }}
-
-{{/*
 Annotate the nexorious controller for Stakater Reloader when
 nexorious.reloader is true (the default). Reloader then restarts the pod
 whenever a Secret or ConfigMap referenced by the Deployment changes —
@@ -573,7 +552,7 @@ PVC's directory underneath it, and the backup fails, lands where main can't
 see it, or leaves the cover art out. A persistence entry whose
 `advancedMounts.nexorious.main` has such a path gets the same mount under
 `advancedMounts.nexorious.migrate`, unless migrate already mounts that path.
-Mounts elsewhere (e.g. /var/lib/legendary) are not copied.
+Mounts elsewhere are not copied.
 
 Refuses to render when main and migrate set STORAGE_PATH or BACKUP_PATH
 differently: the backup must use main's paths. Call BEFORE

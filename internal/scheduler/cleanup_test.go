@@ -588,8 +588,8 @@ func TestCheckPendingSyncs_ManualFrequency_Skipped(t *testing.T) {
 }
 
 // TestCheckPendingSyncs_SkipsStoresThatCannotSync checks that a due store
-// with no stored sign-in, or one this server cannot reach (Epic Games Store
-// with no legendary), gets no Job and keeps its frequency (#1488).
+// with no stored sign-in, or one this server cannot reach (Amazon Games with
+// no nile), gets no Job and keeps its frequency (#1488).
 func TestCheckPendingSyncs_SkipsStoresThatCannotSync(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
@@ -600,7 +600,7 @@ func TestCheckPendingSyncs_SkipsStoresThatCannotSync(t *testing.T) {
 		creds      *string
 	}{
 		{"steam", nil},
-		{"epic-games-store", new("stored")},
+		{"amazon-games", new("stored")},
 	} {
 		if _, err := testDB.NewRaw(
 			`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency)

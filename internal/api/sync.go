@@ -180,7 +180,7 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.GET("/playstation-store/connection", h.getConnection("playstation-store"))
 	g.DELETE("/playstation-store/connection", h.disconnect("playstation-store"))
 	g.PUT("/epic-games-store/connection", h.HandleEpicGamesStoreConnect)
-	g.DELETE("/epic-games-store/connection", h.HandleEpicGamesStoreDisconnect)
+	g.DELETE("/epic-games-store/connection", h.disconnect("epic-games-store"))
 	g.GET("/epic-games-store/connection", h.getConnection("epic-games-store"))
 	g.PUT("/gog/connection", h.HandleGOGConnect)
 	g.GET("/gog/connection", h.getConnection("gog"))
@@ -224,8 +224,8 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 
 // disconnect is DELETE /sync/<sf>/connection for a storefront whose
 // disconnect only forgets the stored sign-in, and answers 204. Storefronts
-// that need extra teardown (Epic's legendary cleanup, Amazon's device
-// sign-out) have their own disconnect instead.
+// that need extra teardown (Amazon's device sign-out) have their own
+// disconnect instead.
 func (h *SyncHandler) disconnect(sf string) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		userID := auth.UserIDFromContext(c)
@@ -400,8 +400,6 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	// A disconnect between this check and the Job fails the sync as a
 	// credentials failure, as before the check.
 	switch err := h.connections.CanSync(c.Request().Context(), userID, sf); {
-	case errors.Is(err, storefront.ErrEpicGamesStoreNotConfigured):
-		return apierror.New(apierror.EpicNotConfigured)
 	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
 		return apierror.New(apierror.AmazonNotInstalled)
 	case errors.Is(err, storefront.ErrNotConnected):
@@ -622,15 +620,10 @@ func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 	return c.JSON(http.StatusOK, connectedResponse(""))
 }
 
-// HandleEpicGamesStoreConnect exchanges an Epic auth code via legendary and stores the
-// resulting legendary sign-in in the DB.
+// HandleEpicGamesStoreConnect exchanges an Epic auth code for Epic's sign-in
+// and stores it in the DB.
 func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	// Checked before the body, so an unconfigured server answers 503 to any
-	// request.
-	if !h.connections.EpicGamesStoreConfigured() {
-		return apierror.New(apierror.EpicNotConfigured)
-	}
 
 	var body struct {
 		AuthCode string `json:"auth_code"`
@@ -641,17 +634,15 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 
 	displayName, err := h.connections.ConnectEpicGamesStore(c.Request().Context(), userID, body.AuthCode)
 	switch {
-	case errors.Is(err, storefront.ErrEpicGamesStoreNotConfigured):
-		return apierror.New(apierror.EpicNotConfigured)
 	case errors.Is(err, storefront.ErrEpicGamesStoreAuthCodeMissing):
 		return apierror.New(apierror.AuthCodeRequired)
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInFailed):
-		// legendary's reason is logged, not echoed (#1528).
+		// Epic's reason is logged, not echoed (#1528).
 		slog.WarnContext(c.Request().Context(), "epic: sign-in failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
 		return apierror.New(apierror.EpicSignInFailed)
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken) && c.Request().Context().Err() != nil:
-		// The client went away mid-sign-in and legendary was stopped with it;
-		// nobody reads the answer, which is a 4xx so it never counts as a fault.
+		// The client went away mid-sign-in and the request to Epic ended with
+		// it; nobody reads the answer, which is a 4xx so it never counts as a fault.
 		slog.InfoContext(c.Request().Context(), "epic: sign-in abandoned", logging.KeyErr, err, logging.KeySource, "epic-games-store")
 		return echo.NewHTTPError(http.StatusRequestTimeout, "Epic sign-in was cancelled")
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken):
@@ -663,18 +654,6 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, connectedResponse(displayName))
-}
-
-// HandleEpicGamesStoreDisconnect clears the user's Epic credentials and metadata cache, and
-// removes any legendary files older versions left on disk. A failure to remove
-// those is logged but still answers 204.
-func (h *SyncHandler) HandleEpicGamesStoreDisconnect(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if err := h.connections.DisconnectEpicGamesStore(c.Request().Context(), userID); err != nil {
-		slog.ErrorContext(c.Request().Context(), "sync: epic disconnect failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect Epic")
-	}
-	return c.NoContent(http.StatusNoContent)
 }
 
 // HandleAmazonGamesLoginStart is POST /sync/amazon-games/connection/login: it

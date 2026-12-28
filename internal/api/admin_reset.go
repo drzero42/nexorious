@@ -62,9 +62,6 @@ func (h *AdminResetHandler) HandleReset(c *echo.Context) error {
 		if err := dlcimport.DeleteForAllUsers(ctx, tx); err != nil {
 			return err
 		}
-		if err := storefront.DeleteAllEpicMetadataCaches(ctx, tx); err != nil {
-			return err
-		}
 		// Non-admin users, with everything that cascades from them.
 		if _, err := tx.NewRaw("DELETE FROM users WHERE NOT is_admin").Exec(ctx); err != nil {
 			return err

@@ -82,7 +82,7 @@ var (
 	// 5202), and the sync cannot work until Nexorious is updated.
 	NintendoAPIKeyChanged = define("nintendo_api_key_changed")
 	// storefrontadapter.ErrRateLimited in an Epic Games Store sync: Epic kept
-	// rate-limiting legendary after every retry.
+	// rate-limiting the sync for as long as it waits.
 	EpicRateLimited = define("epic_rate_limited")
 	// storefrontadapter.ErrNameLookup in an Epic Games Store sync: DNS did not
 	// answer for one of Epic's servers, or refused to.

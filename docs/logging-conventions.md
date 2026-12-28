@@ -185,7 +185,7 @@ A recovered panic is surfaced as a distinct `level=error`, `category=panic` line
   `http.RoundTripper` installed on every service client: one line per call with
   `host`, `endpoint` (URL path, **query stripped**), `status`, `duration_ms`. Do
   **not** add your own "calling X" / "got response" logs — that double-logs the
-  boundary. (Limitation: the third-party `psnsdk` HTTP stack and the Epic/Legendary
+  boundary. (Limitation: the third-party `psnsdk` HTTP stack and the Amazon/nile
   subprocess are not wrapped, so their calls aren't auto-logged.)
 - **River job outcomes** are logged once by `WorkerMiddleware`: `job_type`,
   `outcome` (`completed`/`failed`), `duration_ms`. Don't re-log "job done" yourself.

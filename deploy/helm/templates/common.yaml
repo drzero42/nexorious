@@ -1,5 +1,4 @@
 {{- include "nexorious.injectGlobalStorageClass" . -}}
-{{- include "nexorious.injectLegendaryIfEnabled" . -}}
 {{- include "nexorious.injectTmpDir" . -}}
 {{- include "nexorious.injectMigrateStorageMounts" . -}}
 {{- include "nexorious.injectReloaderAnnotation" . -}}

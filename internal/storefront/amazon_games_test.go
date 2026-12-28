@@ -9,7 +9,6 @@ import (
 	"github.com/drzero42/nexorious/internal/crypto"
 	"github.com/drzero42/nexorious/internal/db/models"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
-	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -88,7 +87,7 @@ func storedAmazonUserData(t *testing.T, enc *crypto.Encrypter, userID string) st
 
 func runAmazonFactory(t *testing.T, enc *crypto.Encrypter, cfg models.UserSyncConfig, lib AmazonGamesClient) error {
 	t.Helper()
-	factory := NewConnections(testDB, enc, Clients{Epic: epicgamesstoresvc.NewClient(""), Amazon: lib}).AdapterFactory()
+	factory := NewConnections(testDB, enc, Clients{Amazon: lib}).AdapterFactory()
 	adapter, err := factory(context.Background(), "amazon-games", cfg)
 	if err != nil {
 		return err

@@ -312,20 +312,17 @@ jobs:
       - name: Verify the image binary executes
         run: docker run --rm nexorious:check version
 
-      # The storefront CLIs are Python installed with --no-deps, so a dependency
-      # a new legendary or nile release adds is missing until the image's apk
-      # list names it. Starting each one fails the PR or the release instead of
-      # the first sync.
-      - name: Verify the storefront CLIs start in the image
-        run: |
-          docker run --rm --entrypoint legendary nexorious:check --version
-          docker run --rm --entrypoint nile nexorious:check --version
+      # nile is Python installed with --no-deps, so a dependency a new nile
+      # release adds is missing until the image's apk list names it. Starting
+      # it fails the PR or the release instead of the first sync.
+      - name: Verify the storefront CLI starts in the image
+        run: docker run --rm --entrypoint nile nexorious:check --version
 
-      # Each legendary run orphans a multiprocessing helper (#1724); only an
-      # init as PID 1 reaps it. This runs the server under the image's real
+      # A storefront CLI's helper can outlive its run (#1724); only an init as
+      # PID 1 reaps it. This runs the server under the image's real
       # entrypoint (never --entrypoint), with a database, --migrate and an
-      # admin so serve stays up with River running, orphans a process the way legendary
-      # does and fails on any zombie. It then checks that docker stop ends the
+      # admin so serve stays up with River running, orphans a process the way
+      # such a helper is and fails on any zombie. It then checks that docker stop ends the
       # server through its own shutdown, River drain included, before the kill
       # timeout (above the server's 20s drain budget).
       - name: Verify the image reaps orphaned processes

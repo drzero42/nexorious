@@ -46,8 +46,8 @@ func NewConnections(db *bun.DB, encrypter *crypto.Encrypter, clients Clients) *C
 
 // Store saves creds as the user's Connection to the storefront, replacing any
 // stored one, and clears credentials_error. creds is the storefront's typed
-// credentials (SteamCredentials, ...), or for Epic and Amazon the opaque value
-// their service package returned.
+// credentials (SteamCredentials, ...), or for Epic and Amazon the value their
+// service package returned.
 func (c *Connections) Store(ctx context.Context, userID, storefront string, creds any) error {
 	return c.storeIn(ctx, c.db, userID, storefront, creds)
 }
@@ -234,8 +234,8 @@ func (c *Connections) Status(ctx context.Context, userID, storefront string) (St
 // CredentialsFlagged reports, for a sync config row the caller already read,
 // whether the storefront's credentials error shows: a stored sign-in a sync
 // flagged, or one that does not decrypt. It is false with no sign-in stored,
-// and for a storefront this server cannot reach (Epic Games Store without
-// legendary, Amazon Games without nile), as its status route reports then.
+// and for a storefront this server cannot reach (Amazon Games without nile),
+// as its status route reports then.
 // It reads nothing, never decodes the sign-in (an undecodable one gives the
 // row's flag), and does not log, so the sync config list can call it for
 // every row.
@@ -247,7 +247,7 @@ func (c *Connections) CredentialsFlagged(row models.UserSyncConfig) bool {
 }
 
 // Disabled reports whether this server cannot sign in to or sync the
-// storefront: Epic Games Store without legendary, Amazon Games without nile.
+// storefront: Amazon Games without nile.
 // It reads nothing.
 func (c *Connections) Disabled(storefront string) bool {
 	def, ok := lookup(storefront)
@@ -260,8 +260,8 @@ var ErrNotConnected = errors.New("storefront: not connected")
 
 // CanSync reports whether a sync of the user's storefront may start. For a
 // storefront this server cannot reach, checked first, it returns that
-// storefront's error (ErrEpicGamesStoreNotConfigured,
-// ErrAmazonGamesNotInstalled); with no sign-in stored, ErrNotConnected. A
+// storefront's error (ErrAmazonGamesNotInstalled); with no sign-in stored,
+// ErrNotConnected. A
 // stored sign-in a sync flagged, or one that does not decrypt, may sync: the
 // failed sync is how the user is told. Any other error is a database failure.
 func (c *Connections) CanSync(ctx context.Context, userID, storefront string) error {
