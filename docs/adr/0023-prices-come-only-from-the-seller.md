@@ -10,7 +10,7 @@ A request says it is Nexorious and never poses as a browser. A seller that answe
 
 The API hosts of both first Sellers, `api.steampowered.com` and `api.gog.com`, disallow everything in `robots.txt`. That file addresses crawlers, which discover pages by following links. Price tracking discovers nothing: it asks an API for products a user chose, as the user's browser does when they open the store page. GOG [offers its price API for outside use](https://support.gog.com/hc/en-us/articles/4405004689297-How-to-join-the-GOG-Affiliate-Program) and limits it to 200 requests an hour per IP address, which the GOG Seller stays under.
 
-The `robots.txt` of `www.nintendo.com` also reserves Nintendo's rights against web scraping and data mining. The same reasoning applies: the Nintendo eShop Seller looks up products a user chose or searched for, and collects nothing else.
+The `robots.txt` of `www.nintendo.com` also reserves Nintendo's rights against web scraping and data mining. The same reasoning applies: the Nintendo eShop Seller looks up products of games a user tracks or searched for, and collects nothing else.
 
 ## The search key of Nintendo's store page
 

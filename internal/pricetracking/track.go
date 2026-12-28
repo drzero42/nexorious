@@ -310,17 +310,24 @@ func (m *Module) find(ctx context.Context, s registered, title string, igdbProdu
 	if len(matches) > 0 {
 		f.outcome = OutcomeFound
 	}
-	if s.facts.IGDBSource == 0 && len(matches) == 1 && overlap(matches[0].Platforms, platforms) && surelyIs(matches[0], title) {
-		f.listings = matches
+	if s.facts.IGDBSource == 0 {
+		f.listings = onlyTitled(matches, title, platforms)
 	}
 	return f, nil
 }
 
-// surelyIs reports whether q, the only product that matches the game's title,
-// can be listed without asking: it has just that title, and is sold in the
-// user's deal region or will be.
-func surelyIs(q quote, title string) bool {
-	return plainTitle(q.Title) == plainTitle(title) && q.State != enum.ListingNotInRegion
+// onlyTitled returns the product to list of matches, those that match the
+// game's title: the only one, if it has just that title, is for one of platforms
+// and isn't left out of the user's deal region.
+func onlyTitled(matches []quote, title string, platforms []string) []quote {
+	if len(matches) != 1 {
+		return nil
+	}
+	q := matches[0]
+	if plainTitle(q.Title) != plainTitle(title) || !overlap(q.Platforms, platforms) || q.State == enum.ListingNotInRegion {
+		return nil
+	}
+	return matches
 }
 
 // onlyOnes returns the products that are the only one for one of platforms,
