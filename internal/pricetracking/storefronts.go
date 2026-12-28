@@ -74,7 +74,7 @@ func (m *Module) FindStorefronts(ctx context.Context, userID, userGameID string)
 			lookFor[i] = wanted.Platforms
 		}
 	}
-	finds, err := m.findAll(ctx, game, lookFor, stored, reg)
+	finds, err := m.findAll(ctx, game, wanted.Platforms, lookFor, stored, reg)
 	if err != nil {
 		return nil, err
 	}

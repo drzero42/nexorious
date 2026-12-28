@@ -10,6 +10,13 @@
 // the user game cascades. Track asks IGDB for the game's products and keeps
 // them, so the chooser (Choices) never asks IGDB.
 //
+// A product is listed without asking the user when it is the only one IGDB
+// names for a wanted Platform. At a Seller whose product IDs IGDB doesn't have
+// (seller.Facts.IGDBSource is 0), it is the one the Seller's search finds with
+// just the game's title, if it is sold in the user's deal region and no other
+// product for a wanted Platform has a title that is or starts with the game's.
+// Everything else the user chooses.
+//
 // The Platforms a game is wanted on (platforms.go) and the Storefronts it is
 // wanted from (storefronts.go) can be chosen whether or not it is tracked; the
 // two follow the same rules (wanted.go). Only products for a wanted Platform at
