@@ -225,7 +225,6 @@ in
     systemd.tmpfiles.rules = [
       "d ${cfg.storagePath}              0750 nexorious nexorious -"
       "d ${cfg.backupPath}               0750 nexorious nexorious -"
-      "d /var/lib/nexorious/legendary    0750 nexorious nexorious -"
     ];
 
     systemd.services.nexorious = {
@@ -242,7 +241,6 @@ in
         BACKUP_PATH        = cfg.backupPath;
         WORKER_COUNT       = toString cfg.workerCount;
         MCP_ENABLED        = lib.boolToString cfg.mcp.enable;
-        LEGENDARY_WORK_DIR = "/var/lib/nexorious/legendary";
       }
       // optionalAttrs (cfg.trustedProxies != [ ]) {
         TRUSTED_PROXIES = lib.concatStringsSep "," cfg.trustedProxies;

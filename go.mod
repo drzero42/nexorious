@@ -8,6 +8,7 @@ require (
 	github.com/KimMachineGun/automemlimit v1.0.2
 	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/caarlos0/env/v11 v11.4.2
+	github.com/drzero42/go-epicgames v0.1.0
 	github.com/google/uuid v1.6.0
 	github.com/itchio/go-itchio v0.0.0-20261209203923-e8e075062c41
 	github.com/jackc/pgx/v5 v5.13.0

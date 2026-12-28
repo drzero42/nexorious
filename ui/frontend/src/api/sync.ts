@@ -228,7 +228,7 @@ export function connectPlaystationStore(npssoToken: string): Promise<StorefrontC
 
 /**
  * Connect Epic Games Store with the code from Epic's login page. The backend
- * runs `legendary auth --code <code>` and stores the resulting state snapshot.
+ * exchanges the code for Epic's sign-in and stores it.
  */
 export function connectEpicGamesStore(authCode: string): Promise<StorefrontConnection> {
   return connect(SyncStorefront.EPIC_GAMES_STORE, { auth_code: authCode });

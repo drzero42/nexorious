@@ -655,7 +655,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 			Connections: storefront.NewConnections(db, encrypter, storefront.Clients{
 				Steam:            steamClient,
 				PlayStationStore: playstationstoresvc.NewClient(),
-				Epic:             epicgamesstoresvc.NewClient(cfg.LegendaryWorkDir),
+				Epic:             epicgamesstoresvc.NewClient(),
 				GOG:              gogsvc.NewClient(),
 				HumbleBundle:     humblesvc.NewClient(),
 				Amazon:           amazongamessvc.NewClient(),

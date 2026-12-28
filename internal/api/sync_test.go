@@ -9,8 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -152,8 +150,8 @@ func TestSyncConfig_ListDefaults(t *testing.T) {
 		if cfg["connected"] != false {
 			t.Fatalf("expected connected=false for virtual default, storefront=%v", cfg["storefront"])
 		}
-		// The test app has no Epic or Amazon client, so both are disabled.
-		wantDisabled := cfg["storefront"] == "epic-games-store" || cfg["storefront"] == "amazon-games"
+		// The test app has no Amazon client, so Amazon Games is disabled.
+		wantDisabled := cfg["storefront"] == "amazon-games"
 		if cfg["disabled"] != wantDisabled {
 			t.Errorf("%v: disabled = %v, want %v", cfg["storefront"], cfg["disabled"], wantDisabled)
 		}
@@ -287,7 +285,7 @@ func TestSyncTrigger_CreatesJob(t *testing.T) {
 			truncateAllTables(t)
 			e := newSyncTestAppWithClients(t, testDB, storefront.Clients{
 				Steam: &stubSteamClient{}, PlayStationStore: &stubPlaystationStoreClient{},
-				Epic: epicgamesstoresvc.NewClient(t.TempDir()),
+				Epic: epicgamesstoresvc.NewClient(),
 			})
 			userID, token := loginNewUser(t, e, tt.suffix, false)
 			seedConnected(t, userID, tt.storefront)
@@ -345,7 +343,6 @@ func TestSyncTrigger_RefusesStoreThatCannotSync(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, http.StatusConflict, "storefront_not_connected"},
-		{"epic disabled, connected", "epic-games-store", func(t *testing.T, userID string) { seedConnected(t, userID, "epic-games-store") }, http.StatusServiceUnavailable, "epic_not_configured"},
 		{"amazon disabled, not connected", "amazon-games", func(*testing.T, string) {}, http.StatusServiceUnavailable, "amazon_not_installed"},
 		{"flagged sign-in still syncs", "humble-bundle", func(t *testing.T, userID string) {
 			seedSyncConfig(t, userID, "humble-bundle", "enc:v1:not-ciphertext", true)
@@ -353,7 +350,7 @@ func TestSyncTrigger_RefusesStoreThatCannotSync(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
-			// No Epic or Amazon client: both are disabled on this server.
+			// No Amazon client: Amazon Games is disabled on this server.
 			e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 			userID, token := loginNewUser(t, e, "trig-refuse", false)
 			tc.seed(t, userID)
@@ -1092,7 +1089,7 @@ func seedSyncConfig(t *testing.T, userID, sf, ciphertext string, credentialsErro
 // command.
 func TestSyncConfig_CredentialsError(t *testing.T) {
 	truncateAllTables(t)
-	// No Epic or Amazon client: both are disabled on this server.
+	// No Amazon client: Amazon Games is disabled on this server.
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userID, token := loginNewUser(t, e, "cfg-credserr", false)
 
@@ -1108,6 +1105,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 	seedSyncConfig(t, userID, "gog", encrypt(`{"refresh_token":"r"}`), false)
 	seedSyncConfig(t, userID, "humble-bundle", encrypt(`{"session_cookie":"c"}`), true)
 	seedSyncConfig(t, userID, "epic-games-store", encrypt(`{}`), true)
+	seedSyncConfig(t, userID, "amazon-games", encrypt(`{}`), true)
 	seedSyncConfig(t, userID, "itch-io", encrypt(`{"token":"t","username":"player1"}`), true)
 	seedSyncConfig(t, userID, "microsoft-store", encrypt(`{"refresh_token":"r","gamertag":"Player One"}`), false)
 	seedSyncConfig(t, userID, "nintendo-eshop", encrypt(`{"session_token":"s"}`), true)
@@ -1117,8 +1115,8 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		"playstation-store": true,  // does not decrypt
 		"gog":               false,
 		"humble-bundle":     true,  // flagged by a sync
-		"epic-games-store":  false, // disabled on the server
-		"amazon-games":      false, // not connected
+		"epic-games-store":  true,  // flagged by a sync
+		"amazon-games":      false, // disabled on the server
 		"itch-io":           true,  // flagged by a sync
 		"microsoft-store":   false, // the row's flag
 		"nintendo-eshop":    true,  // flagged by a sync
@@ -1149,10 +1147,10 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		}
 		// A disabled store still reports its stored sign-in, so it can be
 		// removed.
-		if wantConnected := sf != "amazon-games"; cfg["connected"] != wantConnected {
-			t.Errorf("list %s: connected = %v, want %v", sf, cfg["connected"], wantConnected)
+		if cfg["connected"] != true {
+			t.Errorf("list %s: connected = %v, want true", sf, cfg["connected"])
 		}
-		if wantDisabled := sf == "epic-games-store" || sf == "amazon-games"; cfg["disabled"] != wantDisabled {
+		if wantDisabled := sf == "amazon-games"; cfg["disabled"] != wantDisabled {
 			t.Errorf("list %s: disabled = %v, want %v", sf, cfg["disabled"], wantDisabled)
 		}
 	}
@@ -1262,7 +1260,7 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			storefront: "epic-games-store",
 			path:       "/api/sync/epic-games-store/connection",
 			newApp: func(t *testing.T) http.Handler {
-				return newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+				return newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient())
 			},
 		},
 		{
@@ -2166,7 +2164,7 @@ func TestListExternalGames_NoPlatforms_ReturnsEmptyArray(t *testing.T) {
 
 // ─── Epic connection-handler tests ────────────────────────────────────────────
 
-// epicAccount is the account the fake legendary signs in as.
+// epicAccount is the account the fake Epic signs in as.
 var epicAccount = epictest.Account{DisplayName: "EpicTester", AccountID: "acct-123"}
 
 // newSyncTestAppWithEpicGamesStore builds the sync app with an Epic client.
@@ -2243,77 +2241,47 @@ func newSyncTestAppWithGOG(t *testing.T, gog *gogsvc.Client) http.Handler {
 	return newSyncTestAppWithClients(t, testDB, storefront.Clients{GOG: gog})
 }
 
-func TestHandleEpicGamesStoreConnect_503WhenNotConfigured(t *testing.T) {
-	truncateAllTables(t)
-	legendary := epictest.Install(t, epicAccount)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(""))
-	_, token := loginNewUser(t, e, "epic-conn-503", false)
-
-	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": "abc"})
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
-	}
-	if got := legendary.Calls(); got != nil {
-		t.Errorf("legendary must not run when not configured, ran %q", got)
-	}
-}
-
 func TestHandleEpicGamesStoreConnect_400OnMissingAuthCode(t *testing.T) {
 	truncateAllTables(t)
-	legendary := epictest.Install(t, epicAccount)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	epic := epictest.Serve(t, epicAccount)
+	e := newSyncTestAppWithEpicGamesStore(t, epic.Client())
 	_, token := loginNewUser(t, e, "epic-conn-400", false)
 
 	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
-	if got := legendary.Calls(); got != nil {
-		t.Errorf("legendary must not run when auth_code missing, ran %q", got)
+	if got := epic.Codes(); got != nil {
+		t.Errorf("Epic must not be asked when auth_code is missing, got %q", got)
 	}
 }
 
 func TestHandleEpicGamesStoreConnect_400OnAuthError(t *testing.T) {
 	truncateAllTables(t)
-	epictest.Install(t, epicAccount)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	e := newSyncTestAppWithEpicGamesStore(t, epictest.Serve(t, epicAccount).Client())
 	_, token := loginNewUser(t, e, "epic-conn-auth-fail", false)
 
 	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": "secret-bad-code"})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
-	// legendary's reason and the code are logged, not echoed (#1528).
+	// Epic's reason and the code are logged, not echoed (#1528).
 	assertErrorBody(t, rec, "epic_sign_in_failed", "epic auth failed", nil)
 }
 
-// A sign-in that breaks on the server's side answers 500, not the 400 that
-// tells the user their code was wrong (#1528).
-func TestHandleEpicGamesStoreConnect_500WhenLegendaryMissing(t *testing.T) {
+// A sign-in that fails for another reason than the code answers 500, not the
+// 400 that tells the user their code was wrong (#1528, #1532).
+func TestHandleEpicGamesStoreConnect_500WhenEpicAnswersSomethingElse(t *testing.T) {
 	truncateAllTables(t)
-	t.Setenv("PATH", t.TempDir())
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	_, token := loginNewUser(t, e, "epic-conn-no-legendary", false)
+	e := newSyncTestAppWithEpicGamesStore(t, epictest.Serve(t, epicAccount).Client())
+	_, token := loginNewUser(t, e, "epic-conn-broken", false)
 
-	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": epictest.CodeGood})
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": epictest.CodeBroken})
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if strings.Contains(rec.Body.String(), "legendary") {
+	if strings.Contains(rec.Body.String(), "bad gateway") {
 		t.Errorf("body %s echoes the cause", rec.Body.String())
-	}
-}
-
-// legendary crashing is not the code's fault (#1532).
-func TestHandleEpicGamesStoreConnect_500WhenLegendaryCrashes(t *testing.T) {
-	truncateAllTables(t)
-	epictest.Install(t, epicAccount)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	_, token := loginNewUser(t, e, "epic-conn-crash", false)
-
-	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": epictest.CodeCrash})
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -2321,8 +2289,8 @@ func TestHandleEpicGamesStoreConnect_500WhenLegendaryCrashes(t *testing.T) {
 // info, not error (#1532).
 func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
 	truncateAllTables(t)
-	legendary := epictest.Install(t, epicAccount)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	epic := epictest.Serve(t, epicAccount)
+	e := newSyncTestAppWithEpicGamesStore(t, epic.Client())
 	_, token := loginNewUser(t, e, "epic-conn-abandoned", false)
 
 	logs := &syncBuffer{}
@@ -2333,8 +2301,8 @@ func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() {
-		// Cancel once legendary is running, as a client hanging up would.
-		for !legendary.Ran() && ctx.Err() == nil {
+		// Cancel once Epic has the request, as a client hanging up would.
+		for len(epic.Codes()) == 0 && ctx.Err() == nil {
 			time.Sleep(10 * time.Millisecond)
 		}
 		cancel()
@@ -2359,8 +2327,7 @@ func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
 
 func TestHandleEpicGamesStoreConnect_HappyPathPersistsConfig(t *testing.T) {
 	truncateAllTables(t)
-	epictest.Install(t, epicAccount)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	e := newSyncTestAppWithEpicGamesStore(t, epictest.Serve(t, epicAccount).Client())
 	userID, token := loginNewUser(t, e, "epic-conn-ok", false)
 
 	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": epictest.CodeGood})
@@ -2376,7 +2343,7 @@ func TestHandleEpicGamesStoreConnect_HappyPathPersistsConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("scan user_sync_configs: %v", err)
 	}
-	// storefront_credentials holds the encrypted legendary snapshot.
+	// storefront_credentials holds Epic's sign-in, encrypted.
 	if !strings.HasPrefix(credsRaw, "enc:v1:") {
 		t.Fatalf("expected enc:v1: prefix for storefront_credentials, got %q", credsRaw[:min(20, len(credsRaw))])
 	}
@@ -2384,47 +2351,36 @@ func TestHandleEpicGamesStoreConnect_HappyPathPersistsConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decrypt storefront_credentials: %v", err)
 	}
-	var stateMap map[string]string
-	if err := json.Unmarshal(decryptedState, &stateMap); err != nil {
+	var signIn epicgamesstoresvc.SignIn
+	if err := json.Unmarshal(decryptedState, &signIn); err != nil {
 		t.Fatalf("unmarshal decrypted storefront_credentials: %v", err)
 	}
-	if _, ok := stateMap["user.json"]; !ok {
-		t.Errorf("decrypted storefront_credentials missing user.json key: %v", stateMap)
+	if signIn.RefreshToken != epictest.RefreshGood || signIn.AccountID != epicAccount.AccountID {
+		t.Errorf("decrypted storefront_credentials = %v, want Epic's sign-in for the account", signIn)
 	}
 }
 
-func TestHandleEpicGamesStoreDisconnect_ClearsCredsSnapshotAndCallsCleanup(t *testing.T) {
+func TestHandleEpicGamesStoreDisconnect_ClearsTheSignIn(t *testing.T) {
 	truncateAllTables(t)
-	workDir := t.TempDir()
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(workDir))
+	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient())
 	userID, token := loginNewUser(t, e, "epic-disc", false)
 
-	// Pre-populate a connected Epic row: storefront_credentials holds the encrypted snapshot.
-	snapJSON := `{"user.json":"{}"}`
-	snapCiphertext, err := testEncrypter.Encrypt([]byte(snapJSON))
+	ciphertext, err := testEncrypter.Encrypt([]byte(`{"refresh_token":"r","displayName":"PlayerOne"}`))
 	if err != nil {
-		t.Fatalf("encrypt snap fixture: %v", err)
+		t.Fatalf("encrypt fixture: %v", err)
 	}
 	_, err = testDB.NewRaw(
 		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, created_at, updated_at)
 		 VALUES (?, ?, 'epic-games-store', 'manual', ?, now(), now())`,
-		"cfg-epic-disc", userID, snapCiphertext,
+		"cfg-epic-disc", userID, ciphertext,
 	).Exec(context.Background())
 	if err != nil {
 		t.Fatalf("seed user_sync_configs: %v", err)
-	}
-	// The per-user directory versions before per-operation sessions left.
-	legacyDir := filepath.Join(workDir, userID)
-	if err := os.MkdirAll(filepath.Join(legacyDir, "legendary"), 0o750); err != nil {
-		t.Fatal(err)
 	}
 
 	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/epic-games-store/connection", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
-	}
-	if _, err := os.Stat(legacyDir); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("legacy legendary dir %s still there after disconnect (stat err %v)", legacyDir, err)
 	}
 
 	var credsAfter *string
@@ -2440,29 +2396,9 @@ func TestHandleEpicGamesStoreDisconnect_ClearsCredsSnapshotAndCallsCleanup(t *te
 	}
 }
 
-// Without legendary the status says disabled and, like Amazon's, still
-// reports a sign-in stored earlier so the page can offer to remove it; it
-// neither decrypts nor decodes that sign-in (#1488).
-func TestHandleGetEpicGamesStoreConnection_DisabledWhenNotConfigured(t *testing.T) {
-	truncateAllTables(t)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(""))
-	userID, token := loginNewUser(t, e, "epic-status-disabled", false)
-
-	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/epic-games-store/connection", token)
-	if got, want := readConnection(t, rec), (connectionBody{Disabled: true}); got != want {
-		t.Errorf("nothing stored: connection = %+v, want %+v", got, want)
-	}
-
-	seedSyncConfig(t, userID, "epic-games-store", "enc:v1:not-ciphertext", true)
-	rec = sessionRequest(t, e, http.MethodGet, "/api/sync/epic-games-store/connection", token)
-	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Disabled: true}); got != want {
-		t.Errorf("sign-in stored: connection = %+v, want %+v", got, want)
-	}
-}
-
 func TestHandleGetEpicGamesStoreConnection_NotConnectedWhenNoRow(t *testing.T) {
 	truncateAllTables(t)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient())
 	_, token := loginNewUser(t, e, "epic-status-noconn", false)
 
 	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/epic-games-store/connection", token)
@@ -2473,12 +2409,11 @@ func TestHandleGetEpicGamesStoreConnection_NotConnectedWhenNoRow(t *testing.T) {
 
 func TestHandleGetEpicGamesStoreConnection_ConnectedReturnsDisplayName(t *testing.T) {
 	truncateAllTables(t)
-	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient())
 	userID, token := loginNewUser(t, e, "epic-status-conn", false)
 
-	// Seed the realistic legendary snapshot shape the connect flow actually
-	// persists: a map[relPath]content where user.json holds displayName/account_id.
-	rawCreds := `{"user.json":"{\"displayName\":\"PlayerOne\",\"account_id\":\"acct-xyz\"}","installed.json":"{}"}`
+	// Seed the shape the connect flow persists: Epic's sign-in.
+	rawCreds := `{"refresh_token":"r","displayName":"PlayerOne","account_id":"acct-xyz"}`
 	credsCiphertext, err := testEncrypter.Encrypt([]byte(rawCreds))
 	if err != nil {
 		t.Fatalf("encrypt epic creds: %v", err)
@@ -3462,9 +3397,9 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 			suffix:     "epic-db-cred-err",
 			storefront: "epic-games-store",
 			path:       "/api/sync/epic-games-store/connection",
-			rawCreds:   `{"user.json":"{\"displayName\":\"EpicUser\",\"account_id\":\"abc123\"}"}`,
+			rawCreds:   `{"refresh_token":"r","displayName":"EpicUser","account_id":"abc123"}`,
 			newApp: func(t *testing.T) http.Handler {
-				return newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+				return newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient())
 			},
 		},
 	}

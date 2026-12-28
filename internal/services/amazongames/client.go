@@ -1,6 +1,6 @@
 // Package amazongames syncs an Amazon Games library through the nile CLI
 // (https://github.com/imLinguin/nile), the open-source Amazon Games client
-// Heroic uses, the way internal/services/epicgamesstore drives legendary.
+// Heroic uses.
 //
 // nile keeps its sign-in in its own config directory. Nexorious stores nile's
 // decrypted user data (the device registration and its tokens) encrypted in

@@ -27,7 +27,7 @@ func signInHash(ciphertext string) string {
 }
 
 // storedCredentialsWriter saves a sign-in a sync refreshed (GOG's new refresh
-// token, Epic's new user.json, or Amazon's updated user data) while the stored
+// token, Epic's renewed sign-in, or Amazon's updated user data) while the stored
 // sign-in still matches the one the sync last read or wrote. A reconnect's
 // newer sign-in wins and the old refresh is dropped.
 type storedCredentialsWriter struct {
@@ -45,9 +45,7 @@ func newStoredCredentialsWriter(conns *Connections, userID, storefront, loaded s
 
 // bind ties a credentials failure from inner to the sign-in the sync last
 // read or saved, read at failure time: Epic and Amazon can save a refresh
-// before reporting the failure. (Epic does only for a capture that still has
-// a refresh token; with legendary 0.20.34 a refused sign-in's capture has
-// none, so it saves nothing then.) A reconnect during the sync has a
+// before reporting the failure. A reconnect during the sync has a
 // different ciphertext, so the worker leaves that Connection alone.
 func (w *storedCredentialsWriter) bind(inner storefrontadapter.Adapter) storefrontadapter.Adapter {
 	bound := credentialsBoundAdapter{inner: inner, w: w}

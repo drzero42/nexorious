@@ -67,8 +67,8 @@
       "internalChecksFilter": "strict"
     },
     {
-      "description": "The same 3-day hold for the other sources whose releases run in CI or ship in a release: Go modules, GitHub Actions and the tools pinned by tag or release (github-tags, github-releases), and PyPI (legendary). A digest pin does not help when the new digest is the hijacked one. Only sources that report a release date are listed: Renovate holds an update with no release date forever, which rules out images outside Docker Hub (ghcr.io, mirror.gcr.io). Security updates (osvVulnerabilityAlerts) skip the hold.",
-      "matchDatasources": ["go", "github-tags", "github-releases", "pypi"],
+      "description": "The same 3-day hold for the other sources whose releases run in CI or ship in a release: Go modules, GitHub Actions, and the tools pinned by tag or release (github-tags, github-releases). A digest pin does not help when the new digest is the hijacked one. Only sources that report a release date are listed: Renovate holds an update with no release date forever, which rules out images outside Docker Hub (ghcr.io, mirror.gcr.io). Security updates (osvVulnerabilityAlerts) skip the hold.",
+      "matchDatasources": ["go", "github-tags", "github-releases"],
       "minimumReleaseAge": "3 days",
       "internalChecksFilter": "strict"
     },
@@ -111,15 +111,6 @@
       "postUpgradeTasks": {
         "commands": ["./ui/frontend/scripts/regen-route-tree.sh"],
         "fileFilters": ["ui/frontend/src/routeTree.gen.ts"],
-        "executionMode": "branch"
-      }
-    },
-    {
-      "description": "Re-pin the legendary wheel on a legendary update: rewrite LEGENDARY_SHA256 in the Dockerfile, so the PR arrives with a buildable image in Renovate's own commit. Requires the self-hosted allowedCommands to permit this script and curl in the Renovate runner.",
-      "matchPackageNames": ["legendary-gl"],
-      "postUpgradeTasks": {
-        "commands": ["./deploy/docker/legendary/update-sha256.sh"],
-        "fileFilters": ["Dockerfile"],
         "executionMode": "branch"
       }
     },

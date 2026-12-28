@@ -96,9 +96,9 @@ export interface ManualSyncResponse {
 // Epic Auth Types
 
 /**
- * Legendary CLI's hardcoded OAuth URL. Users visit this in a browser, log in
- * to Epic, and receive a short-lived authorization code which the backend
- * exchanges via `legendary auth --code <code>`.
+ * The address that gives an authorization code for the Epic Games Launcher's
+ * client id. Users visit this in a browser, log in to Epic, and receive a
+ * short-lived authorization code which the backend exchanges for a sign-in.
  */
 export const EPIC_AUTH_URL =
   'https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code';

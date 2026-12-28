@@ -137,7 +137,7 @@ const playStationRule = /** @type {StorefrontRule} */ ({
   },
 });
 
-/** legendary's redirect page, which answers JSON with an `authorizationCode` (EPIC_AUTH_URL in the SPA). */
+/** Epic's redirect page for the launcher's client id, which answers JSON with an `authorizationCode` (EPIC_AUTH_URL in the SPA). */
 const EPIC_REDIRECT_URL =
   "https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code";
 
@@ -180,7 +180,7 @@ function jsonField(text, key) {
 }
 
 /**
- * Epic Games Store: the `authorizationCode` in the body of legendary's
+ * Epic Games Store: the `authorizationCode` in the body of Epic's
  * redirect page, which is in no cookie or URL. Signed out, the page answers
  * a null or empty code; Epic's login page brings the tab back to it.
  */

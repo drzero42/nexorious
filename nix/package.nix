@@ -2,7 +2,7 @@
 #
 # The Go vendorHash is supplied by flake.nix (goVendorHash) and shared with
 # nix/nexctl.nix — see that definition for how to refresh it.
-{ buildGoModule, makeWrapper, installShellFiles, stdenv, legendary-gl, nile, lib
+{ buildGoModule, makeWrapper, installShellFiles, stdenv, nile, lib
 , src, version, commit, nexorious-frontend, nexorious-guides, vendorHash, overrideModAttrs }:
 
 let
@@ -39,7 +39,7 @@ buildGoModule {
 
   postInstall = ''
     wrapProgram $out/bin/nexorious \
-      --prefix PATH : ${lib.makeBinPath [ legendary-gl nilePatched ]}
+      --prefix PATH : ${lib.makeBinPath [ nilePatched ]}
   '' + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
     installShellCompletion --cmd nexorious \
       --bash <($out/bin/nexorious completion bash) \

@@ -37,13 +37,6 @@ nexorious:
   # -- Example: postgresql://user:pass@my-postgres:5432/nexorious
   databaseUrl: ""
 
-  # -- Legendary work directory. Injected as LEGENDARY_WORK_DIR and mounted
-  # -- as an emptyDir volume. Set to empty to disable Epic sync entirely.
-  # -- Note: legendary auth state is stored in the database, and each sign-in
-  # -- or sync works in its own temporary directory here, so the emptyDir is
-  # -- safe to lose on pod restarts.
-  legendaryWorkDir: "/var/lib/legendary"
-
   # -- Writable /tmp emptyDir for the main container and the migrate
   # -- initContainer. Both run with readOnlyRootFilesystem: true,
   # -- so /tmp must be a separate volume. Backups (scheduled, manual and the
@@ -538,7 +531,7 @@ controllers:
           tag: "{{ .Chart.AppVersion }}"
           pullPolicy: IfNotPresent
         # Arguments, not a command: the image's entrypoint runs the server
-        # under an init that reaps the orphaned processes legendary leaves.
+        # under an init that reaps the orphaned processes a storefront CLI leaves.
         args:
           - serve
         securityContext:
@@ -547,7 +540,7 @@ controllers:
           capabilities:
             drop: ["ALL"]
         # -- Default resources for the nexorious main container. 384Mi leaves the
-        # -- Go memory limit room above one Legendary or Nile run (see the admin
+        # -- Go memory limit room above one Nile run (see the admin
         # -- guide's Memory limit). Operators should override these for production.
         resources:
           requests:

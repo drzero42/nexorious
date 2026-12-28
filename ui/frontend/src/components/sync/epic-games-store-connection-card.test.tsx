@@ -53,34 +53,6 @@ describe('EpicGamesStoreConnectionCard', () => {
     ).toBeInTheDocument();
   });
 
-  it('explains a disabled store without naming the backend env var', () => {
-    render(<EpicGamesStoreConnectionCard {...cardProps({ disabled: true })} />);
-
-    expect(screen.getByText(/sync is disabled on this server/i)).toBeInTheDocument();
-    expect(screen.getByText(/contact your administrator/i)).toBeInTheDocument();
-    // The SPA must not bake in the backend's internal env var name (see #789).
-    expect(screen.queryByText(/LEGENDARY_WORK_DIR/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Authorization Code')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
-  });
-
-  // Without legendary nothing can sign in, but a sign-in stored earlier must
-  // still be removable from the page, as for Amazon Games (#1488), even when
-  // it is flagged.
-  it.each([false, true])(
-    'keeps Disconnect for a stored sign-in when the server has no legendary (flagged: %s)',
-    (credentialsError) => {
-      render(
-        <EpicGamesStoreConnectionCard
-          {...cardProps({ connected: true, credentialsError, disabled: true, account: '' })}
-        />,
-      );
-      expect(screen.getByText(/sync is disabled on this server/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
-      expect(screen.queryByLabelText('Authorization Code')).not.toBeInTheDocument();
-    },
-  );
-
   it('requires a code', async () => {
     const connect = stubConnect();
     render(<EpicGamesStoreConnectionCard {...cardProps()} />);

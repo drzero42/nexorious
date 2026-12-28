@@ -142,14 +142,14 @@ describe('SyncDetailPage credentials error', () => {
   });
 });
 
-// A store this server cannot sync (here Epic Games Store without legendary)
+// A store this server cannot sync (here Amazon Games without nile)
 // says so in the header, opens its connection section, offers no sync, and
 // still lets a stored sign-in be removed (#1488).
 describe('SyncDetailPage disabled store', () => {
   it.each([false, true])(
     'marks the store unavailable and offers no sync (flagged: %s)',
     async (credentialsError) => {
-      routeParams.storefront = 'epic-games-store';
+      routeParams.storefront = 'amazon-games';
       const state = servePage();
       state.credentialsError = credentialsError;
       state.disabled = true;

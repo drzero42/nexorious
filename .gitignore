@@ -39,9 +39,6 @@ coverage.html
 # Log files
 *.log
 
-# Legendary per-user working directories
-.legendary-work/
-
 # Superpowers brainstorm artifacts
 .superpowers/
 

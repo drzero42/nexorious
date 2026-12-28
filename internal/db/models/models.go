@@ -293,18 +293,6 @@ type OwnedExtra struct {
 	UpdatedAt        time.Time            `bun:"updated_at,nullzero,notnull,default:current_timestamp"`
 }
 
-// EpicMetadataCacheFile mirrors the epic_metadata_cache table: one file of
-// legendary's per-game metadata cache for a user's Epic Connection (#1722).
-// Only internal/storefront writes it.
-type EpicMetadataCacheFile struct {
-	bun.BaseModel `bun:"table:epic_metadata_cache"`
-
-	UserID    string    `bun:"user_id,pk"`
-	FileName  string    `bun:"file_name,pk"`
-	Content   string    `bun:"content,notnull"`
-	UpdatedAt time.Time `bun:"updated_at,nullzero,notnull"`
-}
-
 // DashboardSection is one entry of user_settings.dashboard_sections: a
 // dashboard section and whether the user hides it.
 type DashboardSection struct {

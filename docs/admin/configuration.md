@@ -92,12 +92,6 @@ All variables, grouped by area. Anything without a default is unset unless you p
 | `NOTIFY_BLOCKED_DESTINATIONS` | `local` | Which addresses a user's notification channel may not send to. `local` blocks the server's own machine (loopback) and link-local addresses, which include cloud metadata endpoints. `private` also blocks private network ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `198.18.0.0/15`, `fc00::/7`, `fec0::/10`). `none` blocks nothing. Any other value stops the server at startup. See [Monitoring and operations](monitoring.md) for how to choose. |
 | `RATE_LIMITER_BACKEND` | `local` | `local` for a single instance, or `postgres` to share rate-limit state across multiple instances. |
 
-**Epic Games Store**
-
-| Variable | Default | Description |
-|---|---|---|
-| `LEGENDARY_WORK_DIR` | — | Writable directory where Epic sign-ins and syncs keep Legendary's files while they run (each operation removes its own when it finishes). **Epic sync is disabled while this is unset** (see [Epic Games Store sync](storefront-sync.md#epic-games-store-sync)). |
-
 **Observability**
 
 | Variable | Default | Description |

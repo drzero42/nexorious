@@ -141,7 +141,7 @@ function epicBody(authorizationCode) {
   return JSON.stringify({ warning: "Do not share this code with any 3rd party service.", redirectUrl: "https://localhost/launcher/authorized", authorizationCode, exchangeCode: null, sid: null });
 }
 
-test("Epic opens legendary's redirect page, names it as a JSON page, and asks for www.epicgames.com", () => {
+test("Epic opens its redirect page, names it as a JSON page, and asks for www.epicgames.com", () => {
   const { rule } = setUp("epic-games-store");
   assert.equal(rule.startUrl({}), EPIC_REDIRECT);
   assert.deepEqual([...(rule.jsonPages ?? [])], ["https://www.epicgames.com/id/api/redirect*"]);
