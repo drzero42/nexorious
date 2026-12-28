@@ -105,6 +105,8 @@ func priceTrackingError(c *echo.Context, msg string, err error) error {
 }
 
 type priceDefaultsJSON struct {
+	// Storefronts and Platforms can be left out when saving, which keeps what is
+	// stored: the ones the user chose, or that they chose none.
 	Storefronts []string           `json:"storefronts"`
 	Platforms   []string           `json:"platforms"`
 	MinDiscount int                `json:"min_discount"`

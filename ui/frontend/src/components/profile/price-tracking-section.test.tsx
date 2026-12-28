@@ -25,7 +25,7 @@ const serve = (enabled: boolean) =>
   server.use(http.get('/api/price-tracking', () => HttpResponse.json(overview(enabled))));
 
 describe('PriceTrackingSection', () => {
-  it('saves the defaults and the frequency, but not without a platform', async () => {
+  it('saves what changed and the frequency, but not without a platform', async () => {
     const user = userEvent.setup();
     const saved = vi.fn();
     serve(true);
@@ -53,8 +53,8 @@ describe('PriceTrackingSection', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    // The storefronts are as they were, which doesn't choose them.
     expect(saved).toHaveBeenCalledWith({
-      storefronts: ['steam', 'gog'],
       platforms: ['mac'],
       min_discount: 50,
       frequency: 'weekly',
@@ -66,12 +66,14 @@ describe('PriceTrackingSection, before the user has confirmed anything', () => {
   it('asks for the deal region before the first defaults are saved', async () => {
     const user = userEvent.setup();
     let confirmed = false;
+    const saved = vi.fn();
     server.use(
       http.get('/api/settings', () =>
         HttpResponse.json({ deal_region: 'us', date_format: 'auto' }),
       ),
       http.get('/api/price-tracking', () => HttpResponse.json(overview(true, confirmed))),
-      http.put('/api/price-tracking/defaults', () => {
+      http.put('/api/price-tracking/defaults', async ({ request }) => {
+        saved(await request.json());
         confirmed = true;
         return HttpResponse.json(overview(true, true));
       }),
@@ -82,10 +84,16 @@ describe('PriceTrackingSection, before the user has confirmed anything', () => {
     expect(screen.queryByRole('combobox', { name: 'Check prices' })).not.toBeInTheDocument();
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('combobox', { name: 'Deal region' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: 'Platforms I want games on' })).toBeVisible();
+    expect(within(dialog).getByRole('textbox', { name: 'Minimum discount' })).toHaveValue('50');
+    // Off and on again is no change.
+    await user.click(within(dialog).getByRole('checkbox', { name: 'steam' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'steam' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('combobox', { name: 'Check prices' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(saved).toHaveBeenCalledWith({ min_discount: 50, frequency: 'daily' });
   });
 });
 

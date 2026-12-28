@@ -65,30 +65,49 @@ export function DefaultFields({ storefronts, value, onChange, disabled }: Defaul
           disabled={disabled}
         />
       </div>
-      <div className="space-y-2">
-        <Label htmlFor={`${id}-discount`}>{t('priceTracking.minDiscount')}</Label>
-        <div className="flex items-center gap-2">
-          <Input
-            id={`${id}-discount`}
-            inputMode="numeric"
-            className="w-20 tabular-nums"
-            value={value.discount}
-            disabled={disabled}
-            onChange={(e) => onChange({ ...value, discount: e.target.value })}
-            aria-describedby={`${id}-discount-hint`}
-          />
-          <span aria-hidden="true">{t('priceTracking.percent')}</span>
-        </div>
-        {parseDiscount(value.discount) === null ? (
-          <p id={`${id}-discount-hint`} className="text-sm text-destructive">
-            {t('priceTracking.discountInvalid')}
-          </p>
-        ) : (
-          <p id={`${id}-discount-hint`} className="text-sm text-muted-foreground">
-            {t('priceTracking.minDiscountHint')}
-          </p>
-        )}
-      </div>
+      <MinDiscountField
+        value={value.discount}
+        onChange={(discount) => onChange({ ...value, discount })}
+        disabled={disabled}
+      />
     </>
+  );
+}
+
+interface MinDiscountFieldProps {
+  /** As typed. */
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}
+
+export function MinDiscountField({ value, onChange, disabled }: MinDiscountFieldProps) {
+  const { t } = useTranslation('games');
+  const id = useId();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={`${id}-discount`}>{t('priceTracking.minDiscount')}</Label>
+      <div className="flex items-center gap-2">
+        <Input
+          id={`${id}-discount`}
+          inputMode="numeric"
+          className="w-20 tabular-nums"
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          aria-describedby={`${id}-discount-hint`}
+        />
+        <span aria-hidden="true">{t('priceTracking.percent')}</span>
+      </div>
+      {parseDiscount(value) === null ? (
+        <p id={`${id}-discount-hint`} className="text-sm text-destructive">
+          {t('priceTracking.discountInvalid')}
+        </p>
+      ) : (
+        <p id={`${id}-discount-hint`} className="text-sm text-muted-foreground">
+          {t('priceTracking.minDiscountHint')}
+        </p>
+      )}
+    </div>
   );
 }

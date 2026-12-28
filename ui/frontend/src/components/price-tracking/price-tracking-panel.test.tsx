@@ -121,7 +121,7 @@ describe('PriceTrackingPanel', () => {
     server.events.removeAllListeners();
   });
 
-  it('asks a first-time user to confirm the region and defaults, then tracks', async () => {
+  it('asks a first-time user only for the region and discount, then tracks', async () => {
     const user = userEvent.setup();
     serve(untracked, { confirmed: false, after: tracked });
     server.use(
@@ -142,12 +142,11 @@ describe('PriceTrackingPanel', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Deal region' })).toHaveTextContent(
       'United States',
     );
-    expect(await within(dialog).findByRole('checkbox', { name: 'PC (Windows)' })).toBeChecked();
-    expect(within(dialog).queryByRole('checkbox', { name: 'Atari ST' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(dialog).toHaveAccessibleDescription(/default platforms and storefronts .* profile/);
 
     await user.click(within(dialog).getByRole('combobox', { name: 'Deal region' }));
     await user.click(await screen.findByRole('option', { name: 'Denmark' }));
-    await user.click(await within(dialog).findByRole('checkbox', { name: 'GOG' }));
     const discount = within(dialog).getByRole('textbox', { name: 'Minimum discount' });
     const save = within(dialog).getByRole('button', { name: 'Save and track' });
     await user.clear(discount);
@@ -158,7 +157,7 @@ describe('PriceTrackingPanel', () => {
     expect(await screen.findByRole('link', { name: /^Hades II/ })).toBeInTheDocument();
     expect(sent).toEqual([
       'region {"deal_region":"dk"}',
-      'defaults {"storefronts":["steam"],"platforms":["pc-windows"],"min_discount":30,"frequency":"daily"}',
+      'defaults {"min_discount":30,"frequency":"daily"}',
       `POST ${GAME}`,
     ]);
   });
@@ -276,6 +275,7 @@ describe('PriceTrackingPanel', () => {
     await user.click(await button('Change the platforms'));
     await user.click(await screen.findByRole('checkbox', { name: 'PC (Windows)' }));
     expect(await button('Save')).toBeDisabled();
+    expect(screen.queryByRole('checkbox', { name: 'Atari ST' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Nintendo Switch' }));
     await user.click(await button('Save'));
     await waitFor(() =>

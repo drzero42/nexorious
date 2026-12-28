@@ -12,7 +12,7 @@ import (
 	"github.com/drzero42/nexorious/internal/enum"
 )
 
-// What a user who saved no defaults gets.
+// What a user gets who has not chosen otherwise.
 const (
 	defaultMinDiscount = 50
 	defaultFrequency   = enum.SyncDaily
@@ -32,10 +32,15 @@ type Defaults struct {
 	Confirmed bool
 }
 
-// Defaults returns the user's defaults, or the ones a new user is offered:
-// every Storefront there is a Seller for, PC (Windows), 50% and daily.
+// Defaults returns the user's defaults. What they have not chosen is what a new
+// user is offered: every Storefront there is a Seller for now, PC (Windows), 50%
+// and daily.
 func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) {
+	d := Defaults{
+		Storefronts: m.Storefronts(), Platforms: []string{defaultPlatform}, MinDiscount: defaultMinDiscount, Frequency: defaultFrequency,
+	}
 	var row struct {
+		// Nil when the user has not chosen them.
 		Storefronts []string           `bun:"storefronts,array"`
 		Platforms   []string           `bun:"platforms,array"`
 		MinDiscount int                `bun:"min_discount"`
@@ -45,16 +50,19 @@ func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) 
 		`SELECT storefronts, platforms, min_discount, frequency FROM price_tracking_defaults WHERE user_id = ?`, userID,
 	).Scan(ctx, &row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Defaults{
-			Storefronts: m.Storefronts(), Platforms: []string{defaultPlatform}, MinDiscount: defaultMinDiscount, Frequency: defaultFrequency,
-		}, nil
+		return d, nil
 	}
 	if err != nil {
 		return Defaults{}, fmt.Errorf("load price tracking defaults: %w", err)
 	}
-	return Defaults{
-		Storefronts: row.Storefronts, Platforms: row.Platforms, MinDiscount: row.MinDiscount, Frequency: row.Frequency, Confirmed: true,
-	}, nil
+	if row.Storefronts != nil {
+		d.Storefronts = row.Storefronts
+	}
+	if row.Platforms != nil {
+		d.Platforms = row.Platforms
+	}
+	d.MinDiscount, d.Frequency, d.Confirmed = row.MinDiscount, row.Frequency, true
+	return d, nil
 }
 
 // Storefronts returns the slugs of the Storefronts there is a Seller for, each once.
@@ -69,7 +77,8 @@ func (m *Module) Storefronts() []string {
 }
 
 // SaveDefaults stores the user's defaults. They apply to games tracked from
-// then on.
+// then on. Nil Storefronts or Platforms are left as they are, chosen or not;
+// otherwise the user chooses at least one.
 func (m *Module) SaveDefaults(ctx context.Context, userID string, d Defaults) error {
 	if err := validDiscount(d.MinDiscount); err != nil {
 		return err
@@ -77,26 +86,30 @@ func (m *Module) SaveDefaults(ctx context.Context, userID string, d Defaults) er
 	if !d.Frequency.Valid() {
 		return fmt.Errorf("frequency %q: %w", d.Frequency, ErrInvalid)
 	}
+	if d.Storefronts != nil && len(d.Storefronts) == 0 {
+		return fmt.Errorf("no storefront: %w", ErrInvalid)
+	}
 	known := m.Storefronts()
 	for _, s := range d.Storefronts {
 		if !slices.Contains(known, s) {
 			return fmt.Errorf("storefront %q: %w", s, ErrInvalid)
 		}
 	}
-	platforms, err := knownPlatforms(ctx, m.db, d.Platforms)
-	if err != nil {
-		return err
-	}
-	storefronts := d.Storefronts
-	if storefronts == nil {
-		storefronts = []string{}
+	var platforms []string
+	if d.Platforms != nil {
+		var err error
+		if platforms, err = knownPlatforms(ctx, m.db, d.Platforms); err != nil {
+			return err
+		}
 	}
 	if _, err := m.db.NewRaw(
 		`INSERT INTO price_tracking_defaults (user_id, storefronts, platforms, min_discount, frequency)
 		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT (user_id) DO UPDATE SET storefronts = EXCLUDED.storefronts, platforms = EXCLUDED.platforms,
+		 ON CONFLICT (user_id) DO UPDATE SET
+		   storefronts = COALESCE(EXCLUDED.storefronts, price_tracking_defaults.storefronts),
+		   platforms = COALESCE(EXCLUDED.platforms, price_tracking_defaults.platforms),
 		   min_discount = EXCLUDED.min_discount, frequency = EXCLUDED.frequency, updated_at = now()`,
-		userID, pgdialect.Array(storefronts), pgdialect.Array(platforms), d.MinDiscount, d.Frequency,
+		userID, pgdialect.Array(d.Storefronts), pgdialect.Array(platforms), d.MinDiscount, d.Frequency,
 	).Exec(ctx); err != nil {
 		return fmt.Errorf("save price tracking defaults: %w", err)
 	}

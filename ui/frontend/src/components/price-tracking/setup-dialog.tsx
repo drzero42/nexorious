@@ -16,12 +16,15 @@ import { useSavePriceDefaults } from '@/hooks/use-price-tracking';
 import { useUpdateSettings } from '@/hooks/use-settings';
 import { draftOf, readDraft } from '@/lib/price-defaults';
 import type { PriceTracking } from '@/types/price-tracking';
-import { DefaultFields } from './default-fields';
+import { DefaultFields, MinDiscountField } from './default-fields';
 
 interface SetupDialogProps {
   tracking: PriceTracking;
   dealRegion: string;
   confirmLabel: string;
+  /** Opened to track a game: its page shows the platforms and storefronts it is tracked on, so
+   * the defaults for those are not asked for. */
+  forGame?: boolean;
   onClose: () => void;
   /** The deal region and the defaults are saved. */
   onSaved: () => void;
@@ -33,6 +36,7 @@ export function SetupDialog({
   tracking,
   dealRegion,
   confirmLabel,
+  forGame = false,
   onClose,
   onSaved,
 }: SetupDialogProps) {
@@ -43,7 +47,7 @@ export function SetupDialog({
   const updateSettings = useUpdateSettings();
   const saveDefaults = useSavePriceDefaults();
   const saving = updateSettings.isPending || saveDefaults.isPending;
-  const values = readDraft(draft);
+  const values = readDraft(draft, tracking.defaults);
 
   const save = async () => {
     if (!values || saving) return;
@@ -62,7 +66,11 @@ export function SetupDialog({
       <DialogContent className="flex flex-col overflow-hidden sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('priceTracking.setup.title')}</DialogTitle>
-          <DialogDescription>{t('priceTracking.setup.description')}</DialogDescription>
+          <DialogDescription>
+            {forGame
+              ? t('priceTracking.setup.gameDescription')
+              : t('priceTracking.setup.description')}
+          </DialogDescription>
         </DialogHeader>
         <div className="-mx-6 min-h-0 space-y-6 overflow-y-auto px-6 py-2">
           <div className="space-y-2">
@@ -77,12 +85,20 @@ export function SetupDialog({
               {t('priceTracking.setup.dealRegionHint')}
             </p>
           </div>
-          <DefaultFields
-            storefronts={tracking.storefronts}
-            value={draft}
-            onChange={setDraft}
-            disabled={saving}
-          />
+          {forGame ? (
+            <MinDiscountField
+              value={draft.discount}
+              onChange={(discount) => setDraft({ ...draft, discount })}
+              disabled={saving}
+            />
+          ) : (
+            <DefaultFields
+              storefronts={tracking.storefronts}
+              value={draft}
+              onChange={setDraft}
+              disabled={saving}
+            />
+          )}
         </div>
         {failure != null && (
           <p className="text-sm text-destructive">

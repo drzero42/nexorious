@@ -493,6 +493,7 @@
     "setup": {
       "title": "Configurar el seguimiento de precios",
       "description": "Revísalo una vez. Se aplica a los juegos que sigas a partir de ahora, y puedes cambiarlo en tu perfil.",
+      "gameDescription": "Revísalo una vez. Se aplica a los juegos que sigas a partir de ahora. Tus plataformas y tiendas predeterminadas se eligen en tu perfil.",
       "dealRegion": "Región de ofertas",
       "dealRegionHint": "El país cuyos precios ves.",
       "confirm": "Guardar y seguir",

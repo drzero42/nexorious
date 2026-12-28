@@ -159,6 +159,7 @@ function Panel({
 
       {dialog === 'setup' && settings && (
         <SetupDialog
+          forGame
           tracking={tracking}
           dealRegion={settings.dealRegion}
           confirmLabel={t('priceTracking.setup.confirm')}

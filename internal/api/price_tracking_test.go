@@ -243,6 +243,10 @@ func TestPriceTracking_Defaults(t *testing.T) {
 	if got["enabled"] != true || got["tracks_any"] != false || d["confirmed"] != false || d["min_discount"] != 50.0 || d["frequency"] != "daily" {
 		t.Fatalf("for a new user = %v", got)
 	}
+	d = p.ok(http.MethodPut, "/api/price-tracking/defaults", `{"min_discount":40,"frequency":"daily"}`)["defaults"].(map[string]any)
+	if d["confirmed"] != true || d["min_discount"] != 40.0 || len(d["storefronts"].([]any)) == 0 || d["platforms"].([]any)[0] != "pc-windows" {
+		t.Errorf("saved without storefronts and platforms = %v", d)
+	}
 	d = p.ok(http.MethodPut, "/api/price-tracking/defaults",
 		`{"storefronts":["steam"],"platforms":["pc-linux"],"min_discount":30,"frequency":"weekly"}`)["defaults"].(map[string]any)
 	if d["confirmed"] != true || d["min_discount"] != 30.0 || d["frequency"] != "weekly" || d["platforms"].([]any)[0] != "pc-linux" {

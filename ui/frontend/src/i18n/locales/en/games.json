@@ -474,6 +474,7 @@
     "setup": {
       "title": "Set up price tracking",
       "description": "Check these once. They apply to the games you track from now on, and you can change them on your profile.",
+      "gameDescription": "Check these once. They apply to the games you track from now on. You set your default platforms and storefronts on your profile.",
       "dealRegion": "Deal region",
       "dealRegionHint": "The country whose prices you see.",
       "confirm": "Save and track",
