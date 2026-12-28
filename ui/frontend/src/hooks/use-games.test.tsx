@@ -35,9 +35,12 @@ const mockUserGame = {
 };
 
 // Mutation tests seed the cache without an observer, so entries must outlive gcTime 0.
-function cacheKeepingQueryClient() {
+function cacheKeepingQueryClient(staleTime = 0) {
   return new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity, staleTime },
+      mutations: { retry: false },
+    },
   });
 }
 
@@ -225,9 +228,7 @@ describe('use-games hooks', () => {
         http.post(`${API_URL}/user-games/ug-1/move-to-library`, change(200)),
         http.delete(`${API_URL}/user-games/ug-1`, change(204)),
       );
-      const queryClient = cacheKeepingQueryClient();
-      queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 5 * 60 * 1000 } });
-      const wrapper = wrapperFor(queryClient);
+      const wrapper = wrapperFor(cacheKeepingQueryClient(5 * 60 * 1000));
       const search = () => renderHook(() => useSearchIGDB('zelda', { show: 'games' }), { wrapper });
 
       const first = search();
