@@ -72,11 +72,29 @@ func StartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, u
 // changed. One still under way asks for the prices of the region they left, so
 // it is cancelled instead of joined.
 func RestartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, userID string) error {
+	if err := cancelPriceChecks(ctx, lc, db.NewSelect().Table("jobs").
+		Where("user_id = ?", userID).Where("source = ?", models.JobSourceManual)); err != nil {
+		return err
+	}
+	_, err := StartPriceCheck(ctx, db, lc, userID, models.JobSourceManual)
+	return err
+}
+
+// SwitchPriceTracking switches price tracking on or off for the server. Off,
+// it cancels every Price check under way: one can wait on its Seller's rate
+// limit for hours.
+func SwitchPriceTracking(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, on bool) error {
+	if err := pricetracking.SetEnabled(ctx, db, on); err != nil || on {
+		return err
+	}
+	return cancelPriceChecks(ctx, lc, db.NewSelect().Table("jobs"))
+}
+
+// cancelPriceChecks cancels the active Price checks among jobs.
+func cancelPriceChecks(ctx context.Context, lc *joblifecycle.Module, jobs *bun.SelectQuery) error {
 	var active []string
-	if err := db.NewRaw(
-		`SELECT id FROM jobs WHERE user_id = ? AND job_type = ? AND source = ? AND status IN (?, ?)`,
-		userID, models.JobTypePriceCheck, models.JobSourceManual, models.JobStatusPending, models.JobStatusProcessing,
-	).Scan(ctx, &active); err != nil {
+	if err := jobs.Column("id").Where("job_type = ?", models.JobTypePriceCheck).
+		Where("status IN (?, ?)", models.JobStatusPending, models.JobStatusProcessing).Scan(ctx, &active); err != nil {
 		return fmt.Errorf("load active price checks: %w", err)
 	}
 	for _, id := range active {
@@ -84,8 +102,7 @@ func RestartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module,
 			return fmt.Errorf("cancel price check: %w", err)
 		}
 	}
-	_, err := StartPriceCheck(ctx, db, lc, userID, models.JobSourceManual)
-	return err
+	return nil
 }
 
 // sellerDisplayName is the name a user knows a Seller by: its Storefront's.

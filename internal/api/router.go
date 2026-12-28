@@ -29,6 +29,9 @@ import (
 	migrate "github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/observability"
+	"github.com/drzero42/nexorious/internal/pricetracking"
+	"github.com/drzero42/nexorious/internal/pricetracking/seller"
+	"github.com/drzero42/nexorious/internal/ratelimit"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
@@ -113,6 +116,7 @@ type options struct {
 	pushSender   notify.PushSender
 	vapidStore   *notify.VAPIDStore
 	steamClient  *steamsvc.Client
+	prices       *pricetracking.Module
 }
 
 // WithRiverClient gives the handlers the working River client.
@@ -151,6 +155,13 @@ func WithVAPIDStore(s *notify.VAPIDStore) Option {
 // with its own limiter at the default rate.
 func WithSteamClient(c *steamsvc.Client) Option {
 	return func(o *options) { o.steamClient = c }
+}
+
+// WithPriceTracking gives the handlers the process's price tracking module, the
+// one the Price check worker uses, so they share the Sellers' rate limits.
+// Without it New builds one with limiters of its own.
+func WithPriceTracking(m *pricetracking.Module) Option {
+	return func(o *options) { o.prices = m }
 }
 
 // newDefaultLifecycle builds a lifecycle module on db with the registered
@@ -200,6 +211,13 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	steamClient := o.steamClient
 	if steamClient == nil {
 		steamClient = steamsvc.NewClient(steamsvc.Options{})
+	}
+
+	prices := o.prices
+	if prices == nil {
+		prices = pricetracking.New(db, igdbClient, seller.All(), func(_ string, rps float64, burst int) ratelimit.Limiter {
+			return ratelimit.NewLocal(rps, burst)
+		})
 	}
 
 	// Before every gate, so a redirect or an error carries the headers too.
@@ -286,12 +304,12 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	}
 
 	mh := migrate.NewHandler(migrator, db)
-	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender, pushSender, vapidStore, steamClient)
+	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender, pushSender, vapidStore, steamClient, prices)
 
 	return e
 }
 
-func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender, pushSender notify.PushSender, vapidStore *notify.VAPIDStore, steamClient *steamsvc.Client) {
+func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender, pushSender notify.PushSender, vapidStore *notify.VAPIDStore, steamClient *steamsvc.Client, prices *pricetracking.Module) {
 	// Migration routes (bypass gate 2 via prefix)
 	e.GET("/migrate", mh.HandleMigrateUI)
 	e.GET("/api/migrate/status", mh.HandleStatus)
@@ -624,6 +642,10 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		settingsGroup := e.Group("/api/settings", auth.AuthMiddleware(db))
 		settingsGroup.GET("", sh.HandleGet)
 		settingsGroup.PATCH("", sh.HandlePatch)
+
+		// Price tracking routes (all auth-protected)
+		pth := NewPriceTrackingHandler(db, lifecycle, prices)
+		pth.RegisterRoutes(e, adminGroup)
 
 		// Sync routes (all auth-protected)
 		synch := NewSyncHandler(SyncDeps{

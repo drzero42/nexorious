@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { DealRegionSelect } from '@/components/deal-region-select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import {
@@ -12,18 +13,12 @@ import { Switch } from '@/components/ui/switch';
 import { useSettings, useThemePreference, useUpdateSettings } from '@/hooks';
 import { LANGUAGES } from '@/i18n/languages';
 import { resolveSavedLanguage } from '@/i18n/resolve';
-import { DEAL_REGIONS } from '@/lib/deal-regions';
 import { DATE_FORMAT_OPTIONS, type DateFormatPref } from '@/lib/format-date';
 import { THEME_OPTIONS, type ThemePref } from '@/lib/theme';
 
 export function PreferencesSection() {
-  const { t, i18n } = useTranslation('profile');
+  const { t } = useTranslation('profile');
   const { data: settings } = useSettings();
-  // Regions in alphabetical order of their names in the interface language.
-  const collator = new Intl.Collator(i18n.language);
-  const regions = DEAL_REGIONS.map((code) => ({ code, name: t(`dealRegions.${code}`) })).sort(
-    (a, b) => collator.compare(a.name, b.name),
-  );
   const updateSettings = useUpdateSettings();
   const { pref: themePref, setPref: setThemePref } = useThemePreference();
 
@@ -58,21 +53,11 @@ export function PreferencesSection() {
         <div>
           <Label htmlFor="dealRegion">{t('preferences.dealRegion.label')}</Label>
           <p className="mb-2 text-sm text-muted-foreground">{t('preferences.dealRegion.help')}</p>
-          <Select
+          <DealRegionSelect
+            id="dealRegion"
             value={settings?.dealRegion ?? 'us'}
-            onValueChange={(code) => updateSettings.mutate({ dealRegion: code })}
-          >
-            <SelectTrigger id="dealRegion" className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {regions.map((r) => (
-                <SelectItem key={r.code} value={r.code}>
-                  {r.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(dealRegion) => updateSettings.mutate({ dealRegion })}
+          />
         </div>
         <div>
           <Label htmlFor="dateFormat">{t('preferences.dateFormat.label')}</Label>

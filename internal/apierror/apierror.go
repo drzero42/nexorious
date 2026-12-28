@@ -230,6 +230,13 @@ var (
 	ItemNotInReview        = define("item_not_in_review", http.StatusConflict, "item is not pending review")
 )
 
+// Price tracking.
+var (
+	PriceTrackingOff  = define("price_tracking_off", http.StatusConflict, "price tracking is switched off on this server")
+	GameNotTracked    = define("game_not_tracked", http.StatusConflict, "the game's price is not tracked")
+	SellerUnavailable = define("seller_unavailable", http.StatusBadGateway, "the store did not answer; try again in a while")
+)
+
 // Admin: users, backups, notifications and help.
 var (
 	UsernameRequired        = define("username_required", http.StatusBadRequest, "username is required")

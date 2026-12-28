@@ -8,8 +8,8 @@ import (
 )
 
 // TestLeavingTheWishlistEndsPriceTracking: acquiring or removing a game drops
-// its Price target, Listings and wanted Platforms, whichever way it leaves,
-// and the wanted Platforms also when it is not tracked.
+// its Price target, Listings and what the user chose for it, whichever way
+// it leaves, and the choices also when it is not tracked.
 func TestLeavingTheWishlistEndsPriceTracking(t *testing.T) {
 	ctx := context.Background()
 	pc, steam := "pc-windows", "steam"
@@ -43,17 +43,19 @@ func TestLeavingTheWishlistEndsPriceTracking(t *testing.T) {
 			ugID, stays := seedUserGame(t, userID, 1), seedUserGame(t, userID, 2)
 			for _, id := range []string{ugID, stays} {
 				setWishlisted(t, id, true)
-				wantOnSwitch(t, id)
+				choose(t, id)
 			}
 			if err := leave(userID, ugID); err != nil {
 				t.Fatalf("leave: %v", err)
 			}
-			var wanted []string
-			if err := testDB.NewRaw(`SELECT user_game_id FROM price_wanted_platforms`).Scan(ctx, &wanted); err != nil {
-				t.Fatalf("read wanted platforms: %v", err)
-			}
-			if len(wanted) != 1 || wanted[0] != stays {
-				t.Errorf("wanted platforms of %v, want only the game that stays (%s)", wanted, stays)
+			for _, table := range []string{"price_wanted_platforms", "price_wanted_storefronts"} {
+				var chosen []string
+				if err := testDB.NewRaw(`SELECT user_game_id FROM ?`, bun.Ident(table)).Scan(ctx, &chosen); err != nil {
+					t.Fatalf("read %s: %v", table, err)
+				}
+				if len(chosen) != 1 || chosen[0] != stays {
+					t.Errorf("%s of %v, want only the game that stays (%s)", table, chosen, stays)
+				}
 			}
 		})
 		t.Run(name, func(t *testing.T) {
@@ -84,13 +86,17 @@ func TestLeavingTheWishlistEndsPriceTracking(t *testing.T) {
 	}
 }
 
-// wantOnSwitch chooses the Platform a user game is wanted on.
-func wantOnSwitch(t *testing.T, ugID string) {
+// choose chooses the Platform a user game is wanted on and the Storefront it is
+// wanted from.
+func choose(t *testing.T, ugID string) {
 	t.Helper()
-	if _, err := testDB.NewRaw(
-		`INSERT INTO price_wanted_platforms (user_game_id, platform) VALUES (?, 'nintendo-switch')`, ugID,
-	).Exec(context.Background()); err != nil {
-		t.Fatalf("want on switch: %v", err)
+	for _, query := range []string{
+		`INSERT INTO price_wanted_platforms (user_game_id, platform) VALUES (?, 'nintendo-switch')`,
+		`INSERT INTO price_wanted_storefronts (user_game_id, storefront) VALUES (?, 'steam')`,
+	} {
+		if _, err := testDB.NewRaw(query, ugID).Exec(context.Background()); err != nil {
+			t.Fatalf("choose: %v", err)
+		}
 	}
 }
 

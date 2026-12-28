@@ -166,5 +166,8 @@
   "job_interrupted": "La tarea se interrumpió. Vuelve a iniciarla.",
   "import_upload_lost": "La importación se interrumpió mientras se leía el archivo subido. Vuelve a iniciar la importación.",
   "interrupted_by_restore": "La tarea se interrumpió por la restauración de una copia de seguridad.",
-  "igdb_game_removed": "IGDB ya no incluye este juego, así que no se pudieron actualizar sus metadatos."
+  "igdb_game_removed": "IGDB ya no incluye este juego, así que no se pudieron actualizar sus metadatos.",
+  "game_not_tracked": "No se sigue el precio de este juego.",
+  "price_tracking_off": "El seguimiento de precios está desactivado en este servidor.",
+  "seller_unavailable": "La tienda no respondió. Vuelve a intentarlo dentro de un rato."
 }

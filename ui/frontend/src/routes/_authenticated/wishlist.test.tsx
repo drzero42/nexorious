@@ -153,3 +153,45 @@ describe('wishlist pagination (#1999)', () => {
     expect(screen.queryByText('No games found')).not.toBeInTheDocument();
   });
 });
+
+describe('checking prices from the wishlist', () => {
+  const servePriceTracking = (enabled: boolean, tracks_any: boolean) =>
+    server.use(
+      http.get(`${API_URL}/price-tracking`, () =>
+        HttpResponse.json({
+          enabled,
+          tracks_any,
+          storefronts: ['steam'],
+          defaults: {
+            storefronts: ['steam'],
+            platforms: ['pc-windows'],
+            min_discount: 50,
+            frequency: 'daily',
+            confirmed: true,
+          },
+        }),
+      ),
+    );
+
+  it('offers it when a game is tracked', async () => {
+    serveWishlist(1);
+    servePriceTracking(true, true);
+    renderWishlist();
+    expect(await screen.findByRole('button', { name: 'Check now' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['no game is tracked', true, false],
+    ['price tracking is switched off', false, true],
+  ])('leaves it out when %s', async (_name, enabled, tracksAny) => {
+    serveWishlist(1);
+    servePriceTracking(enabled, tracksAny);
+    const answered = vi.fn();
+    server.events.on('response:mocked', ({ request }) => answered(new URL(request.url).pathname));
+    renderWishlist();
+    await screen.findByRole('link', { name: 'Wished Game 1' });
+    await waitFor(() => expect(answered).toHaveBeenCalledWith('/api/price-tracking'));
+    expect(screen.queryByRole('button', { name: 'Check now' })).not.toBeInTheDocument();
+    server.events.removeAllListeners();
+  });
+});

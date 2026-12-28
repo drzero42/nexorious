@@ -124,7 +124,35 @@ The same works from the command line with [`nexctl doctor`](nexctl.md#the-everyd
 
 The **Wishlist** holds games you want but don't own. Add a game to it the same way you add to your library — just choose "wishlist" as the destination on the add screen.
 
-A wishlisted game's page shows price-and-deal links (for PC and for console) based on the deal region set in your profile, so you can check current prices at a glance. When you do buy it, open the game and use **Move to library**. Tick the platform(s) you got it on: the ones IGDB lists for the game come first, with the rest under **Other platforms**, and a game IGDB lists no platforms for shows them all. As when adding a game, you can note the storefront of each copy, and under **Ownership & playtime** how you own it, when you got it and your hours played. Confirm, and the game moves across. Games also leave your wishlist automatically if they turn up in a storefront sync — once you own it, it's no longer something to want.
+A wishlisted game's page can [track its price](#tracking-prices) for you, and links to a search for it on IsThereAnyDeal (PC) and PSprices (console, in the deal region set in your profile). When you do buy it, open the game and use **Move to library**. Tick the platform(s) you got it on: the ones IGDB lists for the game come first, with the rest under **Other platforms**, and a game IGDB lists no platforms for shows them all. As when adding a game, you can note the storefront of each copy, and under **Ownership & playtime** how you own it, when you got it and your hours played. Confirm, and the game moves across. Games also leave your wishlist automatically if they turn up in a storefront sync — once you own it, it's no longer something to want.
+
+### Tracking prices
+
+Nexorious can follow the price of a wishlisted game on Steam and GOG and [notify you](notifications.md) when it is cheap enough. It asks the stores themselves, so no price site learns what you want to buy.
+
+Open the game and choose **Track prices**. The first time, a dialog asks for four things, which then apply to every game you track unless you choose otherwise for that game:
+
+- your **deal region**, the country whose prices you see
+- the **storefronts** you buy from
+- the **platforms** you want games on
+- the **minimum discount** worth telling you about
+
+You can change them later in your profile, under **Price tracking**, where you also choose how often prices are checked: every hour, daily, weekly or only by hand. New defaults apply to the games you track from then on.
+
+Nexorious then looks for the game on those storefronts. When it is sure of the product, it follows it at once. Otherwise the page shows **Choose a product**: pick one or more, such as the standard and the deluxe edition. **Find a product** opens the same list at any time, and can search with other words. A storefront without the game is shown as **Not found**, with a **Search** in case it goes by another name there.
+
+For each product the page shows the last price, the discount, when it was checked, and whether it is on target. A product is on target when it has at least the game's **minimum discount**, or costs no more than the **maximum price** you set for it. Either is enough.
+
+- **Wanted on** — the platforms you want this game on. They start as your default; **Change** chooses others for this game, tracked or not. Only products for one of them are followed. Steam and GOG games count for Windows, Mac and Linux alike. A game you want only on a console isn't followed on either.
+- **Buy from** — the storefronts to follow this game on. They start as your default too, and **Change** chooses others for this game, tracked or not. Nexorious looks for the game first, and you can only choose a storefront that has it. If you leave one out, the products you followed there go, with their maximum prices.
+- **Check now** — checks all your tracked games, without a notification. It is on your Wishlist page too, once you track a game.
+- **Not sold in your region** and **Not yet released** — the product is still followed, and pre-order prices count.
+- **No longer sold** — the store has withdrawn the product. Remove it, or find another one.
+- **Stop tracking** — drops the followed products and their maximum prices.
+
+You're told once per sale, and again only if the price drops further. A price you've already seen on the page isn't notified. If you change your deal region, the prices are looked up again there; a maximum price you set in another currency is ignored until you set a new one.
+
+Tracking ends when the game leaves your wishlist. If you don't see **Track prices**, whoever runs the server has [turned price tracking off](../admin/admin-section.md#price-tracking).
 
 ## Tags
 

@@ -1,18 +1,21 @@
 // Package pricetracking owns price tracking of wishlisted games (GLOSSARY:
 // Listing, Price target, Wanted Platforms, Price check): it is the only code that writes
 // price_tracking_defaults, price_targets, price_target_sellers,
-// price_listings, price_quotes, price_seller_outages and
-// price_wanted_platforms, and the one place their rules live (ADR 0024).
+// price_listings, price_quotes, price_seller_outages,
+// price_wanted_platforms, price_wanted_storefronts and price_tracking_switch,
+// and the one place their rules live (ADR 0024).
 //
 // A game is tracked from Track until Stop, or until it leaves the Wishlist:
 // internal/usergame calls LeaveWishlist when it acquires the game, and deleting
 // the user game cascades. Track asks IGDB for the game's products and keeps
 // them, so the chooser (Choices) never asks IGDB.
 //
-// The Platforms a game is wanted on (platforms.go) can be chosen whether or not
-// it is tracked. Only products for one of them are proposed or listed. Adding
-// one to a tracked game looks for products again, IGDB's included, where no
-// Listing is for it.
+// The Platforms a game is wanted on (platforms.go) and the Storefronts it is
+// wanted from (storefronts.go) can be chosen whether or not it is tracked; the
+// two follow the same rules (wanted.go). Only products for a wanted Platform at
+// a wanted Storefront are listed. Adding either to a tracked game looks for
+// products again, IGDB's included, where no Listing is for it. FindStorefronts
+// says which Storefronts have the game, for the user to choose from.
 //
 // The Sellers are in internal/pricetracking/seller. This package batches their
 // lookups, gives each one the Client that holds its rate limit, and reuses a
@@ -24,6 +27,10 @@
 // Listings; TakeNotices hands it over, to be sent in the same transaction. The
 // Job that calls them is in internal/worker/tasks (price_check.go), which finds
 // who and what to check through schedule.go.
+//
+// What asks a Seller while the user waits on screen (Track, SetWantedPlatforms,
+// SetWantedStorefronts, FindStorefronts, Choices, AddListings) gives up after sellerPatience; Check waits for as long
+// as the rate limit takes.
 //
 // It imports none of internal/joblifecycle, internal/worker/tasks,
 // internal/api and internal/usergame (guard_test.go).

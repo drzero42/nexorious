@@ -9,7 +9,7 @@
     },
     "dealRegion": {
       "label": "Región de ofertas",
-      "help": "Se usa para los enlaces de ofertas de PSprices en tu lista de deseos."
+      "help": "El país cuyos precios ves: en los juegos que sigues y en los enlaces de PSprices de tu lista de deseos."
     },
     "dateFormat": {
       "label": "Formato de fecha",
@@ -371,5 +371,14 @@
         "save": "Guardar"
       }
     }
+  },
+  "priceTracking": {
+    "title": "Seguimiento de precios",
+    "description": "Con qué empiezas a seguir un juego de tu lista de deseos y cada cuánto se comprueban los precios. Una tienda, una plataforma o un descuento nuevos no cambian los juegos que ya sigues.",
+    "unconfirmed": "Recibe un aviso cuando un juego de tu lista de deseos esté rebajado en una tienda donde compras.",
+    "frequency": "Comprobar precios",
+    "save": "Guardar",
+    "saved": "Ajustes del seguimiento de precios guardados.",
+    "saveFailed": "No se pudieron guardar los ajustes del seguimiento de precios."
   }
 }

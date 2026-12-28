@@ -51,7 +51,7 @@ func ClearWishlist(ctx context.Context, db *bun.DB, userID string, userGameIDs [
 // it runs inside a caller's transaction when one is present.
 //
 // A game that leaves the wishlist is no longer price tracked, and the platforms
-// it was wanted on are forgotten (ADR 0024).
+// and storefronts chosen for it are forgotten (ADR 0024).
 func clearWishlistOnAcquire(ctx context.Context, db bun.IDB, userGameID string) error {
 	var cleared []string
 	if err := db.NewRaw(

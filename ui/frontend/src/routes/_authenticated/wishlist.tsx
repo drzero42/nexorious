@@ -4,6 +4,8 @@ import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useUserGames } from '@/hooks';
 import { GameGrid, GamesPagination } from '@/components/games';
+import { CheckPricesButton } from '@/components/price-tracking/check-prices-button';
+import { usePriceTracking } from '@/hooks/use-price-tracking';
 import { parsePage, parsePerPage, useGamesListPageParams } from '@/lib/page-params';
 import { Plus } from 'lucide-react';
 import { PageHeader, PageHeaderLinkAction } from '@/components/layout/page-header';
@@ -26,6 +28,7 @@ function WishlistAddAction() {
 
 function WishlistPageContent() {
   const { t } = useTranslation('games');
+  const { data: tracking } = usePriceTracking();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Record<string, string>;
   const currentPage = parsePage(search['page']);
@@ -78,6 +81,8 @@ function WishlistPageContent() {
         count={data ? t('wishlist.count', { count: data.total }) : undefined}
         actions={<WishlistAddAction />}
       />
+
+      {tracking?.enabled && tracking.tracksAny && <CheckPricesButton />}
 
       {!isLoading && !pastLastPage && games.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">

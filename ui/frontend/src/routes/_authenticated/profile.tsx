@@ -31,6 +31,7 @@ import { NotificationsSection } from '@/components/notifications/notifications-s
 import { ApiKeysSection } from '@/components/api-keys/api-keys-section';
 import { TwoFactorSection } from '@/components/profile/two-factor-section';
 import { PlatformsSection } from '@/components/profile/platforms-section';
+import { PriceTrackingSection } from '@/components/profile/price-tracking-section';
 import { PreferencesSection } from '@/components/profile/preferences-section';
 import { errorText } from '@/api/error-text';
 import { MIN_PASSWORD_LENGTH } from '@/lib/password';
@@ -512,6 +513,9 @@ function ProfilePage() {
 
           {/* Platforms Section */}
           <PlatformsSection />
+
+          {/* Price tracking of wishlisted games */}
+          <PriceTrackingSection />
 
           {/* Notifications Section */}
           <NotificationsSection />

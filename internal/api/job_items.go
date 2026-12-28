@@ -56,9 +56,10 @@ func (h *JobItemsHandler) HandleRetryItem(c *echo.Context) error {
 	var owner struct {
 		JobID     string `bun:"job_id"`
 		JobUserID string `bun:"job_user_id"`
+		JobType   string `bun:"job_type"`
 	}
 	err := h.db.NewRaw(
-		`SELECT ji.job_id, j.user_id AS job_user_id
+		`SELECT ji.job_id, j.user_id AS job_user_id, j.job_type
 		 FROM job_items ji JOIN jobs j ON j.id = ji.job_id WHERE ji.id = ?`, itemID,
 	).Scan(ctx, &owner)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -67,6 +68,11 @@ func (h *JobItemsHandler) HandleRetryItem(c *echo.Context) error {
 	}
 	if errors.Is(err, sql.ErrNoRows) || owner.JobUserID != userID {
 		return apierror.New(apierror.NotFound)
+	}
+	if owner.JobType == models.JobTypePriceCheck {
+		if err := refuseWhileOff(ctx, h.db); err != nil {
+			return err
+		}
 	}
 	// Retrying the item does not depend on the client still waiting.
 	ctx = context.WithoutCancel(ctx)

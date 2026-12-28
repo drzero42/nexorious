@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/uptrace/bun"
 
@@ -32,8 +33,8 @@ func (m *Module) search(ctx context.Context, s registered, title, region string)
 
 // Choices returns the products of a Seller to choose Listings from: those
 // IGDB named when it was last asked, then what the Seller's search finds for
-// query, by default the game's title. A product that is Gone or for none of
-// the wanted Platforms is left out.
+// query, by default the game's title, those titled so first. A product that is
+// Gone or for none of the wanted Platforms is left out.
 func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, query string) ([]Choice, error) {
 	s, err := m.sellerNamed(sellerName)
 	if err != nil {
@@ -72,13 +73,22 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 		query = game.Title
 	}
 
-	named, err := m.quotes(ctx, s, game.Products, reg, nil)
-	if err != nil {
+	var named map[string]quote
+	var found []quote
+	if err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+		if named, err = m.quotes(ctx, s, game.Products, reg, nil); err != nil {
+			return err
+		}
+		found, err = m.search(ctx, s, query, reg)
+		return err
+	}); err != nil {
 		return nil, err
 	}
-	found, err := m.search(ctx, s, query, reg)
-	if err != nil {
-		return nil, err
+	// A search finds what only shares a word too.
+	titled := map[bool][]quote{}
+	for _, q := range found {
+		match := titleMatches(q.Title, query)
+		titled[match] = append(titled[match], q)
 	}
 	var all []quote
 	for _, id := range game.Products {
@@ -86,7 +96,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 			all = append(all, q)
 		}
 	}
-	all = append(all, found...)
+	all = append(append(all, titled[true]...), titled[false]...)
 
 	isListed := map[string]bool{}
 	for _, id := range listed {
@@ -107,6 +117,8 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 // AddListings adds products of a Seller to the user's tracked game, with
 // their prices. A product that is Gone, unknown to the Seller or for none of
 // the wanted Platforms is left out, and one that is already listed stays as it is.
+// Adding where the game was not found, or from a Storefront it isn't wanted from,
+// chooses the Storefront for the game too.
 func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName string, productIDs []string) (Tracking, error) {
 	s, err := m.sellerNamed(sellerName)
 	if err != nil {
@@ -119,11 +131,18 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 	if err != nil {
 		return Tracking{}, err
 	}
-	quotes, err := m.quotes(ctx, s, productIDs, reg, nil)
-	if err != nil {
+	var quotes map[string]quote
+	if err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+		quotes, err = m.quotes(ctx, s, productIDs, reg, nil)
+		return err
+	}); err != nil {
 		return Tracking{}, err
 	}
 	err = m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		// Locked in the order want does.
+		if _, err := wishlisted(ctx, tx, userID, userGameID, true); err != nil {
+			return err
+		}
 		target, err := loadTarget(ctx, tx, userID, userGameID, true)
 		if err != nil {
 			return err
@@ -146,6 +165,10 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		if !added {
 			return nil
 		}
+		_, outcomes, err := storedSellers(ctx, tx, userGameID)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.NewRaw(
 			`INSERT INTO price_target_sellers (user_game_id, seller, igdb_product_ids, outcome) VALUES (?, ?, '{}', ?)
 			 ON CONFLICT (user_game_id, seller) DO UPDATE SET outcome = EXCLUDED.outcome`,
@@ -153,7 +176,16 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		).Exec(ctx); err != nil {
 			return fmt.Errorf("record found seller: %w", err)
 		}
-		return nil
+		if outcomes[sellerName] == OutcomeFound {
+			return nil
+		}
+		if !slices.Contains(target.Storefronts, s.facts.Storefront) {
+			target.Storefronts = append(target.Storefronts, s.facts.Storefront)
+			if err := target.save(ctx, tx, userGameID); err != nil {
+				return err
+			}
+		}
+		return storefrontsWanted.store(ctx, tx, userGameID, target.Storefronts)
 	})
 	if err != nil {
 		return Tracking{}, err

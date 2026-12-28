@@ -44,6 +44,9 @@ vi.mock('@/hooks', () => ({
   }),
   markJobTypeActive: vi.fn(),
 }));
+vi.mock('@/components/price-tracking/price-tracking-switch', () => ({
+  PriceTrackingSwitch: () => null,
+}));
 vi.mock('@/components/jobs', () => ({
   JobProgressCard: () => <div data-testid="job-progress-card" />,
   RecentActivity: () => null,

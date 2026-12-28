@@ -42,6 +42,12 @@ The **Maintenance** page runs occasional, instance-wide jobs by hand:
 
 Each shows progress while running, lets you cancel it, and reports failures with a retry option. Alongside these, Nexorious runs its own periodic housekeeping in the background — pruning old sync history and finished jobs, polling for scheduled backups, and clearing out expired exports — so those tables don't grow without bound. That housekeeping needs no attention from you; some of its retention windows are adjustable through environment variables (for example sync-history and notification-event retention), while others are fixed.
 
+### Price tracking
+
+Users can [track the prices](../user/library.md#tracking-prices) of games on their wishlist. The server asks Steam and GOG for them, by default once a day for each user with something to follow. The requests name Nexorious and its website, not your server or its users.
+
+**Track prices on this server** turns this off for everyone. It disappears from the interface and running price checks are stopped, but what users track is kept, so turning it on again picks up where they left off.
+
 ## Activity feed
 
 **Activity** is the instance's event log, newest first. Filter it by category, event type, scope (user-level vs admin-level), the user involved, or a date range, and expand any entry for its full detail. It's the first place to look when you want to know what happened and when.
