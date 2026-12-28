@@ -116,6 +116,10 @@ var bulky = []string{
 	"PIFilter", "SupportedLanguages", "AdditionalLicenseTerms", "Tou", "TaxType", "GrantedEntitlementKeys", "ResourceSetIds",
 	"DisplayRank", "ReleaseNotes", "Features", "Copyright", "InstallationTerms", "FirstAvailableDate", "PrivacyPolicyUri",
 	"LastUpdateDate", "FulfillmentPluginId",
+	// The Nintendo eShop.
+	"facet", "facets", "relation_words", "relation_contents", "suggest_items", "text", "hcopy", "right", "sslurl", "siurl", "iurl",
+	"mvtype", "mvname", "mvurl", "mvsdates", "mvedates", "dcolors", "tag_name", "lang", "gold_point", "genre", "titlek", "maker",
+	"cero", "cdp", "cont", "pmode", "player", "_highlightResult", "renderingContent", "responseHeader",
 }
 
 // trim removes the bulky parts of a recorded answer. An answer that is not
