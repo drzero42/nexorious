@@ -16,6 +16,7 @@ vi.mock('./index', () => ({
   NavSectionCollapsible: () => null,
 }));
 vi.mock('@/components/theme/theme-toggle', () => ({ ThemeToggle: () => null }));
+vi.mock('./use-active-nav-href', () => ({ useActiveNavHref: () => undefined }));
 vi.mock('./use-support-links', () => ({
   useSupportLinks: () => [
     {

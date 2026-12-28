@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/providers';
 import { useNavItems, NavLink, NavSectionCollapsible } from './index';
+import { useActiveNavHref } from './use-active-nav-href';
 import { useSupportLinks } from './use-support-links';
 import { VersionFooter } from './version-footer';
 import { NavDrawer } from './nav-drawer';
@@ -22,6 +23,7 @@ export function Sidebar() {
   const { t } = useTranslation('shell');
   const { user, logout } = useAuth();
   const { mainItems, adminSection, navHrefs } = useNavItems();
+  const activeHref = useActiveNavHref(navHrefs);
   const supportLinks = useSupportLinks();
   const openCommandMenu = useOpenCommandMenu();
   return (
@@ -32,7 +34,12 @@ export function Sidebar() {
     <aside className="dark hidden md:flex md:fixed md:left-0 md:top-0 md:w-[calc(72px+env(safe-area-inset-left))] lg:w-[calc(16rem+env(safe-area-inset-left))] flex-col h-dvh pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] border-r border-sidebar-border bg-sidebar text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
       {/* Logo: a brand mark, not a heading (each page has its own h1) */}
       <div className="px-4 py-4 md:max-lg:px-0 md:max-lg:flex md:max-lg:justify-center">
-        <Link to="/games" className="flex items-center gap-2.5 rounded-md">
+        <Link
+          to="/games"
+          // Not current on the pages under /games: a wishlisted game is not in the Library.
+          activeOptions={{ exact: true, includeSearch: false }}
+          className="flex items-center gap-2.5 rounded-md"
+        >
           <img src="/logo.svg" alt="" className="h-8 w-8" />
           <span className="text-base font-semibold leading-[22px] md:max-lg:sr-only">
             {t('appName')}
@@ -76,7 +83,7 @@ export function Sidebar() {
           <ul className="space-y-0.5">
             {mainItems.map((item) => (
               <li key={item.href}>
-                <NavLink {...item} navHrefs={navHrefs} rail />
+                <NavLink {...item} activeHref={activeHref} rail />
               </li>
             ))}
           </ul>
@@ -84,7 +91,7 @@ export function Sidebar() {
           {/* Admin section (admin only) */}
           {user?.isAdmin && (
             <div className="mt-6">
-              <NavSectionCollapsible {...adminSection} navHrefs={navHrefs} rail />
+              <NavSectionCollapsible {...adminSection} activeHref={activeHref} rail />
             </div>
           )}
         </nav>
