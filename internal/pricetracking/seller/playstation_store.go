@@ -60,10 +60,8 @@ var playStationLanguages = func() map[string]string {
 	return languages
 }()
 
-// playStationElsewhere are the deal regions asked about a product that can't be
-// bought in the user's: one for each area with product IDs of its own, and one
-// to ask instead of the user's own.
-var playStationElsewhere = []struct{ region, instead string }{{"gb", "de"}, {"us", "ca"}, {"jp", ""}, {"hk", ""}}
+// playStationAreas are Europe, the Americas, Japan and the rest of Asia.
+var playStationAreas = []area{{"gb", "de"}, {"us", "ca"}, {"jp", ""}, {"hk", ""}}
 
 // playStationPlatforms are the Platforms by the store's names for them.
 var playStationPlatforms = []struct{ store, name string }{{"PS4", "playstation-4"}, {"PS5", "playstation-5"}}
@@ -75,8 +73,13 @@ var playStationGames = []string{"FULL_GAME", "GAME_BUNDLE", "PREMIUM_EDITION"}
 // playStationWholeUnits are the currencies whose amounts are not in hundredths.
 var playStationWholeUnits = []string{"IDR", "INR", "JPY", "KRW"}
 
-// playStationProductID matches a product ID: the store's concept and product.
-var playStationProductID = regexp.MustCompile(`^([0-9]+)/([A-Z0-9]{6}-[A-Z0-9]{9}_[0-9]{2}-[A-Z0-9]{16})$`)
+const playStationItemID = `[A-Z0-9]{6}-[A-Z0-9]{9}_[0-9]{2}-[A-Z0-9]{16}`
+
+var (
+	// playStationProductID matches a product ID: a concept and one of its items.
+	playStationProductID = regexp.MustCompile(`^[0-9]+/` + playStationItemID + `$`)
+	playStationOnlyItem  = regexp.MustCompile(`^` + playStationItemID + `$`)
+)
 
 // playStationSuffix matches the consoles at the end of a title: "PS4 & PS5",
 // "(PS4™ & PS5™)", "(PlayStation®5)", "for PS5®".
@@ -258,18 +261,12 @@ func (s *PlayStationStore) Prices(ctx context.Context, c *Client, ids []string, 
 			unsold = append(unsold, id)
 		}
 	}
-	regions := []string{region}
-	for _, other := range playStationElsewhere {
-		if other.region == region {
-			other.region = other.instead
-		}
-		regions = append(regions, other.region)
+	var regions []string
+	if playStationLanguages[region] != "" {
+		regions = append(regions, region)
 	}
-	for _, shop := range regions {
-		if playStationLanguages[shop] == "" {
-			continue
-		}
-		sold, err := s.concepts(ctx, c, unsold, shop)
+	for _, asked := range append(regions, elsewhere(playStationAreas, region)...) {
+		sold, err := s.concepts(ctx, c, unsold, asked)
 		if err != nil {
 			return nil, err
 		}
@@ -277,7 +274,7 @@ func (s *PlayStationStore) Prices(ctx context.Context, c *Client, ids []string, 
 		for _, id := range unsold {
 			p, listed := sold[id]
 			buyable := listed && p.State != enum.ListingGone
-			if buyable && shop != region {
+			if buyable && asked != region {
 				p.State, p.Price = enum.ListingNotInRegion, nil
 			}
 			if !buyable {
@@ -385,7 +382,7 @@ func (s *PlayStationStore) Search(ctx context.Context, c *Client, title, region 
 // game reports whether i is a game or an edition of one, for a Platform the
 // Seller sells for, with an ID that Prices takes.
 func (i playStationItem) game() bool {
-	return slices.Contains(playStationGames, i.Class) && len(i.platforms()) > 0 && playStationProductID.MatchString("0/"+i.ID)
+	return slices.Contains(playStationGames, i.Class) && len(i.platforms()) > 0 && playStationOnlyItem.MatchString(i.ID)
 }
 
 // concept returns the concept of a product, empty when the store of region

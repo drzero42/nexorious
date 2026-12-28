@@ -71,10 +71,9 @@ var nintendoShops = func() map[string]nintendoShop {
 	return shops
 }()
 
-// nintendoElsewhere are the deal regions asked about a product that can't be
-// bought in the user's: one for each area, and one to ask instead of the
-// user's own. Japan is an area of one, with no other to ask.
-var nintendoElsewhere = []struct{ region, instead string }{{"gb", "de"}, {"us", "ca"}, {"jp", ""}}
+// nintendoAreas are the areas of the catalogues. Japan is an area of one, with
+// no other region to ask.
+var nintendoAreas = []area{{"gb", "de"}, {"us", "ca"}, {"jp", ""}}
 
 // nintendoEntry is a catalogue's entry for a game.
 type nintendoEntry struct {
@@ -189,11 +188,8 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 	if hasHome {
 		shops = append(shops, home)
 	}
-	for _, other := range nintendoElsewhere {
-		if other.region == region {
-			other.region = other.instead
-		}
-		if shop, ok := nintendoShops[other.region]; ok {
+	for _, other := range elsewhere(nintendoAreas, region) {
+		if shop, ok := nintendoShops[other]; ok {
 			shops = append(shops, shop)
 		}
 	}
