@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
+import { QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
 import { render, screen, within } from '@/test/test-utils';
+import { markLibraryChanged } from '@/hooks/stale-views';
 import { AddDlcButton, GameDlcSection, ParentGameLink } from './game-dlc-section';
 import { getGameReturn } from '@/lib/game-return';
 import { PlayStatus } from '@/types';
@@ -190,6 +192,40 @@ describe('AddDlcButton', () => {
       'href',
       '/games/add/confirm?igdb_id=240693&dlc_of=ug-nfb',
     );
+  });
+
+  it('never shows the old mark of a DLC removed since it was last opened (#2211)', async () => {
+    serveIGDBDlc();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } },
+    });
+    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" parentUserGameId="ug-nfb" />, {
+      queryClient,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Add DLC' }));
+    await screen.findByRole('link', { name: 'In library' });
+    await userEvent.keyboard('{Escape}');
+
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get('/api/games/igdb/122133/dlc', async () => {
+        await answered;
+        return HttpResponse.json({
+          games: [{ igdb_id: 235574, title: 'Live & Spooky', platforms: [] }],
+          total: 1,
+        });
+      }),
+    );
+    markLibraryChanged(queryClient);
+    await userEvent.click(screen.getByRole('button', { name: 'Add DLC' }));
+
+    expect(screen.getByText(/looking up/i)).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+
+    answer();
+    expect(await screen.findByRole('link', { name: 'Add Live & Spooky' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'In library' })).not.toBeInTheDocument();
   });
 
   it('says so when IGDB lists no DLC', async () => {

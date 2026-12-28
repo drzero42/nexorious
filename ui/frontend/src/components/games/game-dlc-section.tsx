@@ -150,8 +150,9 @@ function IGDBDlcItem({ dlc, from }: { dlc: IGDBGameCandidate; from: FromGame }) 
 
 function IGDBDlcList({ igdbId, open, from }: { igdbId: number; open: boolean; from: FromGame }) {
   const { t } = useTranslation('games');
-  const { data, isLoading, error } = useIGDBDlc(igdbId, open);
-  if (isLoading) {
+  // A refetch counts as loading: the old list may mark a DLC removed since.
+  const { data, isFetching, error } = useIGDBDlc(igdbId, open);
+  if (isFetching) {
     return (
       <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

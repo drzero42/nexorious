@@ -44,9 +44,11 @@ export const gameKeys = {
   stats: () => [...gameKeys.all, 'stats'] as const,
   filterOptions: () => [...gameKeys.all, 'filterOptions'] as const,
   active: () => [...gameKeys.all, 'active'] as const,
-  igdbSearch: (query: string) => ['igdbSearch', query] as const,
-  igdbById: (id: number) => ['igdbById', id] as const,
-  igdbDlc: (id: number) => ['igdbDlc', id] as const,
+  // Results from IGDB, which carry the user's own entry for each game.
+  igdb: ['igdb'] as const,
+  igdbSearch: (query: string) => [...gameKeys.igdb, 'search', query] as const,
+  igdbById: (id: number) => [...gameKeys.igdb, 'byId', id] as const,
+  igdbDlc: (id: number) => [...gameKeys.igdb, 'dlc', id] as const,
 };
 
 // Query Hooks

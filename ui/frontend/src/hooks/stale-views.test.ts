@@ -35,6 +35,11 @@ const views = {
   jobDetail: jobsKeys.detail('job-1'),
   typeStatus: jobsKeys.typeStatus(JobType.IMPORT),
   igdbSearch: gameKeys.igdbSearch('zelda'),
+  // As useSearchIGDB caches a search: with its External game and Games · DLC · All choice.
+  igdbFilteredSearch: [...gameKeys.igdbSearch('zelda'), 'eg-1', 'dlc'],
+  igdbById: gameKeys.igdbById(1022),
+  igdbDlc: gameKeys.igdbDlc(1022),
+  version: ['version'],
 } satisfies Record<string, QueryKey>;
 type View = keyof typeof views;
 
@@ -51,6 +56,10 @@ const library: View[] = [
   'tagList',
   'smells',
   'platforms',
+  'igdbSearch',
+  'igdbFilteredSearch',
+  'igdbById',
+  'igdbDlc',
 ];
 const decision: View[] = ['externalGames', 'reviewBadge'];
 const jobs: View[] = ['reviewBadge', 'jobDetail', 'typeStatus'];
