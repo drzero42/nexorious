@@ -157,7 +157,7 @@ The **Nintendo eShop** can be followed when your deal region is one of these. In
 - the US, Canada, Mexico, Brazil, Argentina, Chile, Colombia and Peru
 - Japan, where games sold as a set with their DLC aren't found, and many games only by their Japanese title
 
-You always choose Nintendo eShop products yourself, with **Choose a product** or **Find a product**.
+On the Nintendo eShop, Nexorious goes by the title. It follows a product at once when it has exactly the game's title, is sold in your deal region, and no other product for the platforms you want has a title that starts with the game's. If there are others, such as a bundle with the DLC or a Nintendo Switch 2 Edition, you choose. A different game with the same name could be followed by mistake: its title and price are on the page, and you can remove it.
 
 You're told once per sale, and again only if the price drops further. A price you've already seen on the page isn't notified. If you change your deal region, the prices are looked up again there; a maximum price you set in another currency is ignored until you set a new one.
 

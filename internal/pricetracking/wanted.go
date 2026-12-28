@@ -195,7 +195,7 @@ func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID 
 		}
 	}
 
-	finds, err := m.findAll(ctx, game, lookFor, stored, region)
+	finds, err := m.findAll(ctx, game, after.Platforms, lookFor, stored, region)
 	if err != nil {
 		return nil, err
 	}

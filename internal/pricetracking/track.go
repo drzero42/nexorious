@@ -115,9 +115,11 @@ func (l *listingRow) listing(minDiscount int) Listing {
 
 // Track starts tracking a wishlisted game with the user's defaults, for the
 // Platforms and from the Storefronts it is wanted on. At each Storefront that
-// sells for one of them, the one product IGDB names for a Platform that can be bought becomes a
-// Listing; otherwise the Outcome says whether there is anything to choose
-// from. A game that is already tracked is left as it is.
+// sells for one of them, the one product IGDB names for a Platform that can be
+// bought becomes a Listing. Where IGDB doesn't have the Seller's product IDs, it
+// is the only product with a matching title, if that is just the game's title and
+// it is sold in the user's deal region. Otherwise the Outcome says whether there
+// is anything to choose from. A game that is already tracked is left as it is.
 //
 // A Seller that doesn't answer fails neither the others nor Track.
 func (m *Module) Track(ctx context.Context, userID, userGameID string) (Tracking, error) {
@@ -161,7 +163,7 @@ func (m *Module) track(ctx context.Context, userID, userGameID string) error {
 			lookFor[i] = wants.Platforms
 		}
 	}
-	finds, err := m.findAll(ctx, game, lookFor, nil, reg)
+	finds, err := m.findAll(ctx, game, wants.Platforms, lookFor, nil, reg)
 	if err != nil {
 		return err
 	}
@@ -228,9 +230,10 @@ func (f find) save(ctx context.Context, tx bun.Tx, userGameID, sellerName string
 
 // findAll looks for a game's products at each Seller, in their order, on the
 // Platforms in lookFor that it sells for; one with none of them isn't asked.
+// wanted are all Platforms the game is wanted on.
 // stored are the products known by the Seller's name, for where IGDB names
 // none now.
-func (m *Module) findAll(ctx context.Context, game wishlistedGame, lookFor [][]string, stored map[string][]string, region string) ([]find, error) {
+func (m *Module) findAll(ctx context.Context, game wishlistedGame, wanted []string, lookFor [][]string, stored map[string][]string, region string) ([]find, error) {
 	finds := make([]find, len(m.sellers))
 	asking := false
 	for i, s := range m.sellers {
@@ -252,7 +255,7 @@ func (m *Module) findAll(ctx context.Context, game wishlistedGame, lookFor [][]s
 		}
 		var f find
 		err := m.onScreen(ctx, func(ctx context.Context) (err error) {
-			f, err = m.find(ctx, s, game.Title, products, lookFor[i], region)
+			f, err = m.find(ctx, s, game.Title, products, wanted, lookFor[i], region)
 			return err
 		})
 		if ctx.Err() != nil {
@@ -273,8 +276,10 @@ func (m *Module) findAll(ctx context.Context, game wishlistedGame, lookFor [][]s
 	return finds, nil
 }
 
-// find looks at s for the products of the game title on platforms.
-func (m *Module) find(ctx context.Context, s registered, title string, igdbProducts, platforms []string, region string) (find, error) {
+// find looks at s for the products of the game title on platforms, some of the
+// wanted ones. Products to list are for one of platforms; what the search finds
+// for the other wanted ones counts as found, and as something to choose from.
+func (m *Module) find(ctx context.Context, s registered, title string, igdbProducts, wanted, platforms []string, region string) (find, error) {
 	f := find{igdbProducts: igdbProducts}
 	quotes, err := m.quotes(ctx, s, igdbProducts, region, nil)
 	if err != nil {
@@ -295,13 +300,34 @@ func (m *Module) find(ctx context.Context, s registered, title string, igdbProdu
 	if err != nil {
 		return f, err
 	}
-	f.outcome = OutcomeNotFound
+	var matches []quote
 	for _, q := range found {
-		if q.State != enum.ListingGone && overlap(q.Platforms, platforms) && titleMatches(q.Title, title) {
-			f.outcome = OutcomeFound
+		if q.State != enum.ListingGone && overlap(q.Platforms, wanted) && titleMatches(q.Title, title) {
+			matches = append(matches, q)
 		}
 	}
+	f.outcome = OutcomeNotFound
+	if len(matches) > 0 {
+		f.outcome = OutcomeFound
+	}
+	if s.facts.IGDBSource == 0 {
+		f.listings = onlyTitled(matches, title, platforms)
+	}
 	return f, nil
+}
+
+// onlyTitled returns the product to list of matches, those that match the
+// game's title: the only one, if it has just that title, is for one of platforms
+// and isn't left out of the user's deal region.
+func onlyTitled(matches []quote, title string, platforms []string) []quote {
+	if len(matches) != 1 {
+		return nil
+	}
+	q := matches[0]
+	if plainTitle(q.Title) != plainTitle(title) || !overlap(q.Platforms, platforms) || q.State == enum.ListingNotInRegion {
+		return nil
+	}
+	return matches
 }
 
 // onlyOnes returns the products that are the only one for one of platforms,
