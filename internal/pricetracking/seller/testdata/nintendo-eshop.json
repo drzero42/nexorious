@@ -19,278 +19,84 @@
   }
  },
  {
-  "url": "https://api.ec.nintendo.com/v1/price?country=DK\u0026ids=70010000000860%2C70010000000502%2C70010000000231%2C70010000000593%2C70010000001186%2C70010000000524%2C70010000000172%2C70010000000967%2C70010000000509%2C70010000000771%2C70010000000489%2C70010000000829%2C70010000001306%2C70010000000754%2C70010000000601%2C70010000000371%2C70010000000526%2C70010000001409%2C70010000001373%2C70010000000495%2C70010000001601%2C70010000000868%2C70010000000374%2C70010000000714%2C70010000000680\u0026lang=en",
+  "url": "https://api.ec.nintendo.com/v1/price?country=DK\u0026ids=70010000033132%2C70010000060676%2C70010000118363%2C70010000106342%2C70010000106405\u0026lang=en",
   "status": 200,
   "body": {
    "country": "DK",
    "personalized": false,
    "prices": [
     {
-     "regular_price": {
-      "amount": "40,00 kr.",
+     "discount_price": {
+      "amount": "46,75 kr.",
       "currency": "DKK",
-      "raw_value": "40"
+      "end_datetime": "2027-01-10T22:59:59Z",
+      "raw_value": "46.75",
+      "start_datetime": "2026-12-23T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "187,50 kr.",
+      "currency": "DKK",
+      "raw_value": "187.5"
      },
      "sales_status": "onsale",
-     "title_id": 70010000000860
+     "title_id": 70010000033132
     },
     {
+     "discount_price": {
+      "amount": "135,00 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-10T22:59:59Z",
+      "raw_value": "135",
+      "start_datetime": "2026-12-23T14:00:00Z"
+     },
      "regular_price": {
       "amount": "225,00 kr.",
       "currency": "DKK",
       "raw_value": "225"
      },
      "sales_status": "onsale",
-     "title_id": 70010000000502
+     "title_id": 70010000060676
     },
     {
-     "regular_price": {
-      "amount": "52,50 kr.",
-      "currency": "DKK",
-      "raw_value": "52.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000231
-    },
-    {
-     "regular_price": {
-      "amount": "75,00 kr.",
-      "currency": "DKK",
-      "raw_value": "75"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000593
-    },
-    {
-     "regular_price": {
-      "amount": "52,50 kr.",
-      "currency": "DKK",
-      "raw_value": "52.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000001186
-    },
-    {
-     "discount_price": {
-      "amount": "7,75 kr.",
-      "currency": "DKK",
-      "end_datetime": "2027-01-14T22:59:59Z",
-      "raw_value": "7.75",
-      "start_datetime": "2026-12-17T14:00:00Z"
-     },
      "regular_price": {
       "amount": "39,00 kr.",
       "currency": "DKK",
       "raw_value": "39"
      },
      "sales_status": "onsale",
-     "title_id": 70010000000524
+     "title_id": 70010000118363
     },
     {
      "discount_price": {
-      "amount": "28,00 kr.",
+      "amount": "135,00 kr.",
       "currency": "DKK",
       "end_datetime": "2027-01-10T22:59:59Z",
-      "raw_value": "28.00",
-      "start_datetime": "2026-12-17T14:00:00Z"
+      "raw_value": "135",
+      "start_datetime": "2026-12-23T14:00:00Z"
      },
      "regular_price": {
-      "amount": "112,50 kr.",
+      "amount": "225,00 kr.",
       "currency": "DKK",
-      "raw_value": "112.5"
+      "raw_value": "225"
      },
      "sales_status": "onsale",
-     "title_id": 70010000000172
-    },
-    {
-     "regular_price": {
-      "amount": "69,00 kr.",
-      "currency": "DKK",
-      "raw_value": "69"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000967
-    },
-    {
-     "regular_price": {
-      "amount": "0,00 kr.",
-      "currency": "DKK",
-      "raw_value": "0"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000509
+     "title_id": 70010000106342
     },
     {
      "discount_price": {
-      "amount": "22,50 kr.",
+      "amount": "65,75 kr.",
       "currency": "DKK",
-      "end_datetime": "2027-01-07T22:59:59Z",
-      "raw_value": "22.50",
-      "start_datetime": "2026-12-10T14:00:00Z"
+      "end_datetime": "2027-01-21T22:59:59Z",
+      "raw_value": "65.75",
+      "start_datetime": "2026-12-24T14:00:00Z"
      },
      "regular_price": {
-      "amount": "112,50 kr.",
+      "amount": "164,75 kr.",
       "currency": "DKK",
-      "raw_value": "112.5"
+      "raw_value": "164.75"
      },
      "sales_status": "onsale",
-     "title_id": 70010000000771
-    },
-    {
-     "regular_price": {
-      "amount": "98,25 kr.",
-      "currency": "DKK",
-      "raw_value": "98.25"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000489
-    },
-    {
-     "regular_price": {
-      "amount": "49,75 kr.",
-      "currency": "DKK",
-      "raw_value": "49.75"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000829
-    },
-    {
-     "regular_price": {
-      "amount": "52,50 kr.",
-      "currency": "DKK",
-      "raw_value": "52.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000001306
-    },
-    {
-     "regular_price": {
-      "amount": "75,00 kr.",
-      "currency": "DKK",
-      "raw_value": "75"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000754
-    },
-    {
-     "discount_price": {
-      "amount": "43,25 kr.",
-      "currency": "DKK",
-      "end_datetime": "2026-12-30T22:59:59Z",
-      "raw_value": "43.25",
-      "start_datetime": "2026-12-02T14:00:00Z"
-     },
-     "regular_price": {
-      "amount": "108,00 kr.",
-      "currency": "DKK",
-      "raw_value": "108"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000601
-    },
-    {
-     "regular_price": {
-      "amount": "52,50 kr.",
-      "currency": "DKK",
-      "raw_value": "52.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000371
-    },
-    {
-     "regular_price": {
-      "amount": "90,00 kr.",
-      "currency": "DKK",
-      "raw_value": "90"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000526
-    },
-    {
-     "regular_price": {
-      "amount": "52,50 kr.",
-      "currency": "DKK",
-      "raw_value": "52.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000001409
-    },
-    {
-     "regular_price": {
-      "amount": "112,50 kr.",
-      "currency": "DKK",
-      "raw_value": "112.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000001373
-    },
-    {
-     "regular_price": {
-      "amount": "300,00 kr.",
-      "currency": "DKK",
-      "raw_value": "300"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000495
-    },
-    {
-     "regular_price": {
-      "amount": "52,50 kr.",
-      "currency": "DKK",
-      "raw_value": "52.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000001601
-    },
-    {
-     "discount_price": {
-      "amount": "28,00 kr.",
-      "currency": "DKK",
-      "end_datetime": "2027-01-10T22:59:59Z",
-      "raw_value": "28.00",
-      "start_datetime": "2026-12-17T14:00:00Z"
-     },
-     "regular_price": {
-      "amount": "112,50 kr.",
-      "currency": "DKK",
-      "raw_value": "112.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000868
-    },
-    {
-     "regular_price": {
-      "amount": "52,50 kr.",
-      "currency": "DKK",
-      "raw_value": "52.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000374
-    },
-    {
-     "regular_price": {
-      "amount": "75,00 kr.",
-      "currency": "DKK",
-      "raw_value": "75"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000714
-    },
-    {
-     "discount_price": {
-      "amount": "78,75 kr.",
-      "currency": "DKK",
-      "end_datetime": "2026-12-31T22:59:59Z",
-      "raw_value": "78.75",
-      "start_datetime": "2026-12-17T14:00:00Z"
-     },
-     "regular_price": {
-      "amount": "157,50 kr.",
-      "currency": "DKK",
-      "raw_value": "157.5"
-     },
-     "sales_status": "onsale",
-     "title_id": 70010000000680
+     "title_id": 70010000106405
     }
    ]
   }
@@ -1350,6 +1156,334 @@
   }
  },
  {
+  "url": "https://api.ec.nintendo.com/v1/price?country=DK\u0026ids=70070000015106%2C70070000014920%2C70010000121107%2C70010000137328%2C70010000105216%2C70010000035045%2C70010000047884%2C70010000074281%2C70010000082183%2C70010000015566%2C70010000050850%2C70010000032428%2C70010000086523%2C70010000033732%2C70010000018301%2C70010000010800%2C70010000000669%2C70010000028991%2C70010000034356%2C70010000032639%2C70010000040746%2C70010000071770%2C70010000090149%2C70010000097238%2C70070000015390%2C70010000011301\u0026lang=en",
+  "status": 200,
+  "body": {
+   "country": "DK",
+   "personalized": false,
+   "prices": [
+    {
+     "regular_price": {
+      "amount": "299,00 kr.",
+      "currency": "DKK",
+      "raw_value": "299"
+     },
+     "sales_status": "onsale",
+     "title_id": 70070000015106
+    },
+    {
+     "regular_price": {
+      "amount": "0,00 kr.",
+      "currency": "DKK",
+      "raw_value": "0"
+     },
+     "sales_status": "onsale",
+     "title_id": 70070000014920
+    },
+    {
+     "regular_price": {
+      "amount": "299,00 kr.",
+      "currency": "DKK",
+      "raw_value": "299"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000121107
+    },
+    {
+     "regular_price": {
+      "amount": "0,00 kr.",
+      "currency": "DKK",
+      "raw_value": "0"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000137328
+    },
+    {
+     "discount_price": {
+      "amount": "64,75 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-10T22:59:59Z",
+      "raw_value": "64.75",
+      "start_datetime": "2026-12-17T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "81,00 kr.",
+      "currency": "DKK",
+      "raw_value": "81"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000105216
+    },
+    {
+     "regular_price": {
+      "amount": "112,50 kr.",
+      "currency": "DKK",
+      "raw_value": "112.5"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000035045
+    },
+    {
+     "discount_price": {
+      "amount": "45,00 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-07T22:59:59Z",
+      "raw_value": "45.00",
+      "start_datetime": "2026-12-09T23:00:00Z"
+     },
+     "regular_price": {
+      "amount": "112,50 kr.",
+      "currency": "DKK",
+      "raw_value": "112.5"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000047884
+    },
+    {
+     "regular_price": {
+      "amount": "37,50 kr.",
+      "currency": "DKK",
+      "raw_value": "37.5"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000074281
+    },
+    {
+     "discount_price": {
+      "amount": "45,00 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-09T22:59:59Z",
+      "raw_value": "45",
+      "start_datetime": "2026-12-16T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "129,00 kr.",
+      "currency": "DKK",
+      "raw_value": "129"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000082183
+    },
+    {
+     "regular_price": {
+      "amount": "149,00 kr.",
+      "currency": "DKK",
+      "raw_value": "149"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000015566
+    },
+    {
+     "discount_price": {
+      "amount": "16,75 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-10T22:59:59Z",
+      "raw_value": "16.75",
+      "start_datetime": "2026-12-17T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "67,50 kr.",
+      "currency": "DKK",
+      "raw_value": "67.5"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000050850
+    },
+    {
+     "discount_price": {
+      "amount": "49,50 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-04T22:59:59Z",
+      "raw_value": "49.50",
+      "start_datetime": "2026-12-17T23:00:00Z"
+     },
+     "regular_price": {
+      "amount": "82,50 kr.",
+      "currency": "DKK",
+      "raw_value": "82.5"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000032428
+    },
+    {
+     "discount_price": {
+      "amount": "75,00 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-04T22:59:59Z",
+      "raw_value": "75",
+      "start_datetime": "2026-12-16T23:00:00Z"
+     },
+     "regular_price": {
+      "amount": "150,00 kr.",
+      "currency": "DKK",
+      "raw_value": "150"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000086523
+    },
+    {
+     "regular_price": {
+      "amount": "375,00 kr.",
+      "currency": "DKK",
+      "raw_value": "375"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000033732
+    },
+    {
+     "discount_price": {
+      "amount": "51,00 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-06T22:59:59Z",
+      "raw_value": "51",
+      "start_datetime": "2026-12-10T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "170,00 kr.",
+      "currency": "DKK",
+      "raw_value": "170"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000018301
+    },
+    {
+     "discount_price": {
+      "amount": "90,00 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-10T22:59:59Z",
+      "raw_value": "90.00",
+      "start_datetime": "2026-12-17T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "112,50 kr.",
+      "currency": "DKK",
+      "raw_value": "112.5"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000010800
+    },
+    {
+     "discount_price": {
+      "amount": "15,00 kr.",
+      "currency": "DKK",
+      "end_datetime": "2026-12-31T22:59:59Z",
+      "raw_value": "15",
+      "start_datetime": "2026-12-14T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "150,00 kr.",
+      "currency": "DKK",
+      "raw_value": "150"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000000669
+    },
+    {
+     "regular_price": {
+      "amount": "175,00 kr.",
+      "currency": "DKK",
+      "raw_value": "175"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000028991
+    },
+    {
+     "regular_price": {
+      "amount": "219,00 kr.",
+      "currency": "DKK",
+      "raw_value": "219"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000034356
+    },
+    {
+     "discount_price": {
+      "amount": "18,00 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-08T22:59:59Z",
+      "raw_value": "18",
+      "start_datetime": "2026-12-21T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "60,00 kr.",
+      "currency": "DKK",
+      "raw_value": "60"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000032639
+    },
+    {
+     "regular_price": {
+      "amount": "90,00 kr.",
+      "currency": "DKK",
+      "raw_value": "90"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000040746
+    },
+    {
+     "regular_price": {
+      "amount": "15,00 kr.",
+      "currency": "DKK",
+      "raw_value": "15"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000071770
+    },
+    {
+     "regular_price": {
+      "amount": "60,00 kr.",
+      "currency": "DKK",
+      "raw_value": "60"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000090149
+    },
+    {
+     "discount_price": {
+      "amount": "109,50 kr.",
+      "currency": "DKK",
+      "end_datetime": "2026-12-31T22:59:59Z",
+      "raw_value": "109.50",
+      "start_datetime": "2026-12-17T14:00:00Z"
+     },
+     "regular_price": {
+      "amount": "219,00 kr.",
+      "currency": "DKK",
+      "raw_value": "219"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000097238
+    },
+    {
+     "regular_price": {
+      "amount": "499,00 kr.",
+      "currency": "DKK",
+      "raw_value": "499"
+     },
+     "sales_status": "onsale",
+     "title_id": 70070000015390
+    },
+    {
+     "discount_price": {
+      "amount": "7,50 kr.",
+      "currency": "DKK",
+      "end_datetime": "2027-01-06T22:59:59Z",
+      "raw_value": "7.50",
+      "start_datetime": "2026-12-16T23:00:00Z"
+     },
+     "regular_price": {
+      "amount": "30,00 kr.",
+      "currency": "DKK",
+      "raw_value": "30"
+     },
+     "sales_status": "onsale",
+     "title_id": 70010000011301
+    }
+   ]
+  }
+ },
+ {
   "url": "https://api.ec.nintendo.com/v1/price?country=GB\u0026ids=70010000018924\u0026lang=en",
   "status": 200,
   "body": {
@@ -2050,10 +2184,10 @@
     "limit": 1,
     "mm": null,
     "opt_edate": [
-     "2026-12-29 00:00~"
+     "2026-12-29 00:03~"
     ],
     "opt_pdate": [
-     "~2026-12-28 23:59"
+     "~2026-12-29 00:02"
     ],
     "page": 1,
     "pt": null,
@@ -2526,10 +2660,10 @@
     "limit": 2,
     "mm": null,
     "opt_edate": [
-     "2026-12-29 00:00~"
+     "2026-12-29 00:03~"
     ],
     "opt_pdate": [
-     "~2026-12-28 23:59"
+     "~2026-12-29 00:02"
     ],
     "page": 1,
     "pt": null,
@@ -2822,10 +2956,10 @@
     "limit": 1,
     "mm": null,
     "opt_edate": [
-     "2026-12-29 00:00~"
+     "2026-12-29 00:03~"
     ],
     "opt_pdate": [
-     "~2026-12-28 23:59"
+     "~2026-12-29 00:02"
     ],
     "page": 1,
     "pt": null,
@@ -2962,10 +3096,10 @@
     "limit": 50,
     "mm": null,
     "opt_edate": [
-     "2026-12-29 00:00~"
+     "2026-12-29 00:04~"
     ],
     "opt_pdate": [
-     "~2026-12-28 23:59"
+     "~2026-12-29 00:03"
     ],
     "page": 1,
     "pt": null,
@@ -3116,7 +3250,7 @@
       "pprice": 9778,
       "price": 9700,
       "sale_flg": "0",
-      "score": 9.3167,
+      "score": 9.315954,
       "sctg": "dl_soft",
       "sdate": "2026.12.3",
       "sedate": null,
@@ -3164,7 +3298,7 @@
       "pprice": null,
       "price": 1000,
       "sale_flg": "0",
-      "score": 9.316694,
+      "score": 9.3159485,
       "sctg": "aoc",
       "sdate": "2026.12.3",
       "sedate": null,
@@ -3212,7 +3346,7 @@
       "pprice": null,
       "price": 3000,
       "sale_flg": "0",
-      "score": 5.3169794,
+      "score": 5.3171206,
       "sctg": "bundle",
       "sdate": "2022.7.29",
       "sedate": null,
@@ -3266,7 +3400,7 @@
       "pprice": 8778,
       "price": 8700,
       "sale_flg": "0",
-      "score": 5.3008304,
+      "score": 5.300975,
       "sctg": "dl_soft",
       "sdate": "2022.7.29",
       "sedate": null,
@@ -3314,7 +3448,7 @@
       "pprice": null,
       "price": 11700,
       "sale_flg": "0",
-      "score": 5.013465,
+      "score": 5.013526,
       "sctg": "bundle",
       "sdate": "2022.7.29",
       "sedate": null,
@@ -3362,7 +3496,7 @@
       "pprice": null,
       "price": null,
       "sale_flg": "0",
-      "score": 3.6400127,
+      "score": 3.640376,
       "sctg": null,
       "sdate": "2022.7.29",
       "sedate": null,
@@ -3474,10 +3608,10 @@
     "limit": 50,
     "mm": null,
     "opt_edate": [
-     "2026-12-29 00:00~"
+     "2026-12-29 00:03~"
     ],
     "opt_pdate": [
-     "~2026-12-28 23:59"
+     "~2026-12-29 00:02"
     ],
     "page": 1,
     "pt": null,
@@ -3622,7 +3756,7 @@
       "pprice": null,
       "price": 449,
       "sale_flg": "0",
-      "score": 17.147106,
+      "score": 17.144016,
       "sctg": "aoc",
       "sdate": "2026.7.9",
       "sedate": null,
@@ -3674,7 +3808,7 @@
       "pprice": 5980,
       "price": 3980,
       "sale_flg": "1",
-      "score": 14.592504,
+      "score": 14.589908,
       "sctg": "dl_soft",
       "sdate": "2025.11.20",
       "sedate": "2027-01-10 23:59:59",
@@ -3726,7 +3860,7 @@
       "pprice": 5980,
       "price": 3980,
       "sale_flg": "1",
-      "score": 14.287679,
+      "score": 14.285134,
       "sctg": "dl_soft",
       "sdate": "2025.9.26",
       "sedate": "2027-01-10 23:59:59",
@@ -3774,7 +3908,7 @@
       "pprice": null,
       "price": 0,
       "sale_flg": "0",
-      "score": 14.1978,
+      "score": 14.19529,
       "sctg": "aoc",
       "sdate": "2025.9.26",
       "sedate": null,
@@ -3828,7 +3962,7 @@
       "pprice": null,
       "price": 3980,
       "sale_flg": "1",
-      "score": 13.829647,
+      "score": 13.827088,
       "sctg": "dl_soft",
       "sdate": "2025.9.26",
       "sedate": "2027-01-10 23:59:59",
@@ -3876,7 +4010,7 @@
       "pprice": null,
       "price": null,
       "sale_flg": "0",
-      "score": 10.645391,
+      "score": 10.64338,
       "sctg": null,
       "sdate": "2025.11.20",
       "sedate": null,
@@ -3928,7 +4062,7 @@
       "pprice": 3300,
       "price": 3300,
       "sale_flg": "0",
-      "score": 7.740073,
+      "score": 7.7384844,
       "sctg": "dl_soft",
       "sdate": "2021.9.30",
       "sedate": null,
@@ -3980,7 +4114,7 @@
       "pprice": 3300,
       "price": 2800,
       "sale_flg": "1",
-      "score": 7.637852,
+      "score": 7.636281,
       "sctg": "dl_soft",
       "sdate": "2021.6.24",
       "sedate": "2027-01-10 23:59:59",
@@ -4286,238 +4420,59 @@
   }
  },
  {
-  "url": "https://searching.nintendo-europe.com/en/select?fl=title%2Cnsuid_txt%2Cplayable_on_txt\u0026fq=type%3AGAME\u0026fq=playable_on_txt%3A%28HAC+OR+BEE%29\u0026fq=nsuid_txt%3A%5B%2A+TO+%2A%5D\u0026q=+%21Hades+\u0026rows=25\u0026wt=json",
+  "url": "https://searching.nintendo-europe.com/en/select?fl=title%2Cnsuid_txt%2Cplayable_on_txt\u0026fq=type%3AGAME\u0026fq=playable_on_txt%3A%28HAC+OR+BEE%29\u0026fq=nsuid_txt%3A%5B%2A+TO+%2A%5D\u0026q=++Hades+\u0026rows=25\u0026wt=json",
   "status": 200,
   "body": {
    "response": {
     "docs": [
      {
       "nsuid_txt": [
-       "70010000000860"
+       "70010000033132"
       ],
       "playable_on_txt": [
        "HAC"
       ],
-      "title": "Levels+ : Addictive Puzzle Game"
+      "title": "Hades"
      },
      {
       "nsuid_txt": [
-       "70010000000502"
+       "70010000060676"
       ],
       "playable_on_txt": [
        "HAC"
       ],
-      "title": "Cave Story+"
+      "title": "Hades II"
      },
      {
       "nsuid_txt": [
-       "70010000000231"
+       "70010000118363"
       ],
       "playable_on_txt": [
        "HAC"
       ],
-      "title": "ACA NEOGEO SAMURAI SHODOWN"
+      "title": "Hades Uprising"
      },
      {
       "nsuid_txt": [
-       "70010000000593"
+       "70010000106342",
+       "70050000062085"
       ],
       "playable_on_txt": [
-       "HAC"
+       "BEE"
       ],
-      "title": "BOOST BEAST"
+      "title": "Hades II – Nintendo Switch 2 Edition"
      },
      {
       "nsuid_txt": [
-       "70010000001186"
+       "70010000106405"
       ],
       "playable_on_txt": [
        "HAC"
       ],
-      "title": "ACA NEOGEO SUPER SIDEKICKS"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000524"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Qbics Paint"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000172"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Infinite Minigolf"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000967"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Ultra Hyperball"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000509"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "PAC-MAN VS. Free Multiplayer-only Ver."
-     },
-     {
-      "nsuid_txt": [
-       "70010000000771"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Retro City Rampage DX"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000489"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Use Your Words"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000829"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Puzzle Adventure Blockle"
-     },
-     {
-      "nsuid_txt": [
-       "70010000001306"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "GUNBARICH for Nintendo Switch™"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000754"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Rocket Fist"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000601"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "IRONCAST"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000371"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "ACA NEOGEO AERO FIGHTERS 2"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000526"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Slime-san"
-     },
-     {
-      "nsuid_txt": [
-       "70010000001409"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "STRIKERS1945 for Nintendo Switch"
-     },
-     {
-      "nsuid_txt": [
-       "70010000001373"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Phantom Trigger"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000495"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "The Binding of Isaac: Afterbirth+"
-     },
-     {
-      "nsuid_txt": [
-       "70010000001601"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "ACA NEOGEO THE KING OF FIGHTERS 2000"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000868"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "Severed"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000374"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "ACA NEOGEO MAGICIAN LORD"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000714"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "forma.8"
-     },
-     {
-      "nsuid_txt": [
-       "70010000000680"
-      ],
-      "playable_on_txt": [
-       "HAC"
-      ],
-      "title": "The Jackbox Party Pack"
+      "title": "Garden of the Greek Gods: Zeus, Poseidon \u0026 Hades Love Story"
      }
     ],
-    "numFound": 20758,
+    "numFound": 5,
     "numFoundExact": true,
     "start": 0
    }
@@ -4757,6 +4712,246 @@
      }
     ],
     "numFound": 140,
+    "numFoundExact": true,
+    "start": 0
+   }
+  }
+ },
+ {
+  "url": "https://searching.nintendo-europe.com/en/select?fl=title%2Cnsuid_txt%2Cplayable_on_txt\u0026fq=type%3AGAME\u0026fq=playable_on_txt%3A%28HAC+OR+BEE%29\u0026fq=nsuid_txt%3A%5B%2A+TO+%2A%5D\u0026q=It+Takes+Two\u0026rows=25\u0026wt=json",
+  "status": 200,
+  "body": {
+   "response": {
+    "docs": [
+     {
+      "nsuid_txt": [
+       "70070000015106",
+       "70070000014920"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "It Takes Two"
+     },
+     {
+      "nsuid_txt": [
+       "70010000121107"
+      ],
+      "playable_on_txt": [
+       "BEE"
+      ],
+      "title": "It Takes Two"
+     },
+     {
+      "nsuid_txt": [
+       "70010000137328"
+      ],
+      "playable_on_txt": [
+       "BEE"
+      ],
+      "title": "It Takes Two - Friend's Pass"
+     },
+     {
+      "nsuid_txt": [
+       "70010000105216"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Take Me To The Dungeon!!"
+     },
+     {
+      "nsuid_txt": [
+       "70010000035045"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "How to take off your Mask Remastered"
+     },
+     {
+      "nsuid_txt": [
+       "70010000047884"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Take Off – The Flight Simulator"
+     },
+     {
+      "nsuid_txt": [
+       "70010000074281"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Take It Racing 2"
+     },
+     {
+      "nsuid_txt": [
+       "70010000082183"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Operation Scorpion: Take Down"
+     },
+     {
+      "nsuid_txt": [
+       "70010000015566"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Unravel Two"
+     },
+     {
+      "nsuid_txt": [
+       "70010000050850"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "The Room Two"
+     },
+     {
+      "nsuid_txt": [
+       "70010000032428"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "World for Two"
+     },
+     {
+      "nsuid_txt": [
+       "70010000086523"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Two Strikes"
+     },
+     {
+      "nsuid_txt": [
+       "70010000033732"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Street Outlaws 2: Winner Takes All"
+     },
+     {
+      "nsuid_txt": [
+       "70010000018301"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Not Tonight: Take Back Control Edition"
+     },
+     {
+      "nsuid_txt": [
+       "70010000010800"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "The Journey Down: Chapter Two"
+     },
+     {
+      "nsuid_txt": [
+       "70010000000669"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Kingdom Two Crowns"
+     },
+     {
+      "nsuid_txt": [
+       "70010000028991"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Our Two Bedroom Story"
+     },
+     {
+      "nsuid_txt": [
+       "70010000034356"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Two Point Campus"
+     },
+     {
+      "nsuid_txt": [
+       "70010000032639"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Two Parsecs From Earth"
+     },
+     {
+      "nsuid_txt": [
+       "70010000040746"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Two Hundred Ways"
+     },
+     {
+      "nsuid_txt": [
+       "70010000071770"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Golf: Hole in Two"
+     },
+     {
+      "nsuid_txt": [
+       "70010000090149"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Two-Sided Runner"
+     },
+     {
+      "nsuid_txt": [
+       "70070000030446",
+       "70010000097238"
+      ],
+      "playable_on_txt": [
+       "BEE"
+      ],
+      "title": "Two Point Museum"
+     },
+     {
+      "nsuid_txt": [
+       "70070000015390"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "Two Point Hospital and Two Point Campus Double Pack"
+     },
+     {
+      "nsuid_txt": [
+       "70010000011301"
+      ],
+      "playable_on_txt": [
+       "HAC"
+      ],
+      "title": "STARSHIP AVENGER Operation: Take Back Earth"
+     }
+    ],
+    "numFound": 168,
     "numFoundExact": true,
     "start": 0
    }
@@ -5206,7 +5401,7 @@
    "processingTimeMS": 2,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 108
+     "roundTrip": 103
     },
     "extensions": 1,
     "total": 2
@@ -5240,16 +5435,16 @@
    "nbPages": 1,
    "page": 0,
    "params": "attributesToHighlight=\u0026attributesToRetrieve=nsuid%2Ctitle%2CplatformCode%2CisOnlyDlc\u0026filters=objectID%3A7100063714\u0026hitsPerPage=1\u0026x-algolia-api-key=a29c6927638bfd8cee23993e51e721c9\u0026x-algolia-application-id=U3B6GR4UA3\u0026optionalFilters=%5B%22softwarePublisher%3ANintendo%3Cscore%3D200%3E%22%2C%22editions%3A-DLC%3Cscore%3D500%3E%22%2C%22_collections%3AFirst+Party+Priority+Games%3Cscore%3D100%3E%22%5D",
-   "processingTimeMS": 2,
+   "processingTimeMS": 3,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 108
+     "roundTrip": 103
     },
-    "extensions": 1,
-    "total": 2
+    "extensions": 2,
+    "total": 3
    },
    "query": "",
-   "serverTimeMS": 2
+   "serverTimeMS": 4
   }
  },
  {
@@ -5280,7 +5475,7 @@
    "processingTimeMS": 2,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 111
+     "roundTrip": 104
     },
     "extensions": 1,
     "total": 2
@@ -5305,13 +5500,13 @@
    "nbPages": 0,
    "page": 0,
    "params": "attributesToHighlight=\u0026attributesToRetrieve=nsuid%2Ctitle%2CplatformCode%2CisOnlyDlc\u0026filters=objectID%3A7199999999\u0026hitsPerPage=1\u0026x-algolia-api-key=a29c6927638bfd8cee23993e51e721c9\u0026x-algolia-application-id=U3B6GR4UA3\u0026optionalFilters=%5B%22softwarePublisher%3ANintendo%3Cscore%3D200%3E%22%2C%22editions%3A-DLC%3Cscore%3D500%3E%22%2C%22_collections%3AFirst+Party+Priority+Games%3Cscore%3D100%3E%22%5D",
-   "processingTimeMS": 2,
+   "processingTimeMS": 1,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 108
+     "roundTrip": 106
     },
     "extensions": 1,
-    "total": 2
+    "total": 1
    },
    "query": "",
    "serverTimeMS": 2
@@ -5345,10 +5540,10 @@
    "processingTimeMS": 2,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 109
+     "roundTrip": 105
     },
     "extensions": 1,
-    "total": 2
+    "total": 3
    },
    "query": "Dead Cells: DLC Bundle",
    "serverTimeMS": 3
@@ -5382,7 +5577,7 @@
    "processingTimeMS": 4,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 110
+     "roundTrip": 106
     },
     "extensions": 1,
     "extractDocsToPromoteDetails": {
@@ -5448,13 +5643,13 @@
    "processingTimeMS": 2,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 110
+     "roundTrip": 103
     },
     "extensions": 1,
     "total": 2
    },
    "query": "Hades II",
-   "serverTimeMS": 2
+   "serverTimeMS": 3
   }
  },
  {
@@ -5491,7 +5686,7 @@
    "processingTimeMS": 2,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 111
+     "roundTrip": 106
     },
     "extensions": 1,
     "total": 2
@@ -5538,10 +5733,10 @@
    "nbPages": 1,
    "page": 0,
    "params": "attributesToHighlight=\u0026attributesToRetrieve=nsuid%2Ctitle%2CplatformCode%2CisOnlyDlc\u0026hitsPerPage=25\u0026query=Hades+II\u0026x-algolia-api-key=a29c6927638bfd8cee23993e51e721c9\u0026x-algolia-application-id=U3B6GR4UA3",
-   "processingTimeMS": 4,
+   "processingTimeMS": 5,
    "processingTimingsMS": {
     "_request": {
-     "roundTrip": 106
+     "roundTrip": 102
     },
     "extensions": 1,
     "getIdx": {
@@ -5550,7 +5745,7 @@
      },
      "total": 1
     },
-    "total": 4
+    "total": 5
    },
    "query": "Hades II",
    "serverTimeMS": 5

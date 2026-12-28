@@ -72,8 +72,8 @@ var nintendoShops = func() map[string]nintendoShop {
 }()
 
 // nintendoElsewhere are the deal regions asked about a product that can't be
-// bought in the user's: one for each catalogue, and one to ask instead of the
-// user's own.
+// bought in the user's: one for each area, and one to ask instead of the
+// user's own. Japan is an area of one, with no other to ask.
 var nintendoElsewhere = []struct{ region, instead string }{{"gb", "de"}, {"us", "ca"}, {"jp", ""}}
 
 // nintendoEntry is a catalogue's entry for a game.
@@ -84,8 +84,9 @@ type nintendoEntry struct {
 	platforms []string
 }
 
-// nintendoCatalogue is what lists the products of one area, whose IDs no other
-// area has. Values that are equal are the same catalogue.
+// nintendoCatalogue lists products of one area, whose IDs no other area has.
+// Values that are equal are the same catalogue; in the Americas each country
+// has its own.
 type nintendoCatalogue interface {
 	// search returns the entries for games, editions and bundles found by title.
 	search(ctx context.Context, c *Client, title string) ([]nintendoEntry, error)
@@ -198,8 +199,7 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 	}
 
 	out := make(map[string]Product, len(ids))
-	// from is the shop a product is sold by, or else the one that lists it.
-	from := map[string]nintendoShop{}
+	soldBy := map[string]nintendoShop{}
 	unsold := ids
 	for _, shop := range shops {
 		offers, err := nintendoPrices(ctx, c, unsold, shop.country)
@@ -216,7 +216,7 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 			if shop.country != home.country {
 				p = Product{ID: id, State: enum.ListingNotInRegion}
 			}
-			out[id], from[id] = p, shop
+			out[id], soldBy[id] = p, shop
 		}
 		unsold = left
 	}
@@ -224,14 +224,11 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 		out[id] = Product{ID: id, State: enum.ListingGone}
 	}
 
-	entries := map[string]nintendoEntry{}
+	entries, listedBy := map[string]nintendoEntry{}, map[string]nintendoShop{}
 	keep := func(found []nintendoEntry, shop nintendoShop) {
 		for _, e := range found {
 			for _, id := range e.ids {
-				entries[id] = e
-				if _, sold := from[id]; !sold {
-					from[id] = shop
-				}
+				entries[id], listedBy[id] = e, shop
 			}
 		}
 	}
@@ -244,8 +241,8 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 		asked[shop.catalogue] = true
 		var ask []string
 		for _, id := range ids {
-			seller, sold := from[id]
-			if _, ok := entries[id]; !ok && (!sold || seller.catalogue == shop.catalogue) {
+			by, sold := soldBy[id]
+			if _, listed := entries[id]; !listed && (!sold || by.catalogue == shop.catalogue) {
 				ask = append(ask, id)
 			}
 		}
@@ -259,7 +256,9 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 		keep(found, shop)
 	}
 	for id, p := range out {
-		if shop, ok := from[id]; ok {
+		if shop, ok := soldBy[id]; ok {
+			p.URL = shop.page(id)
+		} else if shop, ok := listedBy[id]; ok {
 			p.URL = shop.page(id)
 		}
 		p.Title, p.Platforms = entries[id].title, entries[id].platforms
@@ -363,9 +362,10 @@ func nintendoPlatforms(forSwitch, forSwitch2 bool) []string {
 // Africa and Israel.
 type nintendoEurope struct{}
 
-// search strips braces, which its search reads as a command.
+// search strips what its search reads as a command: "{!" is refused, and "!"
+// excludes the word after it.
 func (e nintendoEurope) search(ctx context.Context, c *Client, title string) ([]nintendoEntry, error) {
-	title = strings.NewReplacer("{", " ", "}", " ").Replace(title)
+	title = strings.NewReplacer("{", " ", "}", " ", "!", " ").Replace(title)
 	found, err := e.ask(ctx, c, title, "nsuid_txt:[* TO *]", nintendoSearchLimit)
 	if err != nil {
 		return nil, err

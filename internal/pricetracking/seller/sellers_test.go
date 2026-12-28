@@ -221,6 +221,15 @@ func TestNintendoEShop_EntryWithSeveralProducts(t *testing.T) {
 	if p, ok := found[pass]; ok {
 		t.Errorf("found the Friend's Pass as %+v", p)
 	}
+	// Sold only as a bundle, with a free Friend's Pass that is one too.
+	const bundle, bundlePass = "70070000015106", "70070000014920"
+	found = nintendoSearch(t, c, "It Takes Two", "dk")
+	if p := found[bundle]; p.State != enum.ListingPriced || p.Title != "It Takes Two" || p.URL != "https://ec.nintendo.com/DK/en/bundles/"+bundle {
+		t.Errorf("the bundle = %+v, want it priced with its page", p)
+	}
+	if p, ok := found[bundlePass]; ok {
+		t.Errorf("found the Friend's Pass as %+v", p)
+	}
 }
 
 // TestNintendoEShop_Bundles: a game sold with its DLC is found, DLC sold
@@ -295,11 +304,12 @@ func TestNintendoEShop_NotSoldAtHome(t *testing.T) {
 	}
 }
 
-// TestNintendoEShop_BracesInSearch: Europe's search refuses "{!" as a command.
-func TestNintendoEShop_BracesInSearch(t *testing.T) {
+// TestNintendoEShop_CommandInSearch: Europe's search refuses "{!" and excludes
+// a word after "!".
+func TestNintendoEShop_CommandInSearch(t *testing.T) {
 	c := NewClient(Rate{}, noLimit{}, replay(t, "nintendo-eshop"))
-	if found := nintendoSearch(t, c, "{!Hades}", "dk"); len(found) == 0 {
-		t.Error("found nothing")
+	if found := nintendoSearch(t, c, "{!Hades}", "dk"); found["70010000033132"].Title != "Hades" {
+		t.Errorf("no Hades in %+v", found)
 	}
 }
 
