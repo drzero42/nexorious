@@ -58,8 +58,8 @@ var (
 // sold in any other. A product is priced from its page, or by the site's search
 // when the page is behind the age check, which is never requested (ADR 0023).
 // Humble marks few of its DLC, and only on their pages, so none is reported as
-// DLC. Nor is a soundtrack as an extra: its title doesn't tell it from a set
-// with the game.
+// DLC. Nor is a soundtrack reported as an extra: its title doesn't tell it from
+// a set with the game.
 type HumbleBundle struct {
 	mu sync.Mutex
 	// action is the ID of the site's search, empty until it is found.
@@ -107,7 +107,7 @@ func (h *HumbleBundle) Search(ctx context.Context, c *Client, title, region stri
 			return nil, fmt.Errorf("humble bundle: search: product %s: %w", f.Slug, err)
 		}
 		// One without a price can't be bought, whatever the region.
-		if f.URL == humbleStorePath+"/"+f.Slug && humbleHasPrice(f.Price) && p.State != enum.ListingGone {
+		if f.URL == humbleStorePath+"/"+f.Slug && humbleHasPrice(f.Price) && p.State != enum.ListingGone && !p.Extra {
 			products = append(products, p)
 		}
 	}
@@ -150,6 +150,9 @@ func (h *HumbleBundle) product(ctx context.Context, c *Client, id, region string
 	}
 	if data.Product.Available == nil || data.Product.Inventory == "" {
 		return Product{}, errors.New("the page doesn't say whether the product is sold")
+	}
+	if !data.pricesDownload() {
+		return Product{}, errors.New("the page doesn't show the price of the download")
 	}
 	return data.offer().product(id, country, region)
 }
@@ -326,11 +329,15 @@ func humblePageCountry(text string) (string, error) {
 // humblePage is what a product's page says of it.
 type humblePage struct {
 	Product *struct {
-		Title     string   `json:"title"`
-		Platforms []string `json:"platforms"`
-		Systems   []struct {
+		Title    string   `json:"title"`
+		Delivery []string `json:"platforms"`
+		Systems  []struct {
 			Code string `json:"code"`
 		} `json:"operatingSystems"`
+		Variants []struct {
+			SKU string `json:"sku"`
+			Via string `json:"via"`
+		} `json:"distributions"`
 		Inventory string `json:"inventoryState"`
 		Available *bool  `json:"isAvailableInThisCountry"`
 		Tag       string `json:"releaseTag"`
@@ -338,9 +345,31 @@ type humblePage struct {
 	Price json.RawMessage `json:"displayPrice"`
 }
 
+// pricesDownload reports whether the page's price, if any, is that of the
+// download. Some products have no variant for it and come with it all the same;
+// their one price is the download's too.
+func (d humblePage) pricesDownload() bool {
+	var price struct {
+		SKU string `json:"sku"`
+	}
+	if !humbleHasPrice(d.Price) || json.Unmarshal(d.Price, &price) != nil {
+		return true // offer.product says what is wrong with it
+	}
+	listed := false
+	for _, v := range d.Product.Variants {
+		if v.Via == humbleDownload {
+			if v.SKU == price.SKU {
+				return true
+			}
+			listed = true
+		}
+	}
+	return !listed
+}
+
 func (d humblePage) offer() humbleOffer {
 	o := humbleOffer{
-		title: d.Product.Title, tag: d.Product.Tag, delivery: d.Product.Platforms, price: d.Price,
+		title: d.Product.Title, tag: d.Product.Tag, delivery: d.Product.Delivery, price: d.Price,
 		restricted: !*d.Product.Available, withdrawn: d.Product.Inventory == "permanentlyOutOfStock",
 	}
 	for _, s := range d.Product.Systems {
@@ -382,14 +411,14 @@ func (o humbleOffer) product(id, country, region string) (Product, error) {
 	if o.title == "" {
 		return Product{}, errors.New("no title")
 	}
-	p := Product{ID: id, Title: o.title, URL: humblePageURL(id), State: enum.ListingGone}
+	p := Product{ID: id, Title: o.title, URL: humblePageURL(id), Extra: demoTitle.MatchString(o.title), State: enum.ListingGone}
 	if !slices.Contains(o.delivery, humbleDownload) ||
 		!slices.ContainsFunc(humbleSystems, func(s string) bool { return slices.Contains(o.systems, s) }) {
 		return p, nil
 	}
 	p.Platforms = pcPlatforms
 	switch {
-	case country != region || o.restricted:
+	case country != region || o.restricted && !o.withdrawn:
 		p.State = enum.ListingNotInRegion
 		return p, nil
 	case len(o.price) == 0:

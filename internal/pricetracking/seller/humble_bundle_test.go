@@ -153,6 +153,7 @@ func TestHumbleBundle_States(t *testing.T) {
 		{name: "page not found", id: "the-witcher-3-wild-hunt", want: enum.ListingGone},
 		{name: "unknown, other region", id: "nope-not-here-xyz", region: "us", want: enum.ListingGone},
 		{name: "permanently out of stock", id: humblePriced, old: available, new: `"inventoryState":"permanentlyOutOfStock"`, want: enum.ListingGone},
+		{name: "permanently out of stock and not sold in the server's country", id: humblePriced, old: `"inventoryState":"available","isAvailableInThisCountry":true`, new: `"inventoryState":"permanentlyOutOfStock","isAvailableInThisCountry":false`, want: enum.ListingGone},
 		{name: "out of stock for now", id: humblePriced, old: available, new: `"inventoryState":"delayedDelivery"`, want: enum.ListingPriced, price: true},
 		{name: "only a Steam key", id: humbleKeyOnly, want: enum.ListingGone},
 		{name: "pre-order", id: humblePriced, old: `"releaseTag":null`, new: `"releaseTag":"preorder"`, want: enum.ListingNotReleased, price: true},
@@ -189,6 +190,7 @@ func TestHumbleBundle_Unreadable(t *testing.T) {
 		{"no price field", humblePriced, `"displayPrice":`, `"cost":`},
 		{"no stock state", humblePriced, `"inventoryState":`, `"stock":`},
 		{"no word on the country", humblePriced, `"isAvailableInThisCountry":`, `"sold":`},
+		{"the price of the Steam key", humblePriced, `"sku":"legendsofeisenwald_storefront_download","taxIncluded"`, `"sku":"legendsofeisenwald_storefront_steam_variant","taxIncluded"`},
 		{"unreadable regular price", humblePriced, `"basePrice":{`, `"basePrice":"$a:1","was":{`},
 	}
 	for _, tc := range cases {
@@ -240,6 +242,7 @@ func TestHumbleBundle_Search(t *testing.T) {
 	for name, change := range map[string][2]string{
 		"a book":           {`"platforms":["windows"]`, `"platforms":["pdf","epub"]`},
 		"without a price":  {`"displayPrice":{`, `"displayPrice":null,"was":{`},
+		"a demo":           {`"title":"Legends of Eisenwald"`, `"title":"Legends of Eisenwald Demo"`},
 		"not a store page": {`"url":"/store/legends-of-eisenwald"`, `"url":"/software/legends-of-eisenwald"`},
 		"only a Steam key": {`"deliveryMethods":["download","steam"]`, `"deliveryMethods":["steam"]`},
 	} {

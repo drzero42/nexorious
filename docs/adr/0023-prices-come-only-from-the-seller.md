@@ -34,7 +34,7 @@ It finds products through the search box of itch.io's own site, which is undocum
 
 ## Humble Bundle's site
 
-Humble's `robots.txt` forbids reading its site by automated means without written permission from Ziff Davis, its owner, and disallows the search page. The Humble Bundle Seller asks all the same, without a sign-in: it looks up only products a user tracks or searched for, collects nothing else, and says it is Nexorious. We accept the risk that Humble objects or blocks it, and remove the Seller if it does.
+Humble's `robots.txt` forbids reading its site by automated means without written permission from Ziff Davis, its owner, and disallows the search page. The Humble Bundle Seller asks all the same, without a sign-in: as with the others above, it discovers nothing, looks up only products a user tracks or searched for, collects nothing else, and says it is Nexorious. We accept the risk that Humble objects or blocks it, and remove the Seller if it does.
 
 The store API Humble used to serve answers with a bot check, so it is not asked. Prices come from a product's page and from the search of Humble's own site. That search is an action whose ID changes when Humble deploys, so it is read from the site's scripts, as library sync does. When it can't be read, Humble Bundle isn't answering until Nexorious is updated; its products are never taken to be Gone.
 
@@ -68,7 +68,7 @@ A mature game's page is behind an age check. It is never requested or answered: 
 - itch.io publishes no rate limit. We stay at 600 requests an hour, and a lookup takes two.
 - The search box of itch.io doesn't list every game there. One it leaves out, often a small one, can't be found.
 - Humble prices a request for the country it comes from, and nothing in a request chooses another. Its products have prices only when the user's Deal region is that country, which the store's pages name; in any other they are not sold in the region. When the country can't be read, Humble Bundle isn't answering.
-- Humble can price a product's download and its Steam key differently, and its page shows the key's price unless asked for the download. The Humble Bundle Seller sells the download, and asks for that.
+- Humble can price a product's download and its Steam key differently, and its page shows the key's price unless asked for the download. The Humble Bundle Seller sells the download, and asks for that. A few products come with a download that has no price of its own; those have one price.
 - Humble's search doesn't say that a product isn't sold in the country it answers for, or is permanently out of stock. One found there, or behind the age check, shows its price all the same.
 - Humble marks some of its DLC, and only on their pages, so its DLC counts as a game, as itch.io's does.
 - Humble publishes no rate limit. We stay at 600 requests an hour. Finding the ID of its search takes up to one request for each script of the search page, so it is kept until Humble no longer knows it.
