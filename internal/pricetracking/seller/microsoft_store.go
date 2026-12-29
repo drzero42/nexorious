@@ -60,7 +60,8 @@ type MicrosoftStore struct{}
 func NewMicrosoftStore() *MicrosoftStore { return &MicrosoftStore{} }
 
 // Facts implements Seller. Microsoft publishes no limit for its catalogue; the
-// rate is a modest one of our own. A batch of 50 is an answer of about 3 MB.
+// rate is a modest one of our own, with room for ten searches of about 3 requests
+// in a row. A batch of 50 is an answer of about 3 MB.
 func (m *MicrosoftStore) Facts() Facts {
 	platforms := make([]string, len(microsoftPlatforms))
 	for i, p := range microsoftPlatforms {
@@ -68,7 +69,7 @@ func (m *MicrosoftStore) Facts() Facts {
 	}
 	return Facts{
 		Name: "microsoft-store", Storefront: "microsoft-store", Platforms: platforms, IGDBSource: igdb.SourceMicrosoftStore,
-		BatchSize: microsoftBatch, Rate: Rate{PerHour: 600, Burst: 20},
+		BatchSize: microsoftBatch, Rate: Rate{PerHour: 600, Burst: 30},
 	}
 }
 

@@ -106,6 +106,11 @@ func TestSteam_Kinds(t *testing.T) {
 	if p, ok := found["Fallout 4 - Far Harbor"]; ok {
 		t.Errorf("found Far Harbor again as %+v", p)
 	}
+	// Steam says software of this set of a DLC and software.
+	checkFound(t, s, searched(t, s, "Cyberpunk 2077"), map[string]bool{
+		"Cyberpunk 2077": false, "Cyberpunk 2077: Ultimate Edition": false,
+		"Cyberpunk 2077: Phantom Liberty": true, "Cyberpunk 2077: Phantom Liberty with Immerse Gamepack": true,
+	})
 	for search, titles := range map[string][]string{
 		"Hades II":      {"Hades II Original Soundtrack", "Hades II Soundtrack"},
 		"The Witcher 3": {"Immerse Gamepack Cyberpunk 2077 | The Witcher 3 Demo", "The Witcher 3: Wild Hunt Soundtrack"},

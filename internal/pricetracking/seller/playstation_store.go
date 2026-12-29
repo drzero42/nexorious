@@ -126,7 +126,7 @@ func (s *PlayStationStore) Facts() Facts {
 	}
 	return Facts{
 		Name: "playstation-store", Storefront: "playstation-store", Platforms: platforms,
-		BatchSize: 20, Rate: Rate{PerHour: 600, Burst: 60},
+		BatchSize: 20, Rate: Rate{PerHour: 600, Burst: 70},
 	}
 }
 

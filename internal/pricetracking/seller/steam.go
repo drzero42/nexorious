@@ -31,8 +31,9 @@ const (
 	// steamOK is the success code of an item Steam knows and shows.
 	steamOK = 1
 
-	// Kinds of items, of a package or bundle too. A game is 0, and so is a set
-	// with the game.
+	// Kinds of items, of a package or bundle too. A set with a game is a game, and
+	// one of DLC and software is software.
+	steamGame       = 0
 	steamDemo       = 1
 	steamDLC        = 4
 	steamSoundtrack = 11
@@ -139,6 +140,13 @@ type steamItem struct {
 	Restricted bool          `json:"unvailable_for_country_restriction"`
 	Best       *steamOption  `json:"best_purchase_option"`
 	Options    []steamOption `json:"purchase_options"`
+	// Included is what a package or bundle is a set of. An app has some too: its
+	// DLC, say.
+	Included struct {
+		Apps []struct {
+			Kind int `json:"type"`
+		} `json:"included_apps"`
+	} `json:"included_items"`
 }
 
 // itemID is the item's ID: item types are app, package and bundle.
@@ -161,12 +169,24 @@ func (i steamItem) buyable() bool {
 // extra reports whether the item is a demo or a soundtrack.
 func (i steamItem) extra() bool { return i.Kind == steamDemo || i.Kind == steamSoundtrack }
 
+// dlc reports whether the item is DLC, or a set with DLC and no game.
+func (i steamItem) dlc() bool {
+	if i.Kind == steamDLC || i.itemID().App != 0 {
+		return i.Kind == steamDLC
+	}
+	kinds := make([]int, len(i.Included.Apps))
+	for n, app := range i.Included.Apps {
+		kinds[n] = app.Kind
+	}
+	return slices.Contains(kinds, steamDLC) && !slices.Contains(kinds, steamGame)
+}
+
 // items asks Steam for ids in region. The answer has every one of them.
 func (s *Steam) items(ctx context.Context, c *Client, ids []steamItemID, region string) (map[string]steamItem, error) {
 	input, err := json.Marshal(map[string]any{
 		"ids":          ids,
 		"context":      map[string]string{"country_code": strings.ToUpper(region), "language": "english"},
-		"data_request": map[string]bool{"include_all_purchase_options": true, "include_release": true},
+		"data_request": map[string]bool{"include_all_purchase_options": true, "include_release": true, "include_included_items": true},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("steam: encode request: %w", err)
@@ -226,7 +246,7 @@ func (s *Steam) products(ctx context.Context, c *Client, ids []steamItemID, item
 	out := make([]Product, 0, len(ids))
 	for _, id := range ids {
 		item := items[id.product()]
-		p := Product{ID: id.product(), Title: item.Name, DLC: item.Kind == steamDLC, Extra: item.extra()}
+		p := Product{ID: id.product(), Title: item.Name, DLC: item.dlc(), Extra: item.extra()}
 		if item.Name != "" {
 			p.URL, p.Platforms = id.url(), pcPlatforms
 		}
@@ -374,7 +394,7 @@ func (s *Steam) Search(ctx context.Context, c *Client, title, region string) ([]
 				continue
 			}
 			seen[id.product()] = true
-			p := Product{ID: id.product(), Title: o.Name, URL: id.url(), Platforms: pcPlatforms, DLC: edition.Kind == steamDLC}
+			p := Product{ID: id.product(), Title: o.Name, URL: id.url(), Platforms: pcPlatforms, DLC: edition.dlc()}
 			if item.ComingSoon {
 				p.State = enum.ListingNotReleased
 			}
