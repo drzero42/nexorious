@@ -131,7 +131,7 @@ itch.io doesn't say what is DLC, so you always choose a DLC there yourself, and 
 
 It is only worth choosing when your deal region is the country your Nexorious server is in. Humble always answers with the prices of the country it is asked from, so in any other deal region everything there shows as **Not sold in your region**.
 
-Only games Humble delivers as a download are followed, at the price of the download. One for Windows, Mac or Linux counts for all three. A game it sells only as a key for Steam or another store isn't found, and where it sells both, the Steam key can have another price. The Humble Choice member discount is ignored.
+Only games Humble delivers as a download are followed, at the price of the download. One for Windows, Mac or Linux counts for all three, and a game you want only on a console isn't followed there. A game it sells only as a key for Steam or another store isn't found, and where it sells both, the Steam key can have another price. The Humble Choice member discount is ignored.
 
 Humble doesn't reliably say what is DLC, so you always choose a DLC there yourself, and a game's DLC can be among the products offered for the game.
 
@@ -145,6 +145,8 @@ Your server asks, not your browser, so a store sees the server's IP address. It 
 
 - **To check a price**, it gets the IDs of the products and, where its prices depend on it, the deal region. To tell a withdrawn product from one that isn't sold in your region, some stores are asked about other countries as well.
 - **To find a product**, it gets the game's title, or the words you search for, and again the deal region where it matters.
+
+Humble Bundle is never told your deal region: it goes by the country of the server's IP address.
 
 Nintendo's catalogue for the Americas runs at a search company, Algolia, so that company gets the titles, search words and product IDs looked up there.
 
