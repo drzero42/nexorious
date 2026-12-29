@@ -87,9 +87,15 @@ func registerObservabilityMiddleware(e *echo.Echo) {
 			// explicit attrs here or the JSON line carries the key twice. The level
 			// is chosen by status + route so asset/poll noise lands at Debug.
 			ctx := c.Request().Context()
+			uri := v.URI
+			// The rest of the URI is the link's token, which is a secret. By path,
+			// not route: a GET of a link lands on the SPA's catch-all.
+			if strings.HasPrefix(c.Request().URL.Path, coverUploadPrefix) {
+				uri = coverUploadRoute
+			}
 			attrs := []any{
 				"method", v.Method,
-				"uri", v.URI,
+				"uri", uri,
 				logging.KeyRoute, v.RoutePath,
 				logging.KeyStatus, v.Status,
 				logging.KeyDurationMS, v.Latency.Milliseconds(),
@@ -545,6 +551,10 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		userGamesGroup.PUT("/:id/cover", ugh.HandleSetCustomCover)
 		userGamesGroup.DELETE("/:id/cover", ugh.HandleRemoveCustomCover)
 		userGamesGroup.GET("/:id/cover/:name", ugh.HandleGetCustomCover)
+		coverLinks := newCoverLinkHandler(ugh, encrypter, cfg.SessionCookieSecure)
+		userGamesGroup.POST("/:id/cover/upload-link", coverLinks.HandleCreateCoverLink)
+		// No auth middleware: the link's signed token is the sign-in.
+		e.POST(coverUploadRoute, coverLinks.HandleUploadCover)
 		userGamesGroup.GET("/:id/dlc", gh.HandleGetUserGameDLC)
 		userGamesGroup.GET("/:id/versions", ugh.HandleGetUserGameVersions)
 		userGamesGroup.GET("/:id/platforms", ugh.HandleListPlatforms)

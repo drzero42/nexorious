@@ -34,6 +34,7 @@ func newGameShowCmd() *cobra.Command {
 			fmt.Fprintf(out, "  loved:   %t\n", u.IsLoved)
 			fmt.Fprintf(out, "  hours:   %s\n", strconv.FormatFloat(u.HoursPlayed, 'f', -1, 64))
 			fmt.Fprintf(out, "  achievements: %s\n", achievementsOf(u.AchievementProgress))
+			fmt.Fprintf(out, "  cover:   %s\n", coverOf(u))
 			fmt.Fprintf(out, "  tags:    %s\n", tagsOf(u))
 			if u.PersonalNotes != nil && *u.PersonalNotes != "" {
 				fmt.Fprintf(out, "  notes:   %s\n", *u.PersonalNotes)

@@ -69,7 +69,7 @@ func registerMCPRoutes(e *echo.Echo, db *bun.DB, enabled bool, corsOrigins []str
 		if auth.ScopeFromContext(c) == auth.ScopeWrite {
 			sdk = sdkWrite
 		}
-		sdk.ServeHTTP(c.Response(), req.WithContext(withMCPKey(req.Context(), key)))
+		sdk.ServeHTTP(c.Response(), req.WithContext(withMCPCaller(withMCPKey(req.Context(), key), req)))
 		return nil
 	}
 	mws := []echo.MiddlewareFunc{mcpOriginCheck(corsOrigins), auth.APIKeyMiddleware(db)}
@@ -101,6 +101,17 @@ func withMCPKey(ctx context.Context, key string) context.Context {
 func mcpKeyFromContext(ctx context.Context) string {
 	s, _ := ctx.Value(mcpKeyCtxKey{}).(string)
 	return s
+}
+
+// mcpCaller is how the client reached /api/mcp. The sub-calls carry it on, so
+// a link made in one leads to the server as that client reaches it.
+type mcpCaller struct{ host, forwardedProto string }
+
+type mcpCallerCtxKey struct{}
+
+func withMCPCaller(ctx context.Context, req *http.Request) context.Context {
+	return context.WithValue(ctx, mcpCallerCtxKey{},
+		mcpCaller{host: req.Host, forwardedProto: req.Header.Get(echo.HeaderXForwardedProto)})
 }
 
 // mcpOriginCheck refuses cross-origin browser requests: no Origin → allow;
@@ -143,6 +154,12 @@ func (t inProcessTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	// fresh one), so forward it to keep sub-call log lines correlated.
 	if id := logging.RequestID(r.Context()); id != "" {
 		r.Header.Set(echo.HeaderXRequestID, id)
+	}
+	if caller, ok := r.Context().Value(mcpCallerCtxKey{}).(mcpCaller); ok {
+		r.Host = caller.host
+		if caller.forwardedProto != "" {
+			r.Header.Set(echo.HeaderXForwardedProto, caller.forwardedProto)
+		}
 	}
 	rec := httptest.NewRecorder()
 	t.h.ServeHTTP(rec, r)

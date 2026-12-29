@@ -29,6 +29,15 @@ func (h *UserGamesHandler) HandleSetCustomCover(c *echo.Context) error {
 	if err := h.verifyUserGameOwnership(c.Request().Context(), id, userID); err != nil {
 		return h.ownershipError(c, err)
 	}
+	if err := h.storeUploadedCover(c, userID, id); err != nil {
+		return err
+	}
+	return h.answerWithGame(c, "set custom cover: reload")
+}
+
+// storeUploadedCover makes the image in the request's form field "file" the
+// Custom cover of the user's game. The caller has checked whose game it is.
+func (h *UserGamesHandler) storeUploadedCover(c *echo.Context, userID, id string) error {
 	header, err := c.FormFile("file")
 	if err != nil {
 		return apierror.New(apierror.CoverFileRequired)
@@ -51,7 +60,7 @@ func (h *UserGamesHandler) HandleSetCustomCover(c *echo.Context) error {
 	if err != nil {
 		return h.httpError(c, err)
 	}
-	return h.answerWithGame(c, "set custom cover: reload")
+	return nil
 }
 
 // HandleRemoveCustomCover handles DELETE /api/user-games/:id/cover. It answers

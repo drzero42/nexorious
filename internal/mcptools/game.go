@@ -22,6 +22,7 @@ type gameBrief struct {
 	Rating     *int     `json:"rating,omitempty"`
 	Hours      float64  `json:"hours_played"`
 	Wishlist   bool     `json:"wishlist"`
+	Cover      string   `json:"cover" jsonschema:"whose cover the user sees: custom (their own image), igdb, or none"`
 	Platforms  []string `json:"platforms,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
 	// AchievementProgress is null for a game without achievement counts.
@@ -30,7 +31,7 @@ type gameBrief struct {
 
 func briefOf(u *cliclient.UserGame) gameBrief {
 	b := gameBrief{ID: u.ID, Title: u.Title(), Rating: u.PersonalRating,
-		Hours: u.HoursPlayed, Wishlist: u.IsWishlisted, AchievementProgress: u.AchievementProgress}
+		Hours: u.HoursPlayed, Wishlist: u.IsWishlisted, Cover: u.CoverSource, AchievementProgress: u.AchievementProgress}
 	if u.PlayStatus != nil {
 		b.PlayStatus = *u.PlayStatus
 	}
@@ -118,6 +119,19 @@ type gameShowOutput struct {
 	Game    *gameDetail `json:"game,omitempty"`
 	Matches []gameBrief `json:"matches,omitempty"`
 	Message string      `json:"message,omitempty"`
+}
+
+type gameCoverInput struct {
+	Ref string `json:"ref" jsonschema:"game id (UUID) or title substring"`
+}
+
+type gameCoverSetOutput struct {
+	Game *gameBrief `json:"game,omitempty" jsonschema:"the game the link sets the cover of, as it is before the upload"`
+	// UploadURL needs no other sign-in, so it is a secret until it expires.
+	UploadURL string      `json:"upload_url,omitempty" jsonschema:"POST the image here as the multipart form field file; no API key needed"`
+	ExpiresAt string      `json:"expires_at,omitempty" jsonschema:"when the link stops working"`
+	Matches   []gameBrief `json:"matches,omitempty"`
+	Message   string      `json:"message,omitempty"`
 }
 
 type gameFiltersOutput struct {
@@ -575,5 +589,34 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 				removed = append(removed, briefOf(u))
 			}
 			return nil, gameWriteOutput{Removed: removed}, nil
+		})
+
+	addTool(s, &mcp.Tool{Name: "game_cover_set", Description: "Set a custom cover, the user's own image shown instead of IGDB's cover, on one game. Takes no image: it returns a link to upload the image file to within about 10 minutes, and the cover changes once the file is uploaded, for example with `curl -F file=@cover.jpg '<upload_url>'`. You must be able to run a command or make an HTTP request. JPEG, PNG or still WebP, up to 10 MB; covers are shown 3:4. Ref is a game id or title substring."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in gameCoverInput) (*mcp.CallToolResult, gameCoverSetOutput, error) {
+			key := apiKey(ctx)
+			u, matches, msg, err := resolveSingleGame(ctx, c, key, in.Ref, "game_cover_set")
+			if u == nil {
+				return nil, gameCoverSetOutput{Matches: matches, Message: msg}, err
+			}
+			link, err := c.CreateCoverUploadLink(ctx, key, u.ID)
+			if err != nil {
+				return nil, gameCoverSetOutput{}, toolError("game_cover_set", err)
+			}
+			b := briefOf(u)
+			return nil, gameCoverSetOutput{Game: &b, UploadURL: link.UploadURL, ExpiresAt: link.ExpiresAt}, nil
+		})
+
+	addTool(s, &mcp.Tool{Name: "game_cover_rm", Description: "Remove a game's custom cover, so the user sees IGDB's cover again. The image is not kept. Ref is a game id or title substring."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in gameCoverInput) (*mcp.CallToolResult, gameWriteOutput, error) {
+			key := apiKey(ctx)
+			u, matches, msg, err := resolveSingleGame(ctx, c, key, in.Ref, "game_cover_rm")
+			if u == nil {
+				return nil, gameWriteOutput{Matches: matches, Message: msg}, err
+			}
+			ug, err := c.RemoveCustomCover(ctx, key, u.ID)
+			if err != nil {
+				return nil, gameWriteOutput{}, toolError("game_cover_rm", err)
+			}
+			return nil, gameWriteOutput{Updated: []gameBrief{briefOf(ug)}}, nil
 		})
 }

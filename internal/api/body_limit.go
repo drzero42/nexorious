@@ -59,7 +59,7 @@ func bodyLimitFor(route string) bodyLimit {
 		return bodyLimit{maxRestoreUpload + multipartOverhead, errRestoreTooLarge, true, errRestoreTooSlow}
 	case strings.HasPrefix(route, "/api/import/"):
 		return bodyLimit{maxImportBodyBytes + multipartOverhead, errImportTooLarge, true, errUploadTooSlow}
-	case route == setCoverRoute:
+	case route == setCoverRoute || route == coverUploadRoute:
 		return bodyLimit{customcover.MaxUploadBytes + multipartOverhead, customcover.ErrTooLarge, true, errUploadTooSlow}
 	default:
 		return bodyLimit{bytes: maxRequestBody, tooLarge: func() error {

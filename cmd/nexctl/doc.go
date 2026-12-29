@@ -14,7 +14,7 @@
 //     login/logout touch only that profile and never switch the current one
 //     (clicfg.StoreProfile).
 //   - profile.
-//   - game: list/show/add/edit/acquire/rm/stats/filters.
+//   - game: list/show/add/edit/acquire/rm/cover/stats/filters.
 //   - tag: list/create/rename/rm.
 //   - pool: list/show/create/edit/rm/add/remove/queue/reorder.
 //   - sync: status/connect/disconnect/config/run/review/resolve/skip/retry/reset.
@@ -49,6 +49,11 @@
 // by it, games without it last either way. `game list` and `game show` print
 // each game's Achievement progress as unlocked/total ("-" for none), and
 // `game show` each Copy's counts; --json carries achievement_progress.
+//
+// `game cover set <ref> <file>` uploads an image as the game's Custom cover, and
+// `game cover rm <ref>` goes back to IGDB's cover, without asking first.
+// `game list` and `game show` print whose cover the user sees: custom, igdb or
+// none (cover_source in --json).
 //
 // `game filters` is read-only filter discovery (sectioned table, --json, or -q
 // flat values). Play and ownership statuses come from internal/enum
