@@ -125,11 +125,12 @@ func (l *listingRow) listing(minDiscount int) Listing {
 // Track starts tracking a wishlisted game with the user's defaults, for the
 // Platforms and from the Storefronts it is wanted on. At each Storefront that
 // sells for one of them, the one product IGDB names for a Platform that can be
-// bought becomes a Listing. Where IGDB doesn't have the Seller's product IDs, it
-// is the only product with a matching title, if that is just the game's title and
-// it is sold in the user's deal region. Otherwise the Outcome says whether there
-// is anything to choose from. dlc.go says which products count for a DLC and for
-// any other game. A game that is already tracked is left as it is.
+// bought becomes a Listing. Where IGDB doesn't have the Seller's product IDs, or
+// answers that it knows none for the game, it is the only product with a matching
+// title, if that is just the game's title and it is sold in the user's deal
+// region. Otherwise the Outcome says whether there is anything to choose from.
+// dlc.go says which products count for a DLC and for any other game. A game that
+// is already tracked is left as it is.
 //
 // A Seller that doesn't answer fails neither the others nor Track.
 func (m *Module) Track(ctx context.Context, userID, userGameID string) (Tracking, error) {
@@ -264,9 +265,11 @@ func (m *Module) findAll(ctx context.Context, game wishlistedGame, wanted []stri
 			finds[i].igdbProducts = products
 			continue
 		}
+		// An IGDB that doesn't answer might name one.
+		byTitle := s.facts.IGDBSource == 0 || (igdbAnswered && len(products) == 0)
 		var f find
 		err := m.withPatience(ctx, func(ctx context.Context) (err error) {
-			f, err = m.find(ctx, s, game, products, wanted, lookFor[i], region)
+			f, err = m.find(ctx, s, game, products, byTitle, wanted, lookFor[i], region)
 			return err
 		})
 		if ctx.Err() != nil {
@@ -290,7 +293,8 @@ func (m *Module) findAll(ctx context.Context, game wishlistedGame, wanted []stri
 // find looks at s for the products of game on platforms, some of the wanted
 // ones. Products to list are for one of platforms; what the search finds
 // for the other wanted ones counts as found, and as something to choose from.
-func (m *Module) find(ctx context.Context, s registered, game wishlistedGame, igdbProducts, wanted, platforms []string, region string) (find, error) {
+// byTitle: the search may find one to list, not only ones to choose from.
+func (m *Module) find(ctx context.Context, s registered, game wishlistedGame, igdbProducts []string, byTitle bool, wanted, platforms []string, region string) (find, error) {
 	f := find{igdbProducts: igdbProducts}
 	quotes, err := m.quotes(ctx, s, igdbProducts, region, nil)
 	if err != nil {
@@ -321,7 +325,7 @@ func (m *Module) find(ctx context.Context, s registered, game wishlistedGame, ig
 	if len(matches) > 0 {
 		f.outcome = OutcomeFound
 	}
-	if s.facts.IGDBSource == 0 {
+	if byTitle {
 		f.listings = onlyTitled(game.followable(matches), game.Title, platforms)
 	}
 	return f, nil

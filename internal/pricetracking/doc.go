@@ -12,10 +12,11 @@
 //
 // A product is listed without asking the user when it is the only one IGDB
 // names for a wanted Platform. At a Seller whose product IDs IGDB doesn't have
-// (seller.Facts.IGDBSource is 0), it is the one the Seller's search finds with
-// just the game's title, if it is sold in the user's deal region and no other
-// product for a wanted Platform has a title that is or starts with the game's.
-// Everything else the user chooses.
+// (seller.Facts.IGDBSource is 0), or where IGDB answers that it knows none for
+// the game, or isn't configured, and none is stored from earlier, it is the one
+// the Seller's search finds with just the game's title, if it is sold in the
+// user's deal region and no other product for a wanted Platform has a title that
+// is or starts with the game's. Everything else the user chooses.
 //
 // Which products count for a game goes by whether it is DLC (dlc.go). Only a
 // wishlisted DLC gets DLC products: those with just its title, or with what the

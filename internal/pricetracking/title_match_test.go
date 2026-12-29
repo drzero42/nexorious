@@ -1,6 +1,7 @@
 package pricetracking
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -130,4 +131,76 @@ func TestOnlyTitleMatch_Removed(t *testing.T) {
 		t.Fatalf("Track: %v", err)
 	}
 	f.checkAt(t, "tracked anew", user, ug, "gog", OutcomeFound, "1")
+}
+
+// TestOnlyTitleMatch_IGDBSilent: where IGDB has no product IDs, it isn't
+// needed to follow by title.
+func TestOnlyTitleMatch_IGDBSilent(t *testing.T) {
+	f := setupEShop(t)
+	user := seedUser(t)
+	f.igdb.err = errors.New("boom")
+	f.gog.put(on(priced("1", "Hades II", 10, 20), switch2))
+	f.wantDefault(t, user, switch2)
+	ug := tracked(t, f, user, 1, "Hades II")
+	f.checkAt(t, "tracked", user, ug, "gog", OutcomeFound, "1")
+}
+
+// TestOnlyTitleMatch_IGDBListsNone: at a Seller whose product IDs IGDB has, the
+// title decides what is followed when something is added too, unless IGDB lists
+// a product there, listed one before or doesn't answer.
+func TestOnlyTitleMatch_IGDBListsNone(t *testing.T) {
+	sw := on(priced("1", "Hades II", 10, 20), switch1)
+	for _, tc := range []struct {
+		name          string
+		before, after []string // what IGDB lists at GOG
+		igdbErr       error
+		listed        []string
+	}{
+		{name: "lists none", listed: []string{"1"}},
+		{name: "lists a gone one", after: []string{"9"}},
+		{name: "listed a gone one before", before: []string{"9"}},
+		{name: "doesn't answer", igdbErr: errors.New("boom")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setup(t)
+			f.sellsForSwitchToo(t)
+			user := seedUser(t)
+			f.gog.put(sw)
+			f.igdb.ids[sourceGOG] = tc.before
+			byPlatform := tracked(t, f, user, 1, "Hades II")
+			f.checkAt(t, "PC only", user, byPlatform, "gog", OutcomeNotFound)
+			f.wantDefault(t, user, switch1, "pc-windows")
+			f.fromDefault(t, user, "steam")
+			byStorefront := tracked(t, f, user, 2, "Hades II")
+			f.checkAt(t, "Steam only", user, byStorefront, "gog", "")
+
+			f.igdb.ids[sourceGOG], f.igdb.err = tc.after, tc.igdbErr
+			f.want(t, user, byPlatform, "pc-windows", switch1)
+			f.checkAt(t, "Platform added", user, byPlatform, "gog", OutcomeFound, tc.listed...)
+			f.from(t, user, byStorefront, "steam", "gog")
+			f.checkAt(t, "Storefront added", user, byStorefront, "gog", OutcomeFound, tc.listed...)
+		})
+	}
+}
+
+// TestOnlyTitleMatch_IGDBListsNoneRemoved is TestOnlyTitleMatch_Removed for a
+// Seller whose product IDs IGDB has.
+func TestOnlyTitleMatch_IGDBListsNoneRemoved(t *testing.T) {
+	f := setup(t)
+	f.sellsForSwitchToo(t)
+	user := seedUser(t)
+	f.gog.put(on(priced("1", "Hades II", 10, 20), "pc-windows"))
+	f.fromDefault(t, user, "gog")
+	ug := tracked(t, f, user, 1, "Hades II")
+	s, _ := f.at(t, user, ug, "gog")
+	if len(s.Listings) != 1 {
+		t.Fatalf("listings = %+v, want the product", s.Listings)
+	}
+	if err := f.RemoveListing(ctx, user, s.Listings[0].ID); err != nil {
+		t.Fatalf("RemoveListing: %v", err)
+	}
+	f.want(t, user, ug, "pc-windows", switch1)
+	f.checkAt(t, "a Platform it isn't for added", user, ug, "gog", OutcomeFound)
+	f.from(t, user, ug, "gog", "steam")
+	f.checkAt(t, "a Storefront added", user, ug, "gog", OutcomeFound)
 }

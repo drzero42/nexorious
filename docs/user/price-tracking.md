@@ -46,7 +46,7 @@ For each product the page shows the last price, the discount, when it was checke
 
 ### Products found by title
 
-On the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and Humble Bundle, Nexorious goes by the title. It follows a product at once when it has exactly the game's title, is sold in your deal region, and no other product for the platforms you want has a title that starts with the game's. If there are others, such as a bundle with the DLC, a deluxe edition or a Nintendo Switch 2 Edition, you choose.
+On Steam, GOG and the Microsoft Store, Nexorious goes by the products IGDB lists for the game. Where IGDB lists none, and always on the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and Humble Bundle, it goes by the title. It then follows a product at once when it has exactly the game's title, is sold in your deal region, and no other product for the platforms you want has a title that starts with the game's. If there are others, such as a bundle with the DLC, a deluxe edition or a Nintendo Switch 2 Edition, you choose.
 
 A different game with the same name could be followed by mistake: its title and price are on the page, and you can remove it. In some countries the [PlayStation Store](#playstation-store) titles games so that you usually choose yourself.
 

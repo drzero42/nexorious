@@ -81,7 +81,8 @@ func TestTrack_DLC(t *testing.T) {
 	}
 }
 
-// TestTrack_DLCNamedByIGDB: the rule holds for the products IGDB names too.
+// TestTrack_DLCNamedByIGDB: the rule holds for the products IGDB names too, and
+// where it could name some but doesn't.
 func TestTrack_DLCNamedByIGDB(t *testing.T) {
 	pc := func(p seller.Product) seller.Product { return on(p, pcs...) }
 	for _, tc := range []struct {
@@ -97,6 +98,7 @@ func TestTrack_DLCNamedByIGDB(t *testing.T) {
 		{"a DLC and a set", erdtreeTitle, igdbDLC, []string{"dlc", "set"}, []string{"dlc"}},
 		{"only a set", erdtreeTitle, igdbDLC, []string{"set"}, nil},
 		{"the game for its DLC", erdtreeTitle, igdbDLC, []string{"game"}, nil},
+		{"none for a DLC", erdtreeTitle, igdbDLC, nil, []string{"dlc"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := setup(t)
