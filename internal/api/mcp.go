@@ -155,10 +155,10 @@ func (t inProcessTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	if id := logging.RequestID(r.Context()); id != "" {
 		r.Header.Set(echo.HeaderXRequestID, id)
 	}
-	if o, ok := r.Context().Value(mcpCallerCtxKey{}).(mcpCaller); ok {
-		r.Host = o.host
-		if o.forwardedProto != "" {
-			r.Header.Set(echo.HeaderXForwardedProto, o.forwardedProto)
+	if caller, ok := r.Context().Value(mcpCallerCtxKey{}).(mcpCaller); ok {
+		r.Host = caller.host
+		if caller.forwardedProto != "" {
+			r.Header.Set(echo.HeaderXForwardedProto, caller.forwardedProto)
 		}
 	}
 	rec := httptest.NewRecorder()

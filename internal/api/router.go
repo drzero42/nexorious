@@ -88,8 +88,10 @@ func registerObservabilityMiddleware(e *echo.Echo) {
 			// is chosen by status + route so asset/poll noise lands at Debug.
 			ctx := c.Request().Context()
 			uri := v.URI
-			if v.RoutePath == coverUploadRoute {
-				uri = v.RoutePath // the URI holds the link's token, which is a secret
+			// The rest of the URI is the link's token, which is a secret. By path,
+			// not route: a GET of a link lands on the SPA's catch-all.
+			if strings.HasPrefix(c.Request().URL.Path, coverUploadPrefix) {
+				uri = coverUploadRoute
 			}
 			attrs := []any{
 				"method", v.Method,

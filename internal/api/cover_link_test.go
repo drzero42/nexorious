@@ -163,6 +163,8 @@ func TestCoverLink_NotLogged(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 	s.uploadTo(t, link, solidPNG(t, color.White))
 	s.uploadTo(t, link, []byte("<html>"))
+	// Opened in a browser, which no route of its own answers.
+	s.do(t, "", http.MethodGet, link, "", nil)
 	if out := logs.String(); !strings.Contains(out, `"route":"/api/cover-uploads/:token"`) || strings.Contains(out, strings.TrimPrefix(link, "/api/cover-uploads/")) {
 		t.Errorf("want the uploads logged without the token:\n%s", out)
 	}

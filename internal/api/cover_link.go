@@ -15,9 +15,12 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
-// coverUploadRoute is where an upload link leads. The request log writes this
-// route in place of the URI, which holds the token.
-const coverUploadRoute = "/api/cover-uploads/:token"
+// coverUploadRoute is where an upload link leads: coverUploadPrefix and the
+// token. The request log writes the route in place of a URI under the prefix.
+const (
+	coverUploadPrefix = "/api/cover-uploads/"
+	coverUploadRoute  = coverUploadPrefix + ":token"
+)
 
 // coverLinkLifetime is how long an upload link works.
 const coverLinkLifetime = 10 * time.Minute
@@ -93,7 +96,7 @@ func (h *coverLinkHandler) HandleCreateCoverLink(c *echo.Context) error {
 	}
 	c.Response().Header().Set("Cache-Control", "no-store")
 	return c.JSON(http.StatusOK, coverLinkResponse{
-		UploadURL: h.scheme(c.Request()) + "://" + c.Request().Host + strings.Replace(coverUploadRoute, ":token", token, 1),
+		UploadURL: h.scheme(c.Request()) + "://" + c.Request().Host + coverUploadPrefix + token,
 		ExpiresAt: expires,
 	})
 }
@@ -125,9 +128,9 @@ func (h *coverLinkHandler) HandleUploadCover(c *echo.Context) error {
 	ctx := logging.WithUserID(c.Request().Context(), claims.UserID)
 	c.SetRequest(c.Request().WithContext(ctx))
 	// A user disabled since the link was made can no longer use it.
-	var active bool
-	if err := h.userGames.db.NewRaw(`SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND is_active)`, claims.UserID).Scan(ctx, &active); err != nil {
-		return dbError(ctx, "cover upload link: find user", err)
+	active, err := auth.UserIsActive(ctx, h.userGames.db, claims.UserID)
+	if err != nil {
+		return dbError(ctx, "cover upload link", err)
 	}
 	if !active {
 		return apierror.New(apierror.CoverLinkInvalid)

@@ -9,7 +9,8 @@
 //
 // The doctor tree's tools are named library_smells_*. Left out on purpose: sync_connect, whose secrets would
 // pass through an agent, and the admin, import, export, backup and config
-// groups.
+// groups. game_cover_set differs from its command: a tool call carries no file,
+// so it returns a link the agent uploads the image to.
 //
 // NewServer takes a per-request KeyFunc: every REST sub-call reuses the
 // caller's API key, so it is authenticated and scope-checked again on its own
