@@ -42,6 +42,10 @@ func TestPrices_AmountsAndCurrency(t *testing.T) {
 		{NewPlayStationStore(), playStationMinecraft, "in", Price{Current: 112400, Regular: 149900, Currency: "INR"}},
 		{NewPlayStationStore(), playStationMinecraft, "kr", Price{Current: 1935000, Regular: 2580000, Currency: "KRW"}},
 		{NewPlayStationStore(), playStationMinecraft, "hu", Price{Current: 561700, Regular: 749000, Currency: "HUF"}},
+		// The store shows 119,00 kr. and ¥2,800.
+		{NewEpicGamesStore(), "min/2ae6edb2223c4f8c97e9839b5b6497bb", "dk", Price{Current: 11900, Regular: 11900, Currency: "DKK"}},
+		{NewEpicGamesStore(), "min/2ae6edb2223c4f8c97e9839b5b6497bb", "jp", Price{Current: 280000, Regular: 280000, Currency: "JPY"}},
+		{NewEpicGamesStore(), "min/2ae6edb2223c4f8c97e9839b5b6497bb", "hu", Price{Current: 690000, Regular: 690000, Currency: "HUF"}},
 	}
 	for _, tc := range cases {
 		name := tc.seller.Facts().Name

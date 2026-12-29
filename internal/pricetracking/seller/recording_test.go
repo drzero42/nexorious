@@ -24,7 +24,10 @@ type exchange struct {
 	URL string `json:"url"`
 	// Locale is the country and language a PlayStation Store request asks for,
 	// which is not in its URL.
-	Locale string          `json:"locale,omitempty"`
+	Locale string `json:"locale,omitempty"`
+	// Asked is the body of a request that has one: every Epic Games Store
+	// request goes to one URL.
+	Asked  string          `json:"asked,omitempty"`
 	Status int             `json:"status"`
 	Body   json.RawMessage `json:"body"`
 }
@@ -32,6 +35,7 @@ type exchange struct {
 // recording answers a Seller's requests from testdata, or records them.
 type recording struct {
 	t         *testing.T
+	name      string
 	recording bool
 
 	mu        sync.Mutex
@@ -39,12 +43,12 @@ type recording struct {
 	userAgent []string
 }
 
-func (e exchange) key() string { return e.URL + " " + e.Locale }
+func (e exchange) key() string { return e.URL + " " + e.Locale + " " + e.Asked }
 
 // replay returns the recorded answers of the Seller named name.
 func replay(t *testing.T, name string) *recording {
 	t.Helper()
-	r := &recording{t: t, recording: os.Getenv(recordEnv) != "", exchanges: map[string]exchange{}}
+	r := &recording{t: t, name: name, recording: os.Getenv(recordEnv) != "", exchanges: map[string]exchange{}}
 	path := "testdata/" + name + ".json"
 	b, err := os.ReadFile(path)
 	if err == nil {
@@ -84,6 +88,14 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 	defer r.mu.Unlock()
 	r.userAgent = append(r.userAgent, req.Header.Get("User-Agent"))
 	asked := exchange{URL: req.URL.String(), Locale: req.Header.Get(playStationLocaleHeader)}
+	if req.Body != nil {
+		b, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+		asked.Asked = string(b)
+		req.Body = io.NopCloser(bytes.NewReader(b))
+	}
 	key := asked.key()
 	if r.recording {
 		resp, err := http.DefaultTransport.RoundTrip(req)
@@ -95,7 +107,7 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err != nil {
 			return nil, err
 		}
-		asked.Status, asked.Body = resp.StatusCode, trim(r.t, b)
+		asked.Status, asked.Body = resp.StatusCode, trim(r.t, b, needed[r.name])
 		r.exchanges[key] = asked
 	}
 	e, ok := r.exchanges[key]
@@ -130,11 +142,16 @@ var bulky = []string{
 	// The PlayStation Store.
 	"descriptions", "compatibilityNotices", "contentRating", "combinedLocalizedGenres", "media", "telemetryData", "action",
 	"qualifications", "screenLanguages", "spokenLanguages", "personalizedMeta", "defaultProduct", "ownedTitles", "edition",
+	// The Epic Games Store.
+	"longDescription", "keyImages", "seller", "developer", "stack", "serviceResponse", "correlationId",
 }
+
+// needed are the parts one Seller reads that are bulky for the others.
+var needed = map[string][]string{"epic-games-store": {"categories"}}
 
 // trim removes the bulky parts of a recorded answer. An answer that is not
 // JSON is recorded as null.
-func trim(t *testing.T, b []byte) json.RawMessage {
+func trim(t *testing.T, b []byte, keep []string) json.RawMessage {
 	t.Helper()
 	var v any
 	if err := json.Unmarshal(b, &v); err != nil {
@@ -145,7 +162,7 @@ func trim(t *testing.T, b []byte) json.RawMessage {
 		switch v := v.(type) {
 		case map[string]any:
 			for k, child := range v {
-				if slices.Contains(bulky, k) {
+				if slices.Contains(bulky, k) && !slices.Contains(keep, k) {
 					delete(v, k)
 					continue
 				}
