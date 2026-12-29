@@ -315,7 +315,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, igdbMatchWorker)
 	river.AddWorker(workers, userGameWorker)
 	river.AddWorker(workers, importMatchWorker)
-	importFinalizeWorker := &tasks.ImportFinalizeWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath}
+	importFinalizeWorker := &tasks.ImportFinalizeWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath, Prices: prices}
 	river.AddWorker(workers, importFinalizeWorker)
 	river.AddWorker(workers, metaDispatchWorker)
 	river.AddWorker(workers, storeLinkDispatchWorker)

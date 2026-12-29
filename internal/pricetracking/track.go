@@ -38,6 +38,15 @@ const (
 	OutcomeUnanswered Outcome = "unanswered"
 )
 
+// Valid reports whether o is one of the Outcomes, the empty one included.
+func (o Outcome) Valid() bool {
+	switch o {
+	case "", OutcomeFound, OutcomeNotFound, OutcomeUnanswered:
+		return true
+	}
+	return false
+}
+
 // Tracking is a tracked game's Price target and Listings.
 type Tracking struct {
 	UserGameID  string
@@ -180,15 +189,12 @@ func (m *Module) track(ctx context.Context, userID, userGameID string, tell bool
 				return errOvertaken
 			}
 		}
-		res, err := tx.NewRaw(
-			`INSERT INTO price_targets (user_game_id, min_discount, platforms, storefronts) VALUES (?, ?, ?, ?) ON CONFLICT (user_game_id) DO NOTHING`,
-			userGameID, wants.MinDiscount, pgdialect.Array(wants.Platforms), pgdialect.Array(append([]string{}, wants.Storefronts...)),
-		).Exec(ctx)
-		if err != nil {
-			return fmt.Errorf("insert price target: %w", err)
+		// Locked above: a second Track that got there first is seen here.
+		if _, err := loadTarget(ctx, tx, userID, userGameID, false); !errors.Is(err, ErrNotTracked) {
+			return err
 		}
-		if n, err := res.RowsAffected(); err != nil || n == 0 {
-			return err // a second Track got there first
+		if err := insertTarget(ctx, tx, userGameID, wants); err != nil {
+			return err
 		}
 		now, err := region(ctx, tx, userID)
 		if err != nil {
@@ -503,6 +509,17 @@ type target struct {
 // asks reports whether the game is looked for at s.
 func (t target) asks(s registered) bool {
 	return slices.Contains(t.Storefronts, s.facts.Storefront) && overlap(s.facts.Platforms, t.Platforms)
+}
+
+// insertTarget starts the tracking of a game that isn't tracked, with t.
+func insertTarget(ctx context.Context, tx bun.Tx, userGameID string, t target) error {
+	if _, err := tx.NewRaw(
+		`INSERT INTO price_targets (user_game_id, min_discount, platforms, storefronts) VALUES (?, ?, ?, ?)`,
+		userGameID, t.MinDiscount, pgdialect.Array(t.Platforms), pgdialect.Array(append([]string{}, t.Storefronts...)),
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("insert price target: %w", err)
+	}
+	return nil
 }
 
 // save stores the Platforms and Storefronts the game is tracked for.
