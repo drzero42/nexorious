@@ -1,6 +1,6 @@
 ---
 sidebar:
-  order: 5
+  order: 6
 ---
 
 # Browser helper

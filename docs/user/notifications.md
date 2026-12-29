@@ -1,6 +1,6 @@
 ---
 sidebar:
-  order: 9
+  order: 10
 ---
 
 # Notifications
@@ -12,7 +12,7 @@ Nexorious can let you know when something needs your attention — a sync's cred
 
 If you don't set up any channels, nothing is sent; the in-app badges (like the count of Unmatched games) still work regardless.
 
-The **Wishlist** events come from [tracking prices](library.md#tracking-prices). **Price target met** lists every game that became cheap enough in one check, or already was when **Track all** started tracking it. **Listing needs attention** tells you a product you follow is no longer sold. **Seller not answering** tells you when a store stops answering, and once more when it answers again.
+The **Wishlist** events come from [tracking prices](price-tracking.md). **Price target met** lists every game that became cheap enough in one check, or already was when **Track all** started tracking it. **Listing needs attention** tells you a product you follow is no longer sold. **Seller not answering** tells you when a store stops answering, and once more when it answers again.
 
 The **Sync left games unmatched** event tells you when a sync could not match some games, so you can match or skip them. It names only the games that sync newly left Unmatched: a game that stays Unmatched across syncs is reported once, and a sync that leaves no new ones sends nothing about them.
 
