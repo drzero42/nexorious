@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.120.0 (2026-12-29)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: back up and restore without the PostgreSQL client tools by @drzero42 in https://github.com/drzero42/nexorious/pull/2186
+* feat: sync the Epic Games Store without legendary by @drzero42 in https://github.com/drzero42/nexorious/pull/2218
+### Features
+* feat: track prices of wishlisted games on Steam and GOG by @drzero42 in https://github.com/drzero42/nexorious/pull/2208
+* feat: track prices on the Microsoft Store by @drzero42 in https://github.com/drzero42/nexorious/pull/2209
+* feat: track prices on the Nintendo eShop by @drzero42 in https://github.com/drzero42/nexorious/pull/2210
+* feat: ask only for the deal region and discount when first tracking a game by @drzero42 in https://github.com/drzero42/nexorious/pull/2217
+* feat: follow a product without asking when its title is the only match by @drzero42 in https://github.com/drzero42/nexorious/pull/2222
+* feat: track prices on the PlayStation Store by @drzero42 in https://github.com/drzero42/nexorious/pull/2223
+* feat: show prices on the Wishlist page and track a whole Wishlist by @drzero42 in https://github.com/drzero42/nexorious/pull/2226
+* feat: track prices on the Epic Games Store by @drzero42 in https://github.com/drzero42/nexorious/pull/2227
+* feat: carry price tracking in a Nexorious export by @drzero42 in https://github.com/drzero42/nexorious/pull/2228
+* feat: track prices on itch.io by @drzero42 in https://github.com/drzero42/nexorious/pull/2229
+* feat: track prices of wishlisted DLC by @drzero42 in https://github.com/drzero42/nexorious/pull/2230
+* feat: track prices on Humble Bundle by @drzero42 in https://github.com/drzero42/nexorious/pull/2234
+* feat: follow the only exact title match when IGDB lists no store ID by @drzero42 in https://github.com/drzero42/nexorious/pull/2235
+* feat: let users set a custom cover for a game by @drzero42 in https://github.com/drzero42/nexorious/pull/2236
+* feat: set custom covers from nexctl and AI agents by @drzero42 in https://github.com/drzero42/nexorious/pull/2238
+* feat: track prices of Humble Bundle's Steam keys by @drzero42 in https://github.com/drzero42/nexorious/pull/2237
+### Bug fixes
+* fix(sync): avoid overwhelming the DNS resolver when syncing a large Epic library by @drzero42 in https://github.com/drzero42/nexorious/pull/2184
+* fix(sync): stop looking up store links for PlayStation DLC by @drzero42 in https://github.com/drzero42/nexorious/pull/2203
+* fix: refresh library marks on IGDB results when the library changes by @drzero42 in https://github.com/drzero42/nexorious/pull/2216
+* fix(frontend): highlight Wishlist in the menu on a wishlisted game's pages by @drzero42 in https://github.com/drzero42/nexorious/pull/2219
+* fix(jobs): link items to the game their result names by @IzonIcy in https://github.com/drzero42/nexorious/pull/1856
+### Dependencies
+* fix(deps): update go non-major by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2174
+* fix(deps): update fontsource monorepo to v6 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2221
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.119.0...v0.120.0
+
 ## 0.119.0 (2026-12-26)
 
 ### Summary
