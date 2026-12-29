@@ -36,7 +36,7 @@ type exchange struct {
 	Status int    `json:"status"`
 	// Location is where a redirect leads.
 	Location string `json:"location,omitempty"`
-	// Body is the answer, a string when it is a page.
+	// Body is the answer, a string when it is not JSON.
 	Body json.RawMessage `json:"body"`
 }
 
@@ -128,7 +128,9 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 		asked.Status, asked.Location = resp.StatusCode, resp.Header.Get("Location")
-		if resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
+		if r.name == "humble-bundle" {
+			asked.Body = trimHumbleBundle(r.t, asked, b)
+		} else if resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
 			asked.Body = trimPage(r.t, b)
 		} else {
 			asked.Body = trim(r.t, b, needed[r.name])

@@ -5,7 +5,7 @@ sidebar:
 
 # Tracking prices
 
-Nexorious can follow the price of a game on your [wishlist](library.md#wishlist) and [notify you](notifications.md) when it is cheap enough. It follows prices on Steam, GOG, the Microsoft Store, the Nintendo eShop, the PlayStation Store, the Epic Games Store and itch.io, and asks those stores themselves, so [no price site learns what you want to buy](#where-prices-come-from).
+Nexorious can follow the price of a game on your [wishlist](library.md#wishlist) and [notify you](notifications.md) when it is cheap enough. It follows prices on Steam, GOG, the Microsoft Store, the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and Humble Bundle, and asks those stores themselves, so [no price site learns what you want to buy](#where-prices-come-from).
 
 If you don't see **Track prices** on a wishlisted game, whoever runs the server has [turned price tracking off](../admin/admin-section.md#price-tracking).
 
@@ -46,7 +46,7 @@ For each product the page shows the last price, the discount, when it was checke
 
 ### Products found by title
 
-On the Nintendo eShop, the PlayStation Store, the Epic Games Store and itch.io, Nexorious goes by the title. It follows a product at once when it has exactly the game's title, is sold in your deal region, and no other product for the platforms you want has a title that starts with the game's. If there are others, such as a bundle with the DLC, a deluxe edition or a Nintendo Switch 2 Edition, you choose.
+On the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and Humble Bundle, Nexorious goes by the title. It follows a product at once when it has exactly the game's title, is sold in your deal region, and no other product for the platforms you want has a title that starts with the game's. If there are others, such as a bundle with the DLC, a deluxe edition or a Nintendo Switch 2 Edition, you choose.
 
 A different game with the same name could be followed by mistake: its title and price are on the page, and you can remove it. In some countries the [PlayStation Store](#playstation-store) titles games so that you usually choose yourself.
 
@@ -54,7 +54,7 @@ A different game with the same name could be followed by mistake: its title and 
 
 You can track a wishlisted DLC or expansion like any game. Nexorious looks for DLC with exactly its title, and also offers sets with the game whose title starts with the DLC's, such as "ELDEN RING Shadow of the Erdtree Edition". It never follows a set without asking. If a store titles the DLC differently, search for that title when you choose products.
 
-Cosmetic packs aren't offered unless you search for their exact title, and for any other game on your wishlist DLC is never offered. [itch.io](#itchio) is the exception to these rules.
+Cosmetic packs aren't offered unless you search for their exact title, and for any other game on your wishlist DLC is never offered. [itch.io](#itchio) and [Humble Bundle](#humble-bundle) are the exceptions to these rules.
 
 Some season passes can't be found: those of the Nintendo eShop in Japan, some in its European countries, and some older ones on the PlayStation Store.
 
@@ -127,6 +127,14 @@ It can be followed in every deal region. It has one price for everyone, in the c
 
 itch.io doesn't say what is DLC, so you always choose a DLC there yourself, and a game's DLC can be among the products offered for the game. Its own search leaves out some games, often small ones, and Nexorious can't find those.
 
+### Humble Bundle
+
+It is only worth choosing when your deal region is the country your Nexorious server is in. Humble always answers with the prices of the country it is asked from, so in any other deal region everything there shows as **Not sold in your region**.
+
+Only games Humble delivers as a download are followed, at the price of the download. One for Windows, Mac or Linux counts for all three, and a game you want only on a console isn't followed there. A game it sells only as a key for Steam or another store isn't found, and where it sells both, the Steam key can have another price. The Humble Choice member discount is ignored.
+
+Humble doesn't reliably say what is DLC, so you always choose a DLC there yourself, and a game's DLC can be among the products offered for the game.
+
 ## Where prices come from
 
 Every price comes from the store that sells the product. Sites that compare prices across stores could answer for many of them at once, but the one asked would then hold the list of games you want. Here that list stays on your Nexorious server.
@@ -137,6 +145,8 @@ Your server asks, not your browser, so a store sees the server's IP address. It 
 
 - **To check a price**, it gets the IDs of the products and, where its prices depend on it, the deal region. To tell a withdrawn product from one that isn't sold in your region, some stores are asked about other countries as well.
 - **To find a product**, it gets the game's title, or the words you search for, and again the deal region where it matters.
+
+Humble Bundle is never told your deal region: it goes by the country of the server's IP address.
 
 Nintendo's catalogue for the Americas runs at a search company, Algolia, so that company gets the titles, search words and product IDs looked up there.
 
@@ -151,4 +161,4 @@ These have nothing to price:
 - **Physical**, **Telltale Games** and **Amazon Games**
 - **Stadia Store**, **Ouya Store**, **BlackBerry World** and **Zeebo**, which have closed
 
-These aren't followed yet, and may never be: Apple App Store, Battle.net, GamersGate, Google Play Store, Humble Bundle, Meta Horizon Store, Origin/EA App, Playdate Catalog and UPlay.
+These aren't followed yet, and may never be: Apple App Store, Battle.net, GamersGate, Google Play Store, Meta Horizon Store, Origin/EA App, Playdate Catalog and UPlay.

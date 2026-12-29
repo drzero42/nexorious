@@ -19,7 +19,8 @@ type known struct {
 	// search finds title among the products of a title search.
 	search, title string
 	priced        string
-	free          string
+	// free is empty for a Seller that had no free product to record.
+	free string
 	// unreleased and gone are empty for a Seller that can't tell: one that
 	// doesn't mark a pre-order, or answers for a withdrawn product as for one
 	// it never had.
@@ -86,6 +87,12 @@ var contract = map[string]known{
 	"itch-io": {
 		region: "dk", search: "A Short Hike", title: "A Short Hike",
 		priced: "adamgryu/a-short-hike", free: "hempuli/baba-is-you", unknown: "hempuli/nope-not-here",
+	},
+	// Humble has no free product and no pre-order of a download with a price.
+	"humble-bundle": {
+		region: "dk", search: "Legends of Eisenwald", title: "Legends of Eisenwald",
+		priced: "legends-of-eisenwald", gone: "pivvot", unknown: "nope-not-here-xyz",
+		restricted: "legends-of-eisenwald", restrictedIn: "us",
 	},
 }
 
