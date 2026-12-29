@@ -141,6 +141,8 @@ Removed from the previous (`1.2`) game entry and **not** present in `2.x`:
 - `description`, `genre`, `developer`, `publisher`, `cover_art_url`,
   `rating_average` — IGDB-sourced metadata that the old import accepted as a
   fallback but the old export never actually produced. Re-hydrated from IGDB.
+- custom covers — an image is a file, not a field, so the user sets it again
+  after an import. A backup includes them.
 
 ### Platform entry
 

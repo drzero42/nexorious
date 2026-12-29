@@ -7,7 +7,7 @@ sidebar:
 
 The **Import / Export** page moves whole collections in and out.
 
-**Exporting** gives you two formats. JSON is the complete picture — every game with its platforms, tags, notes, and ratings, and the [price tracking](price-tracking.md) of your wishlist — and is the one to use for a backup or to move to another Nexorious instance. CSV is a flatter, spreadsheet-friendly summary. Both download as a dated file.
+**Exporting** gives you two formats. JSON is the complete picture — every game with its platforms, tags, notes, and ratings, and the [price tracking](price-tracking.md) of your wishlist — and is the one to use for a backup or to move to another Nexorious instance. CSV is a flatter, spreadsheet-friendly summary. Both download as a dated file. Neither includes your [custom covers](library.md#custom-covers).
 
 **Importing** comes in a few flavours. Every one of them matches your games to IGDB, so each needs IGDB configured on the server, and some games may be **Unmatched** afterwards, waiting for you to match or skip them on the Import / Export page. Unlike a storefront sync, an import stays open until you have, and a new import from the same source waits for it.
 

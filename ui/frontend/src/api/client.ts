@@ -152,6 +152,7 @@ export async function apiUploadFile<T>(
   path: string,
   file: File,
   extraFields?: Record<string, string>,
+  method: 'POST' | 'PUT' = 'POST',
 ): Promise<T> {
   const formData = new FormData();
   formData.append('file', file);
@@ -160,7 +161,7 @@ export async function apiUploadFile<T>(
       formData.append(key, value);
     }
   }
-  const response = await fetchOrThrow(buildUrl(path), { method: 'POST', body: formData });
+  const response = await fetchOrThrow(buildUrl(path), { method, body: formData });
   return response.json();
 }
 

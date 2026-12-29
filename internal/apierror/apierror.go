@@ -142,6 +142,16 @@ var (
 	IGDBError                = define("igdb_error", http.StatusBadGateway, "IGDB API error: {{error}}")
 )
 
+// Custom covers, refused by internal/customcover.
+var (
+	UnsupportedCoverImage = define("unsupported_cover_image", http.StatusBadRequest, "a cover must be a JPEG, PNG or WebP image")
+	AnimatedCoverImage    = define("animated_cover_image", http.StatusBadRequest, "animated images are not supported; a cover must be a still JPEG, PNG or WebP image")
+	UnreadableCoverImage  = define("unreadable_cover_image", http.StatusBadRequest, "the image could not be read; it may be damaged")
+	CoverImageDimensions  = define("cover_image_dimensions", http.StatusBadRequest, "the image has too many pixels; a cover may be at most {{side}} pixels on a side and {{megapixels}} megapixels in all")
+	CoverFileRequired     = define("cover_file_required", http.StatusBadRequest, "send the image as the form field \"file\"")
+	CustomCoverNotFound   = define("not_found", http.StatusNotFound, "the game has no custom cover")
+)
+
 // Sync and storefront connections. The reasons a pasted GOG or Amazon
 // sign-in address is refused are made in internal/storefront, with these
 // codes.

@@ -28,6 +28,7 @@ const createMockGame = (overrides: Partial<UserGame> = {}): UserGame => ({
   },
   play_status: PlayStatus.IN_PROGRESS,
   hours_played: 10,
+  cover_source: 'igdb',
   is_loved: false,
   is_wishlisted: false,
   platforms: [

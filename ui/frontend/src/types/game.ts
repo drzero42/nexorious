@@ -192,6 +192,8 @@ export interface UserGamePool {
 export interface UserGame {
   id: UserGameId;
   game: Game;
+  /** Whose cover game.cover_art_url is: the user's own, IGDB's, or none. */
+  cover_source: 'custom' | 'igdb' | 'none';
   personal_rating?: number | null;
   is_loved: boolean;
   play_status: PlayStatus;

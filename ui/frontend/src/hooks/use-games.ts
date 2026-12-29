@@ -393,6 +393,30 @@ export function useMoveToLibrary() {
   });
 }
 
+export function useSetCustomCover() {
+  const queryClient = useQueryClient();
+
+  return useMutation<UserGame, Error, { userGameId: string; file: File }>({
+    mutationFn: ({ userGameId, file }) => gamesApi.setCustomCover(userGameId, file),
+    onSuccess: (updated, { userGameId }) => {
+      markLibraryChanged(queryClient);
+      queryClient.setQueryData(gameKeys.detail(userGameId), updated);
+    },
+  });
+}
+
+export function useRemoveCustomCover() {
+  const queryClient = useQueryClient();
+
+  return useMutation<UserGame, Error, string>({
+    mutationFn: (userGameId) => gamesApi.removeCustomCover(userGameId),
+    onSuccess: (updated, userGameId) => {
+      markLibraryChanged(queryClient);
+      queryClient.setQueryData(gameKeys.detail(userGameId), updated);
+    },
+  });
+}
+
 export function useRemovePlatformFromUserGame() {
   const queryClient = useQueryClient();
 

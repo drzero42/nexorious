@@ -1,6 +1,6 @@
 // Package scheduler holds the server's periodic River jobs. BuildPeriodicJobs
 // lists them with their schedules: cleanups (old Jobs, expired exports,
-// sessions and login attempt counts, unreferenced games, old sync changes, old
+// sessions and login attempt counts, unreferenced games and Custom covers, old sync changes, old
 // notification events), starting due storefront syncs (CheckPendingSyncs, with
 // backoff for a store that keeps failing, skipping one that cannot be synced),
 // the Job lifecycle's recovery, metadata refresh, the scheduled backup and,

@@ -13,7 +13,7 @@ Under **Backup / Restore** you manage the instance's data backups.
 - **The backups list** — each backup shows its type (scheduled, manual, or one of the automatic ones: pre-restore, and [pre-migration](upgrading.md#the-pre-migration-backup)), when it was made, and its size. You can **download** any backup to keep off-server, **delete** ones you don't need, and **upload** a backup file from elsewhere.
 - **Restore** — restoring replaces the instance's current data with the backup's, so it's guarded by a confirmation and automatically takes a fresh "pre-restore" backup first, giving you a way back if a restore wasn't what you wanted. See [What a restore does](#what-a-restore-does).
 
-Nexorious writes and restores backups itself, over its own database connection; it needs no PostgreSQL client tools. A backup is a `.tar.gz` with the rows of every table, one file per table, the cover art, and a manifest saying which Nexorious release and which database schema version (migration) it belongs to. It holds no schema: a restore creates the tables from the migrations built into Nexorious and loads the rows into them. A backup restores into any PostgreSQL version Nexorious runs on, whichever version it was taken on (see [PostgreSQL versions](postgresql-versions.md)).
+Nexorious writes and restores backups itself, over its own database connection; it needs no PostgreSQL client tools. A backup is a `.tar.gz` with the rows of every table, one file per table, the cover art, users' [custom covers](../user/library.md#custom-covers), and a manifest saying which Nexorious release and which database schema version (migration) it belongs to. It holds no schema: a restore creates the tables from the migrations built into Nexorious and loads the rows into them. A backup restores into any PostgreSQL version Nexorious runs on, whichever version it was taken on (see [PostgreSQL versions](postgresql-versions.md)).
 
 A backup holds your data, not the background work that was queued when it was taken: queued and running background jobs are left out. Notifications that were still waiting to be sent at that moment are therefore not sent after the backup is restored.
 
@@ -22,6 +22,8 @@ A backup or a restore of the database may not run forever, but the limit grows w
 A restore loads all rows in one transaction and runs no SQL from the backup file. It refuses a backup with a table or column the schema does not have, and one where a table's number of rows is not what the manifest says. If the load fails, Nexorious rolls back to the pre-restore backup when one was taken.
 
 Keep tables of your own out of Nexorious's `public` schema. A backup leaves them out and logs a warning, and a restore, which would delete them, is refused while they are there. Put them in another schema or another database.
+
+A backup made before Nexorious had custom covers still restores. The restore replaces the covers too, so the server has no custom covers afterwards.
 
 Backups made by Nexorious 0.119 and earlier hold a `database.sql` instead. They still restore: Nexorious reads the rows out of that file and ignores everything else in it. The other way round does not work: Nexorious 0.119 and earlier can't restore a backup made by a later release.
 
@@ -52,7 +54,7 @@ The admin page, the setup screen and `nexctl backup restore` / `nexctl setup res
 
 Do not stop the server while a restore runs. A load cut off that way leaves the database in the state described [below](#when-a-restore-did-not-finish).
 
-The restore needs room in the server's temporary directory (`/tmp`): it extracts the backup there and, while that is still there, stages the pre-restore backup (the database rows and a copy of the cover art). If it has to roll back, it extracts the pre-restore backup there as well. An uploaded backup file also passes through it. Allow roughly twice the uncompressed size of a backup, plus the upload. The Helm chart limits `/tmp` to 2 GiB; raise `nexorious.tmpDir.sizeLimit` if your backups are larger.
+The restore needs room in the server's temporary directory (`/tmp`): it extracts the backup there and, while that is still there, stages the pre-restore backup (the database rows and a copy of the cover art and custom covers). If it has to roll back, it extracts the pre-restore backup there as well. An uploaded backup file also passes through it. Allow roughly twice the uncompressed size of a backup, plus the upload. The Helm chart limits `/tmp` to 2 GiB; raise `nexorious.tmpDir.sizeLimit` if your backups are larger.
 
 ## Restoring from the command line
 

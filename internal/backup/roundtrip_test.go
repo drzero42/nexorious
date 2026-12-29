@@ -91,7 +91,8 @@ func seededDatabase(t *testing.T, admin *bun.DB, adminDSN, name string, settings
 	return db, dsn
 }
 
-// storageWithCover is a storage directory with one cover in it.
+// storageWithCover is a storage directory with one cover in it, and one
+// Custom cover, "custom: "+content.
 func storageWithCover(t *testing.T, content string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -99,6 +100,12 @@ func storageWithCover(t *testing.T, content string) string {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "cover_art", "1.jpg"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "custom_covers"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "custom_covers", "c.jpg"), []byte("custom: "+content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -213,7 +220,13 @@ func roundTrip(t *testing.T, srcAdmin *bun.DB, srcDSN string, dstAdmin *bun.DB, 
 	if cover, err := os.ReadFile(filepath.Join(storage, "cover_art", "1.jpg")); err != nil || string(cover) != "a cover" {
 		t.Errorf("cover = %q, %v; want the backup's", cover, err)
 	}
+	if cover, err := os.ReadFile(filepath.Join(storage, "custom_covers", "c.jpg")); err != nil || string(cover) != "custom: a cover" {
+		t.Errorf("custom cover = %q, %v; want the backup's", cover, err)
+	}
 	_, after := takeBackup(t, dst, dstURL, storage)
+	if after.CustomCoverCount != 1 || after.CustomCoverChecksum != before.CustomCoverChecksum {
+		t.Errorf("custom covers after = %d %s, want 1 %s", after.CustomCoverCount, after.CustomCoverChecksum, before.CustomCoverChecksum)
+	}
 	assertSameData(t, after, before)
 	assertJobsGoneAndIDsRising(t, dst)
 
@@ -237,7 +250,9 @@ func restoreVersion1(t *testing.T, admin *bun.DB, adminDSN string) {
 		t.Run("pg_dump "+major, func(t *testing.T) {
 			archive := filepath.Join("testdata", "v1-pg_dump-"+major+".tar.gz")
 			db, dsn := newDatabase(t, admin, adminDSN, "restore_v1")
-			storage := t.TempDir()
+			// The archives are from before there were Custom covers: the
+			// server's own must be gone afterwards.
+			storage := storageWithCover(t, "the server's own")
 			if _, err := restoreArchive(db, dsn, t.TempDir(), storage, archive); err != nil {
 				t.Fatalf("restore: %v", err)
 			}
@@ -252,6 +267,9 @@ func restoreVersion1(t *testing.T, admin *bun.DB, adminDSN string) {
 				}
 			}
 			assertJobsGoneAndIDsRising(t, db)
+			if _, err := os.Stat(filepath.Join(storage, "custom_covers")); !os.IsNotExist(err) {
+				t.Errorf("custom covers are left after restoring a backup without any: %v", err)
+			}
 			if cover, err := os.ReadFile(filepath.Join(storage, "cover_art", "1.jpg")); err != nil || !strings.HasPrefix(string(cover), "cover") {
 				t.Errorf("cover = %q, %v; want the backup's", cover, err)
 			}

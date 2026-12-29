@@ -1,6 +1,6 @@
 // Package usergame owns every user-game mutation (#1056): Acquire (the
 // keystone), adding, updating and removing platforms, setting the status,
-// recording progress, deleting a game, clearing the library and deleting every
+// setting and removing a Custom cover, recording progress, deleting a game, clearing the library and deleting every
 // user's games for the admin reset (DeleteForAllUsers). The API, sync and
 // import all go through it.
 //

@@ -12,6 +12,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/drzero42/nexorious/internal/apierror"
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -57,7 +58,9 @@ func bodyLimitFor(route string) bodyLimit {
 	case route == "/api/admin/backups/restore/upload" || route == "/api/auth/setup/restore":
 		return bodyLimit{maxRestoreUpload + multipartOverhead, errRestoreTooLarge, true, errRestoreTooSlow}
 	case strings.HasPrefix(route, "/api/import/"):
-		return bodyLimit{maxImportBodyBytes + multipartOverhead, errImportTooLarge, true, errImportTooSlow}
+		return bodyLimit{maxImportBodyBytes + multipartOverhead, errImportTooLarge, true, errUploadTooSlow}
+	case route == setCoverRoute:
+		return bodyLimit{customcover.MaxUploadBytes + multipartOverhead, customcover.ErrTooLarge, true, errUploadTooSlow}
 	default:
 		return bodyLimit{bytes: maxRequestBody, tooLarge: func() error {
 			return apierror.New(apierror.RequestTooLarge, apierror.P("size", maxRequestBodyLabel))

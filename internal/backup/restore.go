@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/drzero42/nexorious/internal/apierror"
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/restoremarker"
 )
@@ -421,23 +422,25 @@ func (s *Service) inspectDatabase(ctx context.Context) (databaseCondition, resto
 }
 
 // loadAndSettle loads data into the freshly created public schema, replaces the
-// cover art with the one extracted in dir, and sets the marker to cleanup (7d
-// and 7e).
+// cover art and the Custom covers with the ones extracted in dir, and sets the
+// marker to cleanup (7d and 7e). A backup from before there were Custom covers
+// leaves none.
 //
-// Cover-art copy failures are logged, not returned: the database is the source
+// Cover copy failures are logged, not returned: the database is the source
 // of truth, and a missing image must not undo an otherwise good restore.
 func (s *Service) loadAndSettle(ctx context.Context, dir string, data *databaseRows, marker restoremarker.Marker) error {
 	if err := loadDatabase(ctx, s, data); err != nil {
 		return fmt.Errorf("load the backup: %w", err)
 	}
-	coverArtSrc := filepath.Join(dir, "cover_art")
-	coverArtDst := filepath.Join(s.storagePath, "cover_art")
-	if err := os.RemoveAll(coverArtDst); err != nil {
-		slog.WarnContext(ctx, "restore: failed to remove old cover_art", logging.KeyErr, err)
-	}
-	if _, err := os.Stat(coverArtSrc); err == nil {
-		if _, _, err := copyDir(coverArtSrc, coverArtDst); err != nil {
-			slog.WarnContext(ctx, "restore: failed to restore cover art (best-effort)", logging.KeyErr, err)
+	for _, name := range []string{"cover_art", customcover.DirName} {
+		src, dst := filepath.Join(dir, name), filepath.Join(s.storagePath, name)
+		if err := os.RemoveAll(dst); err != nil {
+			slog.WarnContext(ctx, "restore: failed to remove the old covers", "dir", name, logging.KeyErr, err)
+		}
+		if _, err := os.Stat(src); err == nil {
+			if _, _, err := copyDir(src, dst); err != nil {
+				slog.WarnContext(ctx, "restore: failed to restore covers (best-effort)", "dir", name, logging.KeyErr, err)
+			}
 		}
 	}
 	s.dropIdleConns()

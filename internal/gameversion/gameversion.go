@@ -21,6 +21,7 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
 )
@@ -87,14 +88,15 @@ type Platform struct {
 
 // Entry is one of the user's games in the library, as a game's page lists it.
 type Entry struct {
-	UserGameID  string          `json:"user_game_id"`
-	IgdbID      int32           `json:"igdb_id"`
-	Title       string          `json:"title"`
-	CoverArtURL *string         `json:"cover_art_url"`
-	ReleaseDate *string         `json:"release_date"`
-	GameType    *int16          `json:"game_type"`
-	PlayStatus  enum.PlayStatus `json:"play_status"`
-	Platforms   []Platform      `json:"platforms"`
+	UserGameID  string             `json:"user_game_id"`
+	IgdbID      int32              `json:"igdb_id"`
+	Title       string             `json:"title"`
+	CoverArtURL *string            `json:"cover_art_url"`
+	CoverSource customcover.Source `json:"cover_source"`
+	ReleaseDate *string            `json:"release_date"`
+	GameType    *int16             `json:"game_type"`
+	PlayStatus  enum.PlayStatus    `json:"play_status"`
+	Platforms   []Platform         `json:"platforms"`
 }
 
 // RemakeOf is the game a remake or remaster remakes: the user's versions of
@@ -129,15 +131,16 @@ type gameRow struct {
 
 // entryRow is one of the user's games in an Entry list.
 type entryRow struct {
-	UserGameID  string     `bun:"user_game_id"`
-	PlayStatus  string     `bun:"play_status"`
-	GameID      int32      `bun:"game_id"`
-	Title       string     `bun:"title"`
-	CoverArtURL *string    `bun:"cover_art_url"`
-	ReleaseDate *time.Time `bun:"release_date"`
-	GameType    *int16     `bun:"igdb_game_type"`
-	Platforms   []string   `bun:"platforms,array"`
-	Storefronts []string   `bun:"storefronts,array"`
+	UserGameID  string             `bun:"user_game_id"`
+	PlayStatus  string             `bun:"play_status"`
+	GameID      int32              `bun:"game_id"`
+	Title       string             `bun:"title"`
+	CoverArtURL *string            `bun:"cover_art_url"`
+	CoverSource customcover.Source `bun:"cover_source"`
+	ReleaseDate *time.Time         `bun:"release_date"`
+	GameType    *int16             `bun:"igdb_game_type"`
+	Platforms   []string           `bun:"platforms,array"`
+	Storefronts []string           `bun:"storefronts,array"`
 }
 
 // ForUserGame returns what the page of userID's user game userGameID shows
@@ -194,7 +197,7 @@ func ForUserGame(ctx context.Context, db bun.IDB, userID, userGameID string) (Re
 func entries(ctx context.Context, db bun.IDB, userID, where string, args ...any) ([]Entry, error) {
 	var rows []entryRow
 	if err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.play_status, g.id AS game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.play_status, g.id AS game_id, g.title, `+customcover.Columns+`,
 		        g.release_date, g.igdb_game_type,
 		        ARRAY(SELECT ugp.platform FROM user_game_platforms ugp
 		              WHERE ugp.user_game_id = ug.id ORDER BY ugp.platform, ugp.storefront NULLS LAST, ugp.id) AS platforms,
@@ -210,7 +213,7 @@ func entries(ctx context.Context, db bun.IDB, userID, where string, args ...any)
 	out := make([]Entry, 0, len(rows))
 	for _, r := range rows {
 		e := Entry{
-			UserGameID: r.UserGameID, IgdbID: r.GameID, Title: r.Title, CoverArtURL: r.CoverArtURL,
+			UserGameID: r.UserGameID, IgdbID: r.GameID, Title: r.Title, CoverArtURL: r.CoverArtURL, CoverSource: r.CoverSource,
 			ReleaseDate: isoDate(r.ReleaseDate), GameType: r.GameType,
 			PlayStatus: enum.PlayStatus(r.PlayStatus), Platforms: make([]Platform, len(r.Platforms)),
 		}

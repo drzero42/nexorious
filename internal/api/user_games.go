@@ -19,6 +19,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
@@ -35,11 +36,13 @@ type UserGamesHandler struct {
 	db     *bun.DB
 	lc     *joblifecycle.Module
 	prices *pricetracking.Module
+	// storagePath is STORAGE_PATH, where Custom covers are.
+	storagePath string
 }
 
 // NewUserGamesHandler creates a UserGamesHandler.
-func NewUserGamesHandler(db *bun.DB, lc *joblifecycle.Module, prices *pricetracking.Module) *UserGamesHandler {
-	return &UserGamesHandler{db: db, lc: lc, prices: prices}
+func NewUserGamesHandler(db *bun.DB, lc *joblifecycle.Module, prices *pricetracking.Module, storagePath string) *UserGamesHandler {
+	return &UserGamesHandler{db: db, lc: lc, prices: prices, storagePath: storagePath}
 }
 
 // createUserGameRequest is the body for POST /api/user-games.
@@ -113,6 +116,9 @@ func toUserGamePlatformResponse(ugp models.UserGamePlatform) userGamePlatformRes
 type userGameWithPlatformsResponse struct {
 	models.UserGame
 	HoursPlayed float64 `json:"hours_played"`
+	// CoverSource says where the cover in game.cover_art_url comes from: it is
+	// the user's Custom cover when they have one.
+	CoverSource customcover.Source `json:"cover_source"`
 	// AchievementProgress is the game's Achievement progress, null when it
 	// has none (filter.BestAchievementProgress).
 	AchievementProgress *filter.AchievementProgress `json:"achievement_progress"`
@@ -142,7 +148,13 @@ type gamePoolResponse struct {
 }
 
 func toUserGameWithPlatformsResponse(ug models.UserGame) userGameWithPlatformsResponse {
-	resp := userGameWithPlatformsResponse{UserGame: ug}
+	coverURL, coverSource := customcover.Pick(&ug)
+	if ug.Game != nil {
+		game := *ug.Game
+		game.CoverArtUrl = coverURL
+		ug.Game = &game
+	}
+	resp := userGameWithPlatformsResponse{UserGame: ug, CoverSource: coverSource}
 	var totalHours float64
 	counts := make([]filter.AchievementCounts, 0, len(ug.Platforms))
 	for _, p := range ug.Platforms {

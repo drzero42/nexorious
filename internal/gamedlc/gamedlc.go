@@ -15,6 +15,7 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/enum"
 )
 
@@ -28,12 +29,13 @@ type Entry struct {
 
 // DLC is one DLC of a game that the user has added.
 type DLC struct {
-	IgdbID      int32   `json:"igdb_id"`
-	Title       string  `json:"title"`
-	CoverArtURL *string `json:"cover_art_url"`
-	ReleaseDate *string `json:"release_date"`
-	GameType    *int16  `json:"game_type"`
-	Library     Entry   `json:"library"`
+	IgdbID      int32              `json:"igdb_id"`
+	Title       string             `json:"title"`
+	CoverArtURL *string            `json:"cover_art_url"`
+	CoverSource customcover.Source `json:"cover_source"`
+	ReleaseDate *string            `json:"release_date"`
+	GameType    *int16             `json:"game_type"`
+	Library     Entry              `json:"library"`
 	// Platforms names the platforms of the user's copies of the DLC, each
 	// once and in name order; it is empty for a DLC on the wishlist.
 	Platforms []string `json:"platforms"`
@@ -67,15 +69,16 @@ type gameRow struct {
 
 // dlcRow is one of the user's entries for a DLC of the game asked about.
 type dlcRow struct {
-	UserGameID   string     `bun:"user_game_id"`
-	PlayStatus   string     `bun:"play_status"`
-	IsWishlisted bool       `bun:"is_wishlisted"`
-	GameID       int32      `bun:"game_id"`
-	Title        string     `bun:"title"`
-	CoverArtURL  *string    `bun:"cover_art_url"`
-	ReleaseDate  *time.Time `bun:"release_date"`
-	GameType     *int16     `bun:"igdb_game_type"`
-	Platforms    []string   `bun:"platforms,array"`
+	UserGameID   string             `bun:"user_game_id"`
+	PlayStatus   string             `bun:"play_status"`
+	IsWishlisted bool               `bun:"is_wishlisted"`
+	GameID       int32              `bun:"game_id"`
+	Title        string             `bun:"title"`
+	CoverArtURL  *string            `bun:"cover_art_url"`
+	CoverSource  customcover.Source `bun:"cover_source"`
+	ReleaseDate  *time.Time         `bun:"release_date"`
+	GameType     *int16             `bun:"igdb_game_type"`
+	Platforms    []string           `bun:"platforms,array"`
 }
 
 // parentRow is the parent game's own games row and the user's entry for it;
@@ -103,7 +106,7 @@ func ForUserGame(ctx context.Context, db bun.IDB, userID, userGameID string) (Re
 	var rows []dlcRow
 	if err := db.NewRaw(
 		`SELECT ug.id AS user_game_id, ug.play_status, ug.is_wishlisted, g.id AS game_id, g.title,
-		        g.cover_art_url, g.release_date, g.igdb_game_type,
+		        `+customcover.Columns+`, g.release_date, g.igdb_game_type,
 		        ARRAY(SELECT DISTINCT ugp.platform FROM user_game_platforms ugp
 		              WHERE ugp.user_game_id = ug.id ORDER BY ugp.platform) AS platforms
 		 FROM user_games ug JOIN games g ON g.id = ug.game_id
@@ -116,7 +119,7 @@ func ForUserGame(ctx context.Context, db bun.IDB, userID, userGameID string) (Re
 	out := Related{DLC: make([]DLC, 0, len(rows)), HasDLC: g.HasDLC}
 	for _, r := range rows {
 		out.DLC = append(out.DLC, DLC{
-			IgdbID: r.GameID, Title: r.Title, CoverArtURL: r.CoverArtURL,
+			IgdbID: r.GameID, Title: r.Title, CoverArtURL: r.CoverArtURL, CoverSource: r.CoverSource,
 			ReleaseDate: isoDate(r.ReleaseDate), GameType: r.GameType,
 			Library:   Entry{UserGameID: r.UserGameID, PlayStatus: enum.PlayStatus(r.PlayStatus), IsWishlisted: r.IsWishlisted},
 			Platforms: append([]string{}, r.Platforms...),

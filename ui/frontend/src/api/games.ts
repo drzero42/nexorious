@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, apiUploadFile } from './client';
 import type {
   AchievementFacets,
   UserGame,
@@ -472,6 +472,16 @@ export async function moveToLibrary(
       acquired_date: p.acquiredDate,
     })),
   });
+}
+
+/** Make an image the game's custom cover, in place of any it had. */
+export async function setCustomCover(userGameId: string, file: File): Promise<UserGame> {
+  return apiUploadFile<UserGame>(`/user-games/${userGameId}/cover`, file, undefined, 'PUT');
+}
+
+/** Take the game's custom cover away, back to IGDB's cover. */
+export async function removeCustomCover(userGameId: string): Promise<UserGame> {
+  return api.delete<UserGame>(`/user-games/${userGameId}/cover`);
 }
 
 /**

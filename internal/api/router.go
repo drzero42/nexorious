@@ -527,7 +527,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		gamesGroup.POST("/igdb-import", gh.HandleImportFromIGDB)
 
 		// User Games routes (all auth-protected)
-		ugh := NewUserGamesHandler(db, lifecycle, prices)
+		ugh := NewUserGamesHandler(db, lifecycle, prices, cfg.StoragePath)
 		userGamesGroup := e.Group("/api/user-games", auth.AuthMiddleware(db))
 		userGamesGroup.GET("", ugh.HandleListUserGames)
 		userGamesGroup.POST("", ugh.HandleCreateUserGame)
@@ -542,6 +542,9 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		userGamesGroup.DELETE("/:id", ugh.HandleDeleteUserGame)
 		userGamesGroup.PUT("/:id/progress", ugh.HandleUpdateProgress)
 		userGamesGroup.PUT("/:id/tags", ugh.HandleReplaceTags)
+		userGamesGroup.PUT("/:id/cover", ugh.HandleSetCustomCover)
+		userGamesGroup.DELETE("/:id/cover", ugh.HandleRemoveCustomCover)
+		userGamesGroup.GET("/:id/cover/:name", ugh.HandleGetCustomCover)
 		userGamesGroup.GET("/:id/dlc", gh.HandleGetUserGameDLC)
 		userGamesGroup.GET("/:id/versions", ugh.HandleGetUserGameVersions)
 		userGamesGroup.GET("/:id/platforms", ugh.HandleListPlatforms)

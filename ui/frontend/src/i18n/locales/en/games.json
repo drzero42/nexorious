@@ -296,6 +296,16 @@
     "addToPool": "Add to pool",
     "removeTitle": "Remove from collection?",
     "removeDescription": "Are you sure you want to remove “{{title}}” from your collection? This action cannot be undone.",
+    "cover": {
+      "change": "Change cover",
+      "description": "JPEG, PNG or WebP, up to {{size}}. Only you see it.",
+      "file": "Image file",
+      "choose": "Choose image",
+      "remove": "Remove custom cover",
+      "save": "Save",
+      "saveFailed": "Failed to save the cover.",
+      "removeFailed": "Failed to remove the custom cover."
+    },
     "noCover": "No Cover",
     "igdb": "IGDB",
     "publisher": "Publisher",

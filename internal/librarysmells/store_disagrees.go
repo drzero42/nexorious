@@ -7,6 +7,7 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/externalgame"
 )
 
@@ -39,7 +40,7 @@ const entryColumns = `eg.id AS external_game_id, eg.storefront, sf.display_name 
 // lookup names one other game, with the user game of the match, leaving out
 // the entries of its second argument, namedVersions. Ignores are not applied.
 const disagreeingEntries = `
-	SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url, ` + entryColumns + `
+	SELECT ug.id AS user_game_id, ug.game_id, g.title, ` + customcover.Columns + `, ` + entryColumns + `
 	FROM external_games eg
 	JOIN user_games ug ON ug.user_id = eg.user_id AND ug.game_id = eg.resolved_igdb_id
 	JOIN games g ON g.id = ug.game_id
