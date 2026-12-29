@@ -35,6 +35,9 @@
 //     restoring a backup while no user exists.
 //   - API zone: auth.AuthMiddleware where a route needs a user, plus
 //     AdminMiddleware for the admin routes.
+//   - cover upload links (/api/cover-uploads/:token): no auth middleware; the
+//     signed token in the path is the sign-in, for one game and a few minutes
+//     (cover_link.go), and the request log leaves it out.
 //   - /api/mcp: a Bearer API key only (auth.APIKeyMiddleware, never the
 //     session cookie), behind an Origin check (the Origin host must equal the
 //     Host or be in CORS_ORIGINS). Not registered at all when MCP_ENABLED is

@@ -52,6 +52,14 @@ nexctl --profile agent mcp config
 
 The stdio entry then runs `nexctl mcp serve --profile agent`, so the agent gets only the read tools while your own profile keeps its write key. `nexctl --profile agent account logout` revokes the agent's key.
 
+## Custom covers
+
+An agent with a write key can give a game a [custom cover](library.md#custom-covers), or remove it. It sees whether each game's cover is `custom`, `igdb` or `none`, so you can ask it to find the games without one.
+
+The image doesn't go through the chat itself. The agent asks Nexorious for an upload link and sends the image file there, for example with `curl`. The link works without an API key for about 10 minutes, and only for that one game's cover, so don't share it while it works.
+
+This needs an agent that can run commands on a computer that can reach your Nexorious server and has the image file. A chat client that can't run commands can't set a cover; use the web UI or `nexctl` instead.
+
 ## What's not available
 
 - **Connecting a storefront** (`sync connect`), and the **import/export, backup, admin, and settings** commands, aren't offered to agents. Connecting a storefront means handing over passwords or tokens, which shouldn't pass through an AI chat. Do these in the web UI or with `nexctl`.

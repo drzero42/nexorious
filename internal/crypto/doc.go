@@ -4,4 +4,7 @@
 // internal/storefront) and notification channel URLs. Ciphertext is
 // "enc:v1:" plus base64 of the nonce and sealed data; Decrypt rejects a value
 // without that prefix, a wrong key, or tampered data.
+//
+// Sign and Verify authenticate a value the server hands out and gets back,
+// such as a cover upload link.
 package crypto

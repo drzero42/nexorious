@@ -42,6 +42,8 @@ When IGDB has no cover for a game, or a poor one, use your own image instead: pr
 
 Any game in your library or on your wishlist can have one, DLC included. Only you see it, wherever the game appears; other users keep IGDB's cover. It stays when the game's metadata is refreshed or a storefront is synced, and when you move the game from your wishlist to your library. If you match a storefront game to another IGDB game, the cover doesn't follow it there. To go back to IGDB's cover, press **Change cover** and then **Remove custom cover**.
 
+You can also set one with [nexctl](nexctl.md#the-everyday-commands), or have an [AI agent](ai-chats.md#custom-covers) do it.
+
 Nexorious keeps a smaller copy of the image, without the details a camera or phone stores in it, such as where a photo was taken. An [export](import-export.md) doesn't include custom covers.
 
 ### DLC and expansions

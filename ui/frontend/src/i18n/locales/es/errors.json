@@ -32,6 +32,7 @@
   "unreadable_cover_image": "No se ha podido leer la imagen. Puede que esté dañada.",
   "cover_image_dimensions": "La imagen tiene demasiados píxeles. Una portada puede tener como máximo {{side}} píxeles por lado y {{megapixels}} megapíxeles en total.",
   "cover_file_required": "Elige primero una imagen.",
+  "cover_link_invalid": "Este enlace de subida no es válido o ha caducado. Pide uno nuevo.",
   "platform_required": "Elige una plataforma.",
   "unknown_platform": "{{platform}} no es una plataforma conocida.",
   "unknown_storefront": "{{storefront}} no es una tienda conocida.",

@@ -31,14 +31,16 @@ func (s Scope) allows(need Scope) bool {
 // table, so a new tool cannot be registered without a classification.
 var toolScopes = map[string]Scope{
 	// game
-	"game_list":    ScopeRead,
-	"game_show":    ScopeRead,
-	"game_stats":   ScopeRead,
-	"game_filters": ScopeRead,
-	"game_add":     ScopeWrite,
-	"game_edit":    ScopeWrite,
-	"game_acquire": ScopeWrite,
-	"game_rm":      ScopeWrite,
+	"game_list":      ScopeRead,
+	"game_show":      ScopeRead,
+	"game_stats":     ScopeRead,
+	"game_filters":   ScopeRead,
+	"game_add":       ScopeWrite,
+	"game_edit":      ScopeWrite,
+	"game_acquire":   ScopeWrite,
+	"game_rm":        ScopeWrite,
+	"game_cover_set": ScopeWrite,
+	"game_cover_rm":  ScopeWrite,
 	// pool
 	"pool_list":    ScopeRead,
 	"pool_show":    ScopeRead,

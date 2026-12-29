@@ -121,12 +121,12 @@ func newGameListCmd() *cobra.Command {
 				return nil
 			}
 			tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
-			fmt.Fprintln(tw, "ID\tTITLE\tSTATUS\tRATING\tHOURS\tACHIEVEMENTS\tPLATFORMS\tTAGS")
+			fmt.Fprintln(tw, "ID\tTITLE\tSTATUS\tRATING\tHOURS\tACHIEVEMENTS\tCOVER\tPLATFORMS\tTAGS")
 			for i := range res.UserGames {
 				u := &res.UserGames[i]
-				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 					u.ID, u.Title(), statusOf(u), ratingOf(u),
-					strconv.FormatFloat(u.HoursPlayed, 'f', -1, 64), achievementsOf(u.AchievementProgress), platformsOf(u), tagsOf(u))
+					strconv.FormatFloat(u.HoursPlayed, 'f', -1, 64), achievementsOf(u.AchievementProgress), coverOf(u), platformsOf(u), tagsOf(u))
 			}
 			if err := tw.Flush(); err != nil {
 				return err

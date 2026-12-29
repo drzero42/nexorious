@@ -149,6 +149,7 @@ var (
 	UnreadableCoverImage  = define("unreadable_cover_image", http.StatusBadRequest, "the image could not be read; it may be damaged")
 	CoverImageDimensions  = define("cover_image_dimensions", http.StatusBadRequest, "the image has too many pixels; a cover may be at most {{side}} pixels on a side and {{megapixels}} megapixels in all")
 	CoverFileRequired     = define("cover_file_required", http.StatusBadRequest, "send the image as the form field \"file\"")
+	CoverLinkInvalid      = define("cover_link_invalid", http.StatusForbidden, "the upload link is not valid or has expired; ask for a new one")
 	CustomCoverNotFound   = define("not_found", http.StatusNotFound, "the game has no custom cover")
 )
 
