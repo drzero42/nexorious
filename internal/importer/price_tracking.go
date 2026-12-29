@@ -90,7 +90,7 @@ func PriceTracking(ctx context.Context, idb bun.IDB, prices *pricetracking.Modul
 			if _, ok, err := seeded(ctx, idb, "platforms", name); err != nil {
 				return nil, err
 			} else if !ok {
-				leaveOut(ctx, "platform not found", name)
+				leaveOut(ctx, "unknown platform", name)
 				continue
 			}
 			out = append(out, name)
@@ -125,16 +125,18 @@ func PriceTracking(ctx context.Context, idb bun.IDB, prices *pricetracking.Modul
 	}
 	t := &pricetracking.SavedTarget{MinDiscount: p.Target.MinDiscount}
 	if !pricetracking.ValidMinDiscount(t.MinDiscount) {
-		leaveOut(ctx, "invalid minimum discount", t.MinDiscount)
+		useDefault(ctx, "invalid minimum discount", t.MinDiscount)
 		t.MinDiscount = defaults.MinDiscount
 	}
 	if t.Platforms, err = platforms(p.Target.Platforms); err != nil {
 		return nil, err
 	}
 	if t.Platforms == nil {
+		useDefault(ctx, "no known platform", p.Target.Platforms)
 		t.Platforms = defaults.Platforms
 	}
 	if t.Storefronts = storefronts(p.Target.Storefronts); t.Storefronts == nil {
+		useDefault(ctx, "no known storefront", p.Target.Storefronts)
 		t.Storefronts = defaults.Storefronts
 	}
 	for _, f := range p.Target.Sellers {
@@ -184,6 +186,12 @@ func PriceTracking(ctx context.Context, idb bun.IDB, prices *pricetracking.Modul
 }
 
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
+
+// useDefault warns that the user's default takes the place of a value of a game's
+// price tracking.
+func useDefault(ctx context.Context, why string, value any) {
+	slog.WarnContext(ctx, "import: price tracking: "+why+", using the default", "value", value, logging.Cat(logging.CategoryValidation))
+}
 
 // leaveOut warns that a value of a game's price tracking is not restored.
 func leaveOut(ctx context.Context, why string, value any) {

@@ -342,6 +342,7 @@ func TestImport_PriceTrackingRules(t *testing.T) {
 		{"valid maximum price", target(`"listings":[` + withMaxPrice(listing, `{"amount":1999,"currency":"EUR"}`) + `]`), wantMaxPrice(new(int64(1999)))},
 		{"negative maximum price", target(`"listings":[` + withMaxPrice(listing, `{"amount":-5,"currency":"EUR"}`) + `]`), wantMaxPrice(nil)},
 		{"maximum price without a currency", target(`"listings":[` + withMaxPrice(listing, `{"amount":1999}`) + `]`), wantMaxPrice(nil)},
+		{"maximum price without an amount", target(`"listings":[` + withMaxPrice(listing, `{"currency":"EUR"}`) + `]`), wantMaxPrice(nil)},
 		{"maximum price of another type", target(`"listings":[` + withMaxPrice(listing, `{"amount":"19.99","currency":"EUR"}`) + `]`), wantMaxPrice(nil)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

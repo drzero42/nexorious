@@ -50,9 +50,9 @@ type SavedListing struct {
 	MaxPriceCurrency string
 }
 
-// Save returns the price tracking of the user's wishlisted games, by user game
+// LoadSaved returns the price tracking of the user's wishlisted games, by user game
 // ID. A game with none is left out.
-func Save(ctx context.Context, db bun.IDB, userID string) (map[string]*Saved, error) {
+func LoadSaved(ctx context.Context, db bun.IDB, userID string) (map[string]*Saved, error) {
 	out := map[string]*Saved{}
 	of := func(userGameID string) *Saved {
 		if out[userGameID] == nil {
@@ -144,7 +144,7 @@ func Save(ctx context.Context, db bun.IDB, userID string) (map[string]*Saved, er
 }
 
 // Restore gives the user's game the price tracking an export carried, in the
-// transaction that imports the game, and returns how many Listings it added.
+// transaction that imports the game, and returns how many Listings it restored.
 // Only a game on the Wishlist gets it, and only when it isn't tracked and has
 // no Platforms or Storefronts chosen for it. It asks neither IGDB nor a Seller:
 // the Listings wait for their first price. The caller has checked the values.

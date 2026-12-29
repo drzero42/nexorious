@@ -26,7 +26,8 @@
 //
 // The price tracking of an export's wishlisted games is written by
 // NewExportPriceTracking and checked by PriceTracking, which leaves out a value
-// that is not valid; internal/pricetracking restores it.
+// that is not valid; internal/pricetracking restores it. Its shape in the file
+// is importmodel.PriceTracking, which an item's metadata holds unchecked.
 //
 // An export's pools section travels as one completed item that is not a
 // game; ApplyPools applies it when the Job first ends. Only this module knows

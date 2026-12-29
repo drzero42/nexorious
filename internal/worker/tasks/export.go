@@ -63,7 +63,7 @@ func (w *ExportJSONWorker) Work(ctx context.Context, job *river.Job[ExportJSONAr
 			if err != nil {
 				return nil, fmt.Errorf("load pools: %w", err)
 			}
-			prices, err := pricetracking.Save(ctx, w.DB, userID)
+			prices, err := pricetracking.LoadSaved(ctx, w.DB, userID)
 			if err != nil {
 				return nil, fmt.Errorf("load price tracking: %w", err)
 			}

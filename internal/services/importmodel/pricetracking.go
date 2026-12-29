@@ -48,11 +48,11 @@ type MaxPrice struct {
 	Currency string `json:"currency"`
 }
 
-// UnmarshalJSON reads a maximum price of another shape as an invalid one, so it
-// is not taken for a price of 0.
+// UnmarshalJSON reads a maximum price of another shape, or without an amount, as
+// an invalid one, so it is not taken for a price of 0.
 func (p *MaxPrice) UnmarshalJSON(b []byte) error {
 	type plain MaxPrice
-	var v plain
+	v := plain{Amount: -1}
 	if err := json.Unmarshal(b, &v); err != nil {
 		v = plain{Amount: -1}
 	}

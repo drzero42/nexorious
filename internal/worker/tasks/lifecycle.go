@@ -139,7 +139,8 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 // notification goes first so a pools error that never goes away cannot hold
 // it back. Pools are applied on the first ending only: applying the file's
 // pools again after a Retry would recreate pools the user deleted since. Last,
-// it starts a Price check when the Import restored Listings.
+// whether or not that worked, it starts a Price check when the Import restored
+// Listings.
 func importEffects(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, e joblifecycle.Effect) error {
 	p := notify.EmitParams{Scope: notify.ScopeUser, ActorUserID: e.Job.UserID}
 	switch e.Outcome {
@@ -171,17 +172,17 @@ func importEffects(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, e j
 	if e.Outcome != joblifecycle.OutcomeCompleted {
 		return nil
 	}
+	var poolsErr error
 	if e.FirstEnd {
-		if err := importer.ApplyPools(ctx, db, e.Job.ID, e.Job.UserID); err != nil {
-			return err
-		}
+		poolsErr = importer.ApplyPools(ctx, db, e.Job.ID, e.Job.UserID)
 	}
-	return checkRestoredPrices(ctx, db, lc, e.Job)
+	return errors.Join(poolsErr, checkRestoredPrices(ctx, db, lc, e.Job))
 }
 
 // checkRestoredPrices starts a Price check when an Import restored Listings,
 // which have no price yet. Its source is system: a manual check would keep news
-// of the user's other Listings from them.
+// of the user's other Listings from them. It runs on every completion, as a
+// Retry can restore more; one check too many does no harm.
 func checkRestoredPrices(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, job *models.Job) error {
 	restored, err := db.NewSelect().Model((*models.JobItem)(nil)).
 		Where("job_id = ?", job.ID).Where("(result->>?)::int > 0", restoredListingsKey).Exists(ctx)
