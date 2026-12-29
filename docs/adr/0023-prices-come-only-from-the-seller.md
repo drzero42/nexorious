@@ -26,6 +26,12 @@ That API answers only to request IDs on Sony's allowlist. Those of the three req
 
 The service behind the Epic Games Store answers its own launcher; a request that says it is Nexorious gets a bot check. That service is another route than the store's website, whose bot check we don't pass or answer. The Epic Games Store Seller asks through [`go-epicgames`](https://github.com/drzero42/go-epicgames), which names the launcher, as library sync does (ADR 0025). It uses no sign-in, and looks up only products a user tracks or searched for. When Epic stops answering it, the Epic Games Store isn't answering until Nexorious is updated; its products are never taken to be Gone.
 
+## itch.io's pages and search box
+
+itch.io offers each game's `data.json` for reading its price, and asks apps to read that and not its pages. But `data.json` doesn't name the currency ([itchio/itch.io#2000](https://github.com/itchio/itch.io/issues/2000)), and a price in Canadian or Australian dollars looks the same there as one in US dollars. So the itch.io Seller reads the game's page as well, for the currency and the platforms only.
+
+It finds products through the search box of itch.io's own site, which is undocumented. When that changes, nothing new is found at itch.io until Nexorious is updated; products already followed keep their prices. `robots.txt` allows it, the pages and `data.json`. Every request says it is Nexorious, and none uses a sign-in.
+
 ## Considered options
 
 - **IsThereAnyDeal's API.** One integration would cover most PC stores. Rejected: it would hand one company every user's wishlist and make price tracking depend on its terms.
@@ -45,3 +51,7 @@ The service behind the Epic Games Store answers its own launcher; a request that
 - IGDB has an Epic offer's ID without its namespace, and a lookup needs both. An Epic Games Store product ID is the two together, and products are found by title only.
 - Epic keeps a withdrawn game's offer, sometimes only with a sale date far in the future, as it does for a game whose launch slipped. Both show as not yet released, without the price Epic quotes, since nobody can buy at it.
 - Epic files packs of in-game items under the same category as DLC, so those are found too.
+- IGDB has itch.io's numeric game IDs, but nothing public leads from one to a page. An itch.io product ID is the creator and the game in its page's address, and products are found by title only. A renamed game is found for as long as itch.io redirects its old address.
+- A pre-order at itch.io answers exactly like a released game, so it shows as priced, not as not yet released.
+- itch.io publishes no rate limit. We stay at 600 requests an hour, and a lookup takes two.
+- The search box of itch.io doesn't list every game there. One it leaves out, often a small one, can't be found.

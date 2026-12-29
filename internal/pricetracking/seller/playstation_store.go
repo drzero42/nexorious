@@ -10,10 +10,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/drzero42/nexorious/internal/enum"
-	"github.com/drzero42/nexorious/internal/services/matching"
 )
 
 const (
@@ -391,14 +389,9 @@ func (s *PlayStationStore) Search(ctx context.Context, c *Client, title, region 
 // playStationTitled returns the games of found with every word of title in
 // theirs. The store pads its answer with games that have nothing to do with it.
 func playStationTitled(found []playStationItem, title string) []playStationItem {
-	words := func(s string) []string {
-		return strings.FieldsFunc(matching.NormalizeTitle(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	}
-	wanted := words(title)
 	var out []playStationItem
 	for _, item := range found {
-		has := words(item.Name)
-		if item.game() && !slices.ContainsFunc(wanted, func(w string) bool { return !slices.Contains(has, w) }) {
+		if item.game() && hasWords(item.Name, title) {
 			out = append(out, item)
 		}
 	}
