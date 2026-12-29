@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.120.0 (2026-12-29)
+
+### Summary
+
+A wishlist is mostly a list of games you are waiting to buy, and until now all Nexorious could do was keep it. The waiting was still up to you: remembering to look, on every store, for every game. Nexorious can now do that for you. Pick a game, say how big a discount is worth hearing about, and it tells you when the game gets there.
+
+It asks the stores themselves rather than a price comparison site, so no one else ends up with the list of games you want. It is also careful about what it follows: when it isn't sure which product is your game, it asks you, and it tells you about a sale once instead of every day.
+
+Two older parts of Nexorious have been rebuilt so they no longer depend on outside tools: backups and the Epic Games Store sync. That leaves less to install and less that can break, but both need some attention when you upgrade, so read the list below first.
+
+* **[Price tracking](https://nexorious.org/user/price-tracking/)** follows wishlisted games and DLC on Steam, GOG, the Microsoft Store, the Nintendo eShop, the PlayStation Store, the Epic Games Store and itch.io. Open a wishlisted game and choose **Track prices**, or use **Track all** on the Wishlist page.
+* **The Wishlist page** shows the best price of each tracked game, and can show only the games that are on target.
+* **[Custom covers](https://nexorious.org/user/library/#custom-covers):** use your own image when IGDB has no cover for a game, or a poor one. Only you see it. nexctl and AI agents can set one too.
+* **Backups** can be restored into any PostgreSQL version Nexorious runs on, whichever version they were taken on.
+* **Smaller fixes** to the menu, the Add Game search and the list of a job's items.
+
+### Upgrading
+
+* **Everyone who syncs the Epic Games Store has to connect it again, once.** Until they do, their Epic sync fails.
+* **Helm:** remove `nexorious.legendaryWorkDir` from your values if you set it, or the upgrade is refused. Other installs can drop `LEGENDARY_WORK_DIR`, which is now ignored.
+* **NixOS:** remove `services.nexorious.database.clientPackage` and any `postgresqlClient` override of the package, or the configuration no longer evaluates.
+* **Going back to the previous release works differently.** Stop the server and [restore the pre-migration backup](https://nexorious.org/admin/upgrading/#going-back-to-the-previous-release) with `nexorious restore` from *this* release, and only then start the old one. Epic has to be connected again after that too.
+* **Older releases can't restore backups made by this one.** Backups you already have still work here.
+* **PostgreSQL client tools are no longer needed,** and `PG_CLIENT_PATH` is ignored. Nexorious still runs on PostgreSQL 15 and newer, and the container image can now back up 15 and 16 as well.
+* **Keep your own tables out of the `public` schema.** Backups leave them out, and a restore is refused while they are there.
+* **Price tracking can be turned off** for the whole server in the [admin section](https://nexorious.org/admin/admin-section/#price-tracking). Humble Bundle is off until you turn it on there; read why first.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: back up and restore without the PostgreSQL client tools by @drzero42 in https://github.com/drzero42/nexorious/pull/2186
+* feat: sync the Epic Games Store without legendary by @drzero42 in https://github.com/drzero42/nexorious/pull/2218
+### Features
+* feat: track prices of wishlisted games on Steam and GOG by @drzero42 in https://github.com/drzero42/nexorious/pull/2208
+* feat: track prices on the Microsoft Store by @drzero42 in https://github.com/drzero42/nexorious/pull/2209
+* feat: track prices on the Nintendo eShop by @drzero42 in https://github.com/drzero42/nexorious/pull/2210
+* feat: ask only for the deal region and discount when first tracking a game by @drzero42 in https://github.com/drzero42/nexorious/pull/2217
+* feat: follow a product without asking when its title is the only match by @drzero42 in https://github.com/drzero42/nexorious/pull/2222
+* feat: track prices on the PlayStation Store by @drzero42 in https://github.com/drzero42/nexorious/pull/2223
+* feat: show prices on the Wishlist page and track a whole Wishlist by @drzero42 in https://github.com/drzero42/nexorious/pull/2226
+* feat: track prices on the Epic Games Store by @drzero42 in https://github.com/drzero42/nexorious/pull/2227
+* feat: carry price tracking in a Nexorious export by @drzero42 in https://github.com/drzero42/nexorious/pull/2228
+* feat: track prices on itch.io by @drzero42 in https://github.com/drzero42/nexorious/pull/2229
+* feat: track prices of wishlisted DLC by @drzero42 in https://github.com/drzero42/nexorious/pull/2230
+* feat: track prices on Humble Bundle by @drzero42 in https://github.com/drzero42/nexorious/pull/2234
+* feat: follow the only exact title match when IGDB lists no store ID by @drzero42 in https://github.com/drzero42/nexorious/pull/2235
+* feat: let users set a custom cover for a game by @drzero42 in https://github.com/drzero42/nexorious/pull/2236
+* feat: set custom covers from nexctl and AI agents by @drzero42 in https://github.com/drzero42/nexorious/pull/2238
+* feat: track prices of Humble Bundle's Steam keys by @drzero42 in https://github.com/drzero42/nexorious/pull/2237
+### Bug fixes
+* fix(sync): avoid overwhelming the DNS resolver when syncing a large Epic library by @drzero42 in https://github.com/drzero42/nexorious/pull/2184
+* fix(sync): stop looking up store links for PlayStation DLC by @drzero42 in https://github.com/drzero42/nexorious/pull/2203
+* fix: refresh library marks on IGDB results when the library changes by @drzero42 in https://github.com/drzero42/nexorious/pull/2216
+* fix(frontend): highlight Wishlist in the menu on a wishlisted game's pages by @drzero42 in https://github.com/drzero42/nexorious/pull/2219
+* fix(jobs): link items to the game their result names by @IzonIcy in https://github.com/drzero42/nexorious/pull/1856
+### Dependencies
+* fix(deps): update go non-major by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2174
+* fix(deps): update fontsource monorepo to v6 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2221
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.119.0...v0.120.0
+
 ## 0.119.0 (2026-12-26)
 
 ### Summary
