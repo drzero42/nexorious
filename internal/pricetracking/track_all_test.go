@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/pricetracking/seller"
 )
 
 func (f *fixture) started(t *testing.T, user string, userGameIDs ...string) []Notice {
@@ -161,5 +163,24 @@ func TestTrackUnattended_NotOnTheWishlist(t *testing.T) {
 	execT(t, `UPDATE user_games SET is_wishlisted = false WHERE id = ?`, ug)
 	if err := f.TrackUnattended(ctx, user, ug); !errors.Is(err, ErrNotWishlisted) {
 		t.Errorf("err = %v, want ErrNotWishlisted", err)
+	}
+}
+
+// TestTrackUnattended_NewDealRegion: the wait for the rate limit can be long, so
+// the deal region can change in it. The prices are then those of the new one.
+func TestTrackUnattended_NewDealRegion(t *testing.T) {
+	f := setup(t)
+	user := seedUser(t)
+	setRegion(t, user, "us")
+	f.igdb.ids[sourceSteam] = []string{"1"}
+	f.steam.put(priced("1", "Hades", 100, 100))
+	f.steam.regional = map[string][]seller.Product{"dk": {priced("1", "Hades", 40, 100)}}
+	f.steam.during = func() { setRegion(t, user, "dk") }
+	ug := seedWish(t, user, 1, "Hades")
+	if err := f.TrackUnattended(ctx, user, ug); err != nil {
+		t.Fatalf("TrackUnattended: %v", err)
+	}
+	if got := f.started(t, user, ug); len(got) != 1 || got[0].Listing.Discount != 60 {
+		t.Errorf("notices = %+v, want the new region's price", got)
 	}
 }

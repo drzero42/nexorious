@@ -75,7 +75,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 
 	var named map[string]quote
 	var found []quote
-	if err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+	if err := m.withPatience(ctx, func(ctx context.Context) (err error) {
 		if named, err = m.quotes(ctx, s, game.Products, reg, nil); err != nil {
 			return err
 		}
@@ -132,7 +132,7 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		return Tracking{}, err
 	}
 	var quotes map[string]quote
-	if err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+	if err := m.withPatience(ctx, func(ctx context.Context) (err error) {
 		quotes, err = m.quotes(ctx, s, productIDs, reg, nil)
 		return err
 	}); err != nil {

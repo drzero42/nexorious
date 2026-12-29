@@ -9,8 +9,7 @@ import type {
   PriceTracking,
   StorefrontOutcome,
 } from '@/types/price-tracking';
-import { gameKeys } from './use-games';
-import { markPricesChanged } from './stale-views';
+import { markGamePricesChanged, markPricesChanged } from './stale-views';
 import { markJobTypeActive } from './use-jobs';
 
 export const priceTrackingKeys = {
@@ -97,8 +96,7 @@ export function useChangePriceTracking(userGameId: string) {
     onSuccess: (game, change, session) => {
       if (!isCurrentSession(session)) return;
       queryClient.setQueryData(priceTrackingKeys.game(userGameId), game);
-      // The Wishlist shows its best price.
-      void queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
+      markGamePricesChanged(queryClient);
       if (change.kind === 'track' || change.kind === 'stop') {
         // It says whether any game is tracked.
         void queryClient.invalidateQueries({ queryKey: priceTrackingKeys.overview() });

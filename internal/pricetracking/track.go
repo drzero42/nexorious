@@ -194,6 +194,9 @@ func (m *Module) track(ctx context.Context, userID, userGameID string, tell bool
 		if err != nil {
 			return err
 		}
+		if tell && now != reg {
+			return errOvertaken // a check of the new region has not seen this game
+		}
 		for i, s := range m.sellers {
 			if err := finds[i].save(ctx, tx, userGameID, s.facts.Name, wants.MinDiscount, now == reg, tell); err != nil {
 				return err
@@ -255,7 +258,7 @@ func (m *Module) findAll(ctx context.Context, game wishlistedGame, wanted []stri
 			continue
 		}
 		var f find
-		err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+		err := m.withPatience(ctx, func(ctx context.Context) (err error) {
 			f, err = m.find(ctx, s, game.Title, products, wanted, lookFor[i], region)
 			return err
 		})
@@ -366,7 +369,7 @@ func (m *Module) igdbProducts(ctx context.Context, gameID int) (map[int][]string
 		}
 	}
 	var ids map[int][]string
-	err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+	err := m.withPatience(ctx, func(ctx context.Context) (err error) {
 		ids, err = m.igdb.GameStoreIDs(ctx, gameID, sources)
 		return err
 	})

@@ -372,6 +372,15 @@ describe('tracking the whole wishlist (#2199)', () => {
     expect(calls).toEqual(['cancel']);
   });
 
+  it('shows the prices found so far while it runs', async () => {
+    servePriceTracking({ has_untracked: true });
+    const requests = serveWishlist(1);
+    serveTrackAll(true);
+    renderWishlist();
+    await screen.findByText('12 of 80 games');
+    await waitFor(() => expect(requests.length).toBeGreaterThan(1));
+  });
+
   it('asks for the full setup first', async () => {
     servePriceTracking({ has_untracked: true, tracks_any: false }, false);
     serveWishlist(1);

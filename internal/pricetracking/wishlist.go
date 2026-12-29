@@ -27,7 +27,7 @@ type Best struct {
 }
 
 // NoPrice is why a tracked game has no price. When several hold, it is the
-// first of these.
+// first of noPriceOrder.
 type NoPrice string
 
 const (
@@ -44,6 +44,12 @@ const (
 	// wanted Platforms.
 	NoPriceNothingSold NoPrice = "nothing_sold"
 )
+
+// noPriceOrder starts with what the user can do something about.
+// NoPriceNothingSold is left: it holds when none of these does.
+var noPriceOrder = []NoPrice{
+	NoPriceChoose, NoPriceNotReleased, NoPriceNotInRegion, NoPriceUnchecked, NoPriceGone, NoPriceUnanswered, NoPriceNotFound,
+}
 
 // Summaries returns the Summary of each of the games that is tracked, by user
 // game ID, and none while price tracking is switched off. It asks no Seller.
@@ -116,9 +122,7 @@ func (m *Module) Summaries(ctx context.Context, userGameIDs []string) (map[strin
 			continue
 		}
 		s := Summary{NoPrice: NoPriceNothingSold}
-		for _, why := range []NoPrice{
-			NoPriceChoose, NoPriceNotReleased, NoPriceNotInRegion, NoPriceUnchecked, NoPriceGone, NoPriceUnanswered, NoPriceNotFound,
-		} {
+		for _, why := range noPriceOrder {
 			if holds[why] {
 				s.NoPrice = why
 				break

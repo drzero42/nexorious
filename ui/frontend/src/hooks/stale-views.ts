@@ -74,6 +74,19 @@ export function markPricesChanged(queryClient: QueryClient) {
   invalidate(queryClient, [priceTrackingKeys.games(), gameKeys.lists()]);
 }
 
+/** One game's tracked prices changed, and its own page has them already: the
+ * Wishlist shows its best one. */
+export function markGamePricesChanged(queryClient: QueryClient) {
+  invalidate(queryClient, [gameKeys.lists()]);
+}
+
+/** Track all has started tracking games: also whether any is tracked, and any
+ * left to track, changed. */
+export function markGamesTracked(queryClient: QueryClient) {
+  markPricesChanged(queryClient);
+  invalidate(queryClient, [priceTrackingKeys.overview()]);
+}
+
 // The Job kinds whose work writes the Library.
 const libraryWritingKinds: ReadonlySet<JobType> = new Set([
   JobType.IMPORT,
@@ -92,9 +105,7 @@ export function markJobEnded(queryClient: QueryClient, kind: JobType) {
     markPricesChanged(queryClient);
   }
   if (kind === JobType.TRACK_ALL_PRICES) {
-    markPricesChanged(queryClient);
-    // It says whether there is a game left to track.
-    invalidate(queryClient, [priceTrackingKeys.overview()]);
+    markGamesTracked(queryClient);
   }
   if (libraryWritingKinds.has(kind)) {
     markLibraryChanged(queryClient);

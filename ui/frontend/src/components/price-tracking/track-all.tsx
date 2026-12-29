@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Tag } from 'lucide-react';
 import { toast } from 'sonner';
@@ -6,6 +7,7 @@ import { errorText } from '@/api/error-text';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useDisplayedJob, type FollowedKind } from '@/hooks/use-displayed-job';
+import { markGamesTracked } from '@/hooks/stale-views';
 import { useTrackAllPrices } from '@/hooks/use-price-tracking';
 import { useSettings } from '@/hooks/use-settings';
 import { JobStatus, JobType } from '@/types';
@@ -19,6 +21,7 @@ const FOLLOWED_KINDS: readonly FollowedKind[] = [
 /** Starts tracking every game on the Wishlist, and shows how far that is. */
 export function TrackAll({ tracking }: { tracking: PriceTracking }) {
   const { t } = useTranslation('games');
+  const queryClient = useQueryClient();
   const { data: settings } = useSettings();
   const [settingUp, setSettingUp] = useState(false);
   const trackAll = useTrackAllPrices();
@@ -27,13 +30,19 @@ export function TrackAll({ tracking }: { tracking: PriceTracking }) {
     cancelFailed: t('priceTracking.trackAll.cancelFailed'),
   });
 
+  // Shows the prices found so far: a long Wishlist takes hours.
+  const done = isOpen && job ? job.progress.done : 0;
+  useEffect(() => {
+    if (done > 0) markGamesTracked(queryClient);
+  }, [done, queryClient]);
+
   const start = () =>
     trackAll.mutate(undefined, {
       onError: (err) => toast.error(errorText(err, t('priceTracking.trackAll.failed'))),
     });
 
   if (job && isOpen) {
-    const { done, total, percent } = job.progress;
+    const { total, percent } = job.progress;
     const title = t('priceTracking.trackAll.title');
     return (
       <section aria-label={title} className="max-w-md space-y-2">
