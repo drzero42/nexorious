@@ -15,6 +15,7 @@ package seller
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -67,7 +68,10 @@ type Product struct {
 	// in Facts.Platforms. Empty for a product the Seller doesn't know, or sells
 	// for none of them.
 	Platforms []string
-	State     enum.ListingState
+	// DLC: the product adds to a game and doesn't include it, such as a DLC, a
+	// season pass or a cosmetic pack. False for a set with the game.
+	DLC   bool
+	State enum.ListingState
 	// Price is nil unless the product is priced, free, or not yet released
 	// with a pre-order price.
 	Price *Price
@@ -88,12 +92,18 @@ type Price struct {
 type Seller interface {
 	Facts() Facts
 	// Search returns the products the Seller finds by title in a deal region,
-	// editions included, with their prices. It may return unrelated products.
+	// editions and DLC included, with their prices. It may return unrelated
+	// products, but leaves out the soundtracks, demos, currency and upgrades it
+	// can tell apart.
 	Search(ctx context.Context, c *Client, title, region string) ([]Product, error)
 	// Prices returns one Product for each of ids, which are at most
 	// Facts.BatchSize, in any order. A product the Seller doesn't know is Gone.
 	Prices(ctx context.Context, c *Client, ids []string, region string) ([]Product, error)
 }
+
+// extraTitle matches the title of a soundtrack or artbook, for a Seller that
+// files those as DLC.
+var extraTitle = regexp.MustCompile(`(?i)\b(soundtrack|ost|art ?book)\b`)
 
 // otherRegion returns the country asked about a product that can't be bought in
 // region, to tell "not sold there" from Gone.

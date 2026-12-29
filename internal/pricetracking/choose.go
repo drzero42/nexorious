@@ -34,7 +34,8 @@ func (m *Module) search(ctx context.Context, s registered, title, region string)
 // Choices returns the products of a Seller to choose Listings from: those
 // IGDB named when it was last asked, then what the Seller's search finds for
 // query, by default the game's title, those titled so first. A product that is
-// Gone or for none of the wanted Platforms is left out.
+// Gone, for none of the wanted Platforms or not to be offered for the game
+// (dlc.go) is left out.
 func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, query string) ([]Choice, error) {
 	s, err := m.sellerNamed(sellerName)
 	if err != nil {
@@ -47,17 +48,13 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 	if !overlap(s.facts.Platforms, target.Platforms) {
 		return nil, nil
 	}
-	var game struct {
-		Title    string   `bun:"title"`
-		Products []string `bun:"igdb_product_ids,array"`
+	game, err := wishlisted(ctx, m.db, userID, userGameID, false)
+	if err != nil {
+		return nil, err
 	}
-	if err := m.db.NewRaw(
-		`SELECT g.title, COALESCE(s.igdb_product_ids, '{}') AS igdb_product_ids
-		 FROM user_games ug JOIN games g ON g.id = ug.game_id
-		 LEFT JOIN price_target_sellers s ON s.user_game_id = ug.id AND s.seller = ?
-		 WHERE ug.id = ?`, sellerName, userGameID,
-	).Scan(ctx, &game); err != nil {
-		return nil, fmt.Errorf("load tracked game: %w", err)
+	igdbProducts, _, err := storedSellers(ctx, m.db, userGameID)
+	if err != nil {
+		return nil, err
 	}
 	var listed []string
 	if err := m.db.NewRaw(
@@ -76,7 +73,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 	var named map[string]quote
 	var found []quote
 	if err := m.withPatience(ctx, func(ctx context.Context) (err error) {
-		if named, err = m.quotes(ctx, s, game.Products, reg, nil); err != nil {
+		if named, err = m.quotes(ctx, s, igdbProducts[sellerName], reg, nil); err != nil {
 			return err
 		}
 		found, err = m.search(ctx, s, query, reg)
@@ -91,7 +88,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 		titled[match] = append(titled[match], q)
 	}
 	var all []quote
-	for _, id := range game.Products {
+	for _, id := range igdbProducts[sellerName] {
 		if q, ok := named[id]; ok {
 			all = append(all, q)
 		}
@@ -105,7 +102,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 	var out []Choice
 	seen := map[string]bool{}
 	for _, q := range all {
-		if q.State == enum.ListingGone || seen[q.ID] || !overlap(q.Platforms, target.Platforms) {
+		if q.State == enum.ListingGone || seen[q.ID] || !overlap(q.Platforms, target.Platforms) || !game.offers(q.Product, query) {
 			continue
 		}
 		seen[q.ID] = true
@@ -115,8 +112,9 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 }
 
 // AddListings adds products of a Seller to the user's tracked game, with
-// their prices. A product that is Gone, unknown to the Seller or for none of
-// the wanted Platforms is left out, and one that is already listed stays as it is.
+// their prices. A product that is Gone, unknown to the Seller, for none of the
+// wanted Platforms or a DLC product for a game that isn't DLC is left out, and
+// one that is already listed stays as it is.
 // Adding where the game was not found, or from a Storefront it isn't wanted from,
 // chooses the Storefront for the game too.
 func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName string, productIDs []string) (Tracking, error) {
@@ -140,7 +138,8 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 	}
 	err = m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		// Locked in the order want does.
-		if _, err := wishlisted(ctx, tx, userID, userGameID, true); err != nil {
+		game, err := wishlisted(ctx, tx, userID, userGameID, true)
+		if err != nil {
 			return err
 		}
 		target, err := loadTarget(ctx, tx, userID, userGameID, true)
@@ -154,7 +153,7 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		added := false
 		for _, id := range productIDs {
 			q, ok := quotes[id]
-			if !ok || q.State == enum.ListingGone || !overlap(q.Platforms, target.Platforms) {
+			if !ok || q.State == enum.ListingGone || !overlap(q.Platforms, target.Platforms) || !game.canHave(q.Product) {
 				continue
 			}
 			added = true

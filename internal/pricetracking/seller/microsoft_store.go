@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"regexp"
@@ -26,6 +27,13 @@ const (
 	// microsoftSearchLimit is how many products a search asks for, add-ons
 	// included.
 	microsoftSearchLimit = 25
+	// microsoftBatch is how many products one request asks for.
+	microsoftBatch = 50
+
+	// The kinds of products that are searched for: games with their editions, and
+	// DLC. Currency has another.
+	microsoftGame = "Game"
+	microsoftDLC  = "Durable"
 )
 
 // microsoftPlatforms are the Platforms the Microsoft Store sells for, in the
@@ -60,7 +68,7 @@ func (m *MicrosoftStore) Facts() Facts {
 	}
 	return Facts{
 		Name: "microsoft-store", Storefront: "microsoft-store", Platforms: platforms, IGDBSource: igdb.SourceMicrosoftStore,
-		BatchSize: 50, Rate: Rate{PerHour: 600, Burst: 20},
+		BatchSize: microsoftBatch, Rate: Rate{PerHour: 600, Burst: 20},
 	}
 }
 
@@ -86,6 +94,7 @@ type microsoftAvailability struct {
 
 type microsoftProduct struct {
 	ID        string `json:"ProductId"`
+	Kind      string `json:"ProductKind"`
 	Localized []struct {
 		Title string `json:"ProductTitle"`
 	} `json:"LocalizedProperties"`
@@ -105,6 +114,10 @@ type microsoftProduct struct {
 			Properties struct {
 				Trial    bool `json:"IsTrial"`
 				PreOrder bool `json:"IsPreOrder"`
+				// Bundled are the products of a bundle.
+				Bundled []struct {
+					ID string `json:"BigId"`
+				} `json:"BundledSkus"`
 			} `json:"Properties"`
 		} `json:"Sku"`
 		Availabilities []microsoftAvailability `json:"Availabilities"`
@@ -146,6 +159,23 @@ func (p microsoftProduct) announced() bool {
 	return future
 }
 
+// parts returns the IDs of the products that p is a bundle of, none when it
+// isn't one.
+func (p microsoftProduct) parts() []string {
+	var out []string
+	for _, s := range p.SKUs {
+		if s.SKU == nil || s.SKU.Properties.Trial {
+			continue
+		}
+		for _, part := range s.SKU.Properties.Bundled {
+			if part.ID != "" && !slices.Contains(out, part.ID) {
+				out = append(out, part.ID)
+			}
+		}
+	}
+	return out
+}
+
 // platforms returns the Platforms of a, one of the product's availabilities.
 // An Xbox product that names no console generation is for both.
 func (p microsoftProduct) platforms(a *microsoftAvailability) []string {
@@ -164,6 +194,47 @@ func (p microsoftProduct) platforms(a *microsoftAvailability) []string {
 		}
 	}
 	return out
+}
+
+// dlc returns which of found, products by ID, are DLC. A bundle is a game to the
+// catalogue, also one of add-ons only, so what it is a bundle of decides.
+func (m *MicrosoftStore) dlc(ctx context.Context, c *Client, found map[string]microsoftProduct, region string) (map[string]bool, error) {
+	kinds := make(map[string]string, len(found))
+	for id, p := range found {
+		kinds[id] = p.Kind
+	}
+	hasGame := func(parts []string) bool {
+		return slices.ContainsFunc(parts, func(id string) bool { return kinds[id] == microsoftGame })
+	}
+	var ask []string
+	for _, id := range slices.Sorted(maps.Keys(found)) {
+		parts := found[id].parts()
+		if hasGame(parts) {
+			continue
+		}
+		for _, part := range parts {
+			if _, known := kinds[part]; !known && !slices.Contains(ask, part) {
+				ask = append(ask, part)
+			}
+		}
+	}
+	for batch := range slices.Chunk(ask, microsoftBatch) {
+		parts, err := m.products(ctx, c, batch, region)
+		if err != nil {
+			return nil, err
+		}
+		for id, p := range parts {
+			kinds[id] = p.Kind
+		}
+	}
+	out := make(map[string]bool, len(found))
+	for id, p := range found {
+		parts := p.parts()
+		// A part the catalogue doesn't have may be the game.
+		unknown := slices.ContainsFunc(parts, func(id string) bool { return kinds[id] == "" })
+		out[id] = p.Kind == microsoftDLC || (len(parts) > 0 && !unknown && !hasGame(parts))
+	}
+	return out, nil
 }
 
 // products asks the catalogue for ids in region. One it doesn't know is absent.
@@ -229,9 +300,15 @@ func (m *MicrosoftStore) lookUp(ctx context.Context, c *Client, ids []string, re
 	if err != nil {
 		return nil, err
 	}
+	dlc, err := m.dlc(ctx, c, found, region)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string]microsoftResult, len(found))
 	for id, p := range found {
-		out[id] = microsoftResult{Product: p.product(elsewhere[id]), demo: p.Properties.Demo}
+		result := microsoftResult{Product: p.product(elsewhere[id]), demo: p.Properties.Demo}
+		result.DLC = dlc[id]
+		out[id] = result
 	}
 	return out, nil
 }
@@ -294,8 +371,8 @@ func (p microsoftProduct) product(other microsoftProduct) Product {
 
 func hundredths(amount float64) int64 { return int64(math.Round(amount * 100)) }
 
-// Search implements Seller. The search answers without prices, so the games it
-// finds are then asked for by ID. A demo is a game to the search, and left out
+// Search implements Seller. The search answers without prices, so what it
+// finds is then asked for by ID. A demo is a game to the search, and left out
 // here: it would pass for the game itself at no cost.
 func (m *MicrosoftStore) Search(ctx context.Context, c *Client, title, region string) ([]Product, error) {
 	var answer struct {
@@ -313,7 +390,7 @@ func (m *MicrosoftStore) Search(ctx context.Context, c *Client, title, region st
 	}
 	var ids []string
 	for _, p := range answer.Products {
-		if p.Kind == "Game" && !slices.Contains(ids, p.ID) {
+		if (p.Kind == microsoftGame || p.Kind == microsoftDLC) && !slices.Contains(ids, p.ID) {
 			ids = append(ids, p.ID)
 		}
 	}

@@ -127,7 +127,8 @@ func (l *listingRow) listing(minDiscount int) Listing {
 // sells for one of them, the one product IGDB names for a Platform that can be
 // bought becomes a Listing. Where IGDB doesn't have the Seller's product IDs, it
 // is the only product with a matching title, if that is just the game's title and
-// it is sold in the user's deal region. Otherwise the Outcome says whether there
+// it is sold in the user's deal region. dlc.go says which products count for a
+// DLC and for any other game. Otherwise the Outcome says whether there
 // is anything to choose from. A game that is already tracked is left as it is.
 //
 // A Seller that doesn't answer fails neither the others nor Track.
@@ -265,7 +266,7 @@ func (m *Module) findAll(ctx context.Context, game wishlistedGame, wanted []stri
 		}
 		var f find
 		err := m.withPatience(ctx, func(ctx context.Context) (err error) {
-			f, err = m.find(ctx, s, game.Title, products, wanted, lookFor[i], region)
+			f, err = m.find(ctx, s, game, products, wanted, lookFor[i], region)
 			return err
 		})
 		if ctx.Err() != nil {
@@ -286,10 +287,10 @@ func (m *Module) findAll(ctx context.Context, game wishlistedGame, wanted []stri
 	return finds, nil
 }
 
-// find looks at s for the products of the game title on platforms, some of the
-// wanted ones. Products to list are for one of platforms; what the search finds
+// find looks at s for the products of game on platforms, some of the wanted
+// ones. Products to list are for one of platforms; what the search finds
 // for the other wanted ones counts as found, and as something to choose from.
-func (m *Module) find(ctx context.Context, s registered, title string, igdbProducts, wanted, platforms []string, region string) (find, error) {
+func (m *Module) find(ctx context.Context, s registered, game wishlistedGame, igdbProducts, wanted, platforms []string, region string) (find, error) {
 	f := find{igdbProducts: igdbProducts}
 	quotes, err := m.quotes(ctx, s, igdbProducts, region, nil)
 	if err != nil {
@@ -297,22 +298,22 @@ func (m *Module) find(ctx context.Context, s registered, title string, igdbProdu
 	}
 	var remaining []quote
 	for _, id := range igdbProducts {
-		if q, ok := quotes[id]; ok && q.State != enum.ListingGone && overlap(q.Platforms, platforms) {
+		if q, ok := quotes[id]; ok && q.State != enum.ListingGone && overlap(q.Platforms, platforms) && game.offers(q.Product, game.Title) {
 			remaining = append(remaining, q)
 		}
 	}
 	if len(remaining) > 0 {
 		f.outcome = OutcomeFound
-		f.listings = onlyOnes(remaining, platforms)
+		f.listings = onlyOnes(game.followable(remaining), platforms)
 		return f, nil
 	}
-	found, err := m.search(ctx, s, title, region)
+	found, err := m.search(ctx, s, game.Title, region)
 	if err != nil {
 		return f, err
 	}
 	var matches []quote
 	for _, q := range found {
-		if q.State != enum.ListingGone && overlap(q.Platforms, wanted) && titleMatches(q.Title, title) {
+		if q.State != enum.ListingGone && overlap(q.Platforms, wanted) && titleMatches(q.Title, game.Title) && game.offers(q.Product, game.Title) {
 			matches = append(matches, q)
 		}
 	}
@@ -321,7 +322,7 @@ func (m *Module) find(ctx context.Context, s registered, title string, igdbProdu
 		f.outcome = OutcomeFound
 	}
 	if s.facts.IGDBSource == 0 {
-		f.listings = onlyTitled(matches, title, platforms)
+		f.listings = onlyTitled(game.followable(matches), game.Title, platforms)
 	}
 	return f, nil
 }
@@ -409,15 +410,17 @@ func plainTitle(title string) string {
 }
 
 type wishlistedGame struct {
-	GameID     int    `bun:"game_id"`
-	Title      string `bun:"title"`
+	GameID int    `bun:"game_id"`
+	Title  string `bun:"title"`
+	// Type is IGDB's game type, nil when it isn't known.
+	Type       *int16 `bun:"igdb_game_type"`
 	Wishlisted bool   `bun:"is_wishlisted"`
 }
 
 // wishlisted loads the user's wishlisted game. With lock it stays wishlisted
 // until the transaction ends.
 func wishlisted(ctx context.Context, db bun.IDB, userID, userGameID string, lock bool) (wishlistedGame, error) {
-	query := `SELECT ug.game_id, g.title, ug.is_wishlisted FROM user_games ug JOIN games g ON g.id = ug.game_id
+	query := `SELECT ug.game_id, g.title, g.igdb_game_type, ug.is_wishlisted FROM user_games ug JOIN games g ON g.id = ug.game_id
 		WHERE ug.id = ? AND ug.user_id = ?`
 	if lock {
 		query += ` FOR UPDATE OF ug`

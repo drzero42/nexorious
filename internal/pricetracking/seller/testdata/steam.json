@@ -841,6 +841,1896 @@
   }
  },
  {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A2778580%7D%2C%7B%22appid%22%3A1245620%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 2778580,
+      "best_purchase_option": {
+       "final_price_in_cents": "3999",
+       "formatted_final_price": "39,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 0,
+       "must_purchase_as_set": false,
+       "package_group": "default",
+       "packageid": 1010513,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING Shadow of the Erdtree",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 2778580,
+      "item_type": 0,
+      "name": "ELDEN RING Shadow of the Erdtree",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "final_price_in_cents": "3999",
+        "formatted_final_price": "39,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 0,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010513,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "7999",
+        "formatted_final_price": "79,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010505,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "9999",
+        "formatted_final_price": "99,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010506,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 1245620
+      },
+      "release": {
+       "steam_release_date": 1718920817
+      },
+      "store_url_path": "app/2778580/ELDEN_RING_Shadow_of_the_Erdtree",
+      "store_url_slug": "ELDEN_RING_Shadow_of_the_Erdtree",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 1245620,
+      "best_purchase_option": {
+       "discount_pct": 35,
+       "final_price_in_cents": "3899",
+       "formatted_final_price": "38,99€",
+       "formatted_lowest_recent_price": "38,99€",
+       "formatted_original_price": "59,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "3899",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "5999",
+       "package_group": "default",
+       "packageid": 440408,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1245620,
+      "item_type": 0,
+      "name": "ELDEN RING",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 35,
+        "final_price_in_cents": "3899",
+        "formatted_final_price": "38,99€",
+        "formatted_lowest_recent_price": "38,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "is_edition": true,
+        "lowest_recent_price_in_cents": "3899",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 440408,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "7999",
+        "formatted_final_price": "79,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "is_edition": true,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010505,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "9999",
+        "formatted_final_price": "99,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "is_edition": true,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010506,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1645744078
+      },
+      "store_url_path": "app/1245620/ELDEN_RING",
+      "store_url_slug": "ELDEN_RING",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A292030%7D%2C%7B%22appid%22%3A5006530%7D%2C%7B%22appid%22%3A1229320%7D%2C%7B%22appid%22%3A1233340%7D%2C%7B%22appid%22%3A1233280%7D%2C%7B%22appid%22%3A2684660%7D%2C%7B%22appid%22%3A3217460%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 292030,
+      "best_purchase_option": {
+       "discount_pct": 60,
+       "final_price_in_cents": "1999",
+       "formatted_final_price": "19,99€",
+       "formatted_lowest_recent_price": "19,99€",
+       "formatted_original_price": "49,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "1999",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "4999",
+       "package_group": "default",
+       "packageid": 68476,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "The Witcher 3: Wild Hunt — Remastered",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 292030,
+      "item_type": 0,
+      "name": "The Witcher 3: Wild Hunt — Remastered",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 60,
+        "final_price_in_cents": "1999",
+        "formatted_final_price": "19,99€",
+        "formatted_lowest_recent_price": "19,99€",
+        "formatted_original_price": "49,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "1999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "4999",
+        "package_group": "default",
+        "packageid": 68476,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Witcher 3: Wild Hunt — Remastered",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 727,
+        "combined_discount_pct": 72,
+        "discount_pct": 69,
+        "final_price_in_cents": "2175",
+        "formatted_final_price": "21,75€",
+        "formatted_original_price": "70,17€",
+        "formatted_price_before_bundle_discount": "77,97€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 3,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "7017",
+        "package_group": "default",
+        "price_before_bundle_discount": "7797",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Witcher Trilogy",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "original_release_date": 0,
+       "steam_release_date": 1431937260
+      },
+      "store_url_path": "app/292030/The_Witcher_3_Wild_Hunt_Remastered",
+      "store_url_slug": "The_Witcher_3_Wild_Hunt_Remastered",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 5006530,
+      "id": 5006530,
+      "is_coming_soon": true,
+      "item_type": 0,
+      "name": "The Witcher 3: Wild Hunt — Songs of the Past",
+      "related_items": {
+       "parent_appid": 292030
+      },
+      "release": {
+       "coming_soon_display": "text_comingsoon",
+       "custom_release_date_message": "Coming soon",
+       "is_coming_soon": true
+      },
+      "store_url_path": "app/5006530/The_Witcher_3_Wild_Hunt_Songs_of_the_Past",
+      "store_url_slug": "The_Witcher_3_Wild_Hunt_Songs_of_the_Past",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 1229320,
+      "best_purchase_option": {
+       "discount_pct": 70,
+       "final_price_in_cents": "299",
+       "formatted_final_price": "2,99€",
+       "formatted_lowest_recent_price": "2,99€",
+       "formatted_original_price": "9,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "299",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "999",
+       "package_group": "default",
+       "packageid": 426210,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "The Witcher 3: Wild Hunt Soundtrack",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1229320,
+      "item_type": 0,
+      "name": "The Witcher 3: Wild Hunt — Remastered Soundtrack",
+      "purchase_options": [
+       {
+        "discount_pct": 70,
+        "final_price_in_cents": "299",
+        "formatted_final_price": "2,99€",
+        "formatted_lowest_recent_price": "2,99€",
+        "formatted_original_price": "9,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "299",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "999",
+        "package_group": "default",
+        "packageid": 426210,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Witcher 3: Wild Hunt Soundtrack",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 292030
+      },
+      "release": {
+       "steam_release_date": 1581374766
+      },
+      "store_url_path": "app/1229320/The_Witcher_3_Wild_Hunt_Remastered_Soundtrack",
+      "store_url_slug": "The_Witcher_3_Wild_Hunt_Remastered_Soundtrack",
+      "success": 1,
+      "type": 11,
+      "visible": true
+     },
+     {
+      "appid": 1233340,
+      "best_purchase_option": {
+       "discount_pct": 65,
+       "final_price_in_cents": "279",
+       "formatted_final_price": "2,79€",
+       "formatted_lowest_recent_price": "2,79€",
+       "formatted_original_price": "7,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "279",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "799",
+       "package_group": "default",
+       "packageid": 427706,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "The Witcher 3: Wild Hunt - Blood and Wine Soundtrack",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1233340,
+      "item_type": 0,
+      "name": "The Witcher 3: Wild Hunt - Blood and Wine Soundtrack",
+      "purchase_options": [
+       {
+        "discount_pct": 65,
+        "final_price_in_cents": "279",
+        "formatted_final_price": "2,79€",
+        "formatted_lowest_recent_price": "2,79€",
+        "formatted_original_price": "7,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "279",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "799",
+        "package_group": "default",
+        "packageid": 427706,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Witcher 3: Wild Hunt - Blood and Wine Soundtrack",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 292030
+      },
+      "release": {
+       "steam_release_date": 1581374979
+      },
+      "store_url_path": "app/1233340/The_Witcher_3_Wild_Hunt_Blood_and_Wine_Soundtrack",
+      "store_url_slug": "The_Witcher_3_Wild_Hunt_Blood_and_Wine_Soundtrack",
+      "success": 1,
+      "type": 11,
+      "visible": true
+     },
+     {
+      "appid": 1233280,
+      "best_purchase_option": {
+       "discount_pct": 65,
+       "final_price_in_cents": "279",
+       "formatted_final_price": "2,79€",
+       "formatted_lowest_recent_price": "2,79€",
+       "formatted_original_price": "7,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "279",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "799",
+       "package_group": "default",
+       "packageid": 427687,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "The Witcher 3: Wild Hunt - Hearts of Stone Soundtrack",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1233280,
+      "item_type": 0,
+      "name": "The Witcher 3: Wild Hunt - Hearts of Stone Soundtrack",
+      "purchase_options": [
+       {
+        "discount_pct": 65,
+        "final_price_in_cents": "279",
+        "formatted_final_price": "2,79€",
+        "formatted_lowest_recent_price": "2,79€",
+        "formatted_original_price": "7,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "279",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "799",
+        "package_group": "default",
+        "packageid": 427687,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Witcher 3: Wild Hunt - Hearts of Stone Soundtrack",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 292030
+      },
+      "release": {
+       "steam_release_date": 1581374902
+      },
+      "store_url_path": "app/1233280/The_Witcher_3_Wild_Hunt_Hearts_of_Stone_Soundtrack",
+      "store_url_slug": "The_Witcher_3_Wild_Hunt_Hearts_of_Stone_Soundtrack",
+      "success": 1,
+      "type": 11,
+      "visible": true
+     },
+     {
+      "appid": 2684660,
+      "id": 2684660,
+      "item_type": 0,
+      "name": "The Witcher 3 REDkit",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_notes": [
+       {
+        "text_bbcode": "This content requires the base game [url=https://store.steampowered.com/app/292030 fromclient=1]The Witcher® 3: Wild Hunt[/url] on Steam in order to use.",
+        "type": 1
+       }
+      ],
+      "release": {
+       "steam_release_date": 1716289268
+      },
+      "store_url_path": "app/2684660/The_Witcher_3_REDkit",
+      "store_url_slug": "The_Witcher_3_REDkit",
+      "success": 1,
+      "type": 6,
+      "visible": true
+     },
+     {
+      "appid": 3217460,
+      "id": 3217460,
+      "is_free": true,
+      "item_type": 0,
+      "name": "Immerse Gamepack Cyberpunk 2077 | The Witcher 3 Demo",
+      "related_items": {
+       "parent_appid": 3138960
+      },
+      "release": {
+       "steam_release_date": 1785975948
+      },
+      "store_url_path": "app/3217460/Immerse_Gamepack_Cyberpunk_2077_The_Witcher_3_Demo",
+      "store_url_slug": "Immerse_Gamepack_Cyberpunk_2077_The_Witcher_3_Demo",
+      "success": 1,
+      "type": 1,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A377160%7D%2C%7B%22appid%22%3A611660%7D%2C%7B%22appid%22%3A435870%7D%2C%7B%22appid%22%3A435881%7D%2C%7B%22appid%22%3A490650%7D%2C%7B%22appid%22%3A3868650%7D%2C%7B%22appid%22%3A1946160%7D%2C%7B%22appid%22%3A404090%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 377160,
+      "best_purchase_option": {
+       "discount_pct": 75,
+       "final_price_in_cents": "499",
+       "formatted_final_price": "4,99€",
+       "formatted_lowest_recent_price": "4,99€",
+       "formatted_original_price": "19,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "499",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "1999",
+       "package_group": "default",
+       "packageid": 103387,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 377160,
+      "item_type": 0,
+      "name": "Fallout 4",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       },
+       {
+        "display_type": 1,
+        "dropdown_description_bbcode": "Click [url=http://store.steampowered.com/app/598110/Fallout_4__Creation_Club/ fromclient=1]HERE[/url] for more information.",
+        "dropdown_title": "Buy Creation Club Credits",
+        "heading": "Creation Club Credits",
+        "name": "CreationCredits"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "499",
+        "formatted_final_price": "4,99€",
+        "formatted_lowest_recent_price": "4,99€",
+        "formatted_original_price": "19,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "499",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "1999",
+        "package_group": "default",
+        "packageid": 103387,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "999",
+        "formatted_final_price": "9,99€",
+        "formatted_lowest_recent_price": "9,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 199943,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4: Game of the Year Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 20,
+        "bundleid": 3782,
+        "combined_discount_pct": 59,
+        "discount_pct": 49,
+        "final_price_in_cents": "7572",
+        "formatted_final_price": "75,72€",
+        "formatted_original_price": "147,92€",
+        "formatted_price_before_bundle_discount": "184,92€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 7,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "14792",
+        "package_group": "default",
+        "price_before_bundle_discount": "18492",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout Franchise Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1447131600
+      },
+      "store_url_path": "app/377160/Fallout_4",
+      "store_url_slug": "Fallout_4",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 611660,
+      "best_purchase_option": {
+       "discount_pct": 75,
+       "final_price_in_cents": "1499",
+       "formatted_final_price": "14,99€",
+       "formatted_lowest_recent_price": "14,99€",
+       "formatted_original_price": "59,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "1499",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "5999",
+       "package_group": "default",
+       "packageid": 163647,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 VR",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 611660,
+      "item_type": 0,
+      "name": "Fallout 4 VR",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "1499",
+        "formatted_final_price": "14,99€",
+        "formatted_lowest_recent_price": "14,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "1499",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 163647,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 VR",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1513036800
+      },
+      "store_url_path": "app/611660/Fallout_4_VR",
+      "store_url_slug": "Fallout_4_VR",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 435870,
+      "best_purchase_option": {
+       "discount_pct": 60,
+       "final_price_in_cents": "399",
+       "formatted_final_price": "3,99€",
+       "formatted_lowest_recent_price": "3,99€",
+       "formatted_original_price": "9,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "399",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "999",
+       "package_group": "default",
+       "packageid": 91129,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 - DLC Automatron",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 435870,
+      "item_type": 0,
+      "name": "Fallout 4 - Automatron",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 60,
+        "final_price_in_cents": "399",
+        "formatted_final_price": "3,99€",
+        "formatted_lowest_recent_price": "3,99€",
+        "formatted_original_price": "9,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "999",
+        "package_group": "default",
+        "packageid": 91129,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - DLC Automatron",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "999",
+        "formatted_final_price": "9,99€",
+        "formatted_lowest_recent_price": "9,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 199943,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4: Game of the Year Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 65,
+        "final_price_in_cents": "1224",
+        "formatted_final_price": "12,24€",
+        "formatted_lowest_recent_price": "12,24€",
+        "formatted_original_price": "34,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "1224",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3499",
+        "package_group": "default",
+        "packageid": 79144,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 Season Pass",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 377160
+      },
+      "release": {
+       "steam_release_date": 1458608400
+      },
+      "store_url_path": "app/435870/Fallout_4_Automatron",
+      "store_url_slug": "Fallout_4_Automatron",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 435881,
+      "best_purchase_option": {
+       "discount_pct": 60,
+       "final_price_in_cents": "599",
+       "formatted_final_price": "5,99€",
+       "formatted_lowest_recent_price": "5,99€",
+       "formatted_original_price": "14,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "599",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "1499",
+       "package_group": "default",
+       "packageid": 91135,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 - Far Harbor",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 435881,
+      "item_type": 0,
+      "name": "Fallout 4 Far Harbor",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 60,
+        "final_price_in_cents": "599",
+        "formatted_final_price": "5,99€",
+        "formatted_lowest_recent_price": "5,99€",
+        "formatted_original_price": "14,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "599",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "1499",
+        "package_group": "default",
+        "packageid": 91135,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Far Harbor",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "999",
+        "formatted_final_price": "9,99€",
+        "formatted_lowest_recent_price": "9,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 199943,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4: Game of the Year Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 65,
+        "final_price_in_cents": "1224",
+        "formatted_final_price": "12,24€",
+        "formatted_lowest_recent_price": "12,24€",
+        "formatted_original_price": "34,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "1224",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3499",
+        "package_group": "default",
+        "packageid": 79144,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 Season Pass",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 377160
+      },
+      "release": {
+       "steam_release_date": 1463612400
+      },
+      "store_url_path": "app/435881/Fallout_4_Far_Harbor",
+      "store_url_slug": "Fallout_4_Far_Harbor",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 490650,
+      "best_purchase_option": {
+       "discount_pct": 60,
+       "final_price_in_cents": "399",
+       "formatted_final_price": "3,99€",
+       "formatted_lowest_recent_price": "3,99€",
+       "formatted_original_price": "9,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "399",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "999",
+       "package_group": "default",
+       "packageid": 111046,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 Nuka-World",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 490650,
+      "item_type": 0,
+      "name": "Fallout 4 Nuka-World",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 60,
+        "final_price_in_cents": "399",
+        "formatted_final_price": "3,99€",
+        "formatted_lowest_recent_price": "3,99€",
+        "formatted_original_price": "9,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "999",
+        "package_group": "default",
+        "packageid": 111046,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 Nuka-World",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "999",
+        "formatted_final_price": "9,99€",
+        "formatted_lowest_recent_price": "9,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 199943,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4: Game of the Year Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 65,
+        "final_price_in_cents": "1224",
+        "formatted_final_price": "12,24€",
+        "formatted_lowest_recent_price": "12,24€",
+        "formatted_original_price": "34,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "1224",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3499",
+        "package_group": "default",
+        "packageid": 79144,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 Season Pass",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 377160
+      },
+      "release": {
+       "steam_release_date": 1472515200
+      },
+      "store_url_path": "app/490650/Fallout_4_NukaWorld",
+      "store_url_slug": "Fallout_4_NukaWorld",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 3868650,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "1199",
+       "formatted_final_price": "11,99€",
+       "formatted_lowest_recent_price": "11,99€",
+       "formatted_original_price": "19,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "1199",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "1999",
+       "package_group": "default",
+       "packageid": 1359951,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 - Creations Bundle",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 3868650,
+      "item_type": 0,
+      "name": "Fallout 4 - Creations Bundle",
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "1199",
+        "formatted_final_price": "11,99€",
+        "formatted_lowest_recent_price": "11,99€",
+        "formatted_original_price": "19,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "1199",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "1999",
+        "package_group": "default",
+        "packageid": 1359951,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Creations Bundle",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 377160
+      },
+      "release": {
+       "steam_release_date": 1762790482
+      },
+      "store_url_path": "app/3868650/Fallout_4_Creations_Bundle",
+      "store_url_slug": "Fallout_4_Creations_Bundle",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 1946160,
+      "id": 1946160,
+      "is_free": true,
+      "item_type": 0,
+      "name": "Fallout 4: Creation Kit",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "release": {
+       "steam_release_date": 1650913200
+      },
+      "store_url_path": "app/1946160/Fallout_4_Creation_Kit",
+      "store_url_slug": "Fallout_4_Creation_Kit",
+      "success": 1,
+      "type": 6,
+      "visible": true
+     },
+     {
+      "appid": 404090,
+      "best_purchase_option": {
+       "discount_pct": 65,
+       "final_price_in_cents": "1224",
+       "formatted_final_price": "12,24€",
+       "formatted_lowest_recent_price": "12,24€",
+       "formatted_original_price": "34,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "1224",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "3499",
+       "package_group": "default",
+       "packageid": 79144,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 Season Pass",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 404090,
+      "item_type": 0,
+      "name": "Fallout 4 Season Pass",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 65,
+        "final_price_in_cents": "1224",
+        "formatted_final_price": "12,24€",
+        "formatted_lowest_recent_price": "12,24€",
+        "formatted_original_price": "34,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "1224",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3499",
+        "package_group": "default",
+        "packageid": 79144,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 Season Pass",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 20,
+        "bundleid": 3782,
+        "combined_discount_pct": 59,
+        "discount_pct": 49,
+        "final_price_in_cents": "7572",
+        "formatted_final_price": "75,72€",
+        "formatted_original_price": "147,92€",
+        "formatted_price_before_bundle_discount": "184,92€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 7,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "14792",
+        "package_group": "default",
+        "price_before_bundle_discount": "18492",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout Franchise Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 377160
+      },
+      "release": {
+       "steam_release_date": 1458619200
+      },
+      "store_url_path": "app/404090/Fallout_4_Season_Pass",
+      "store_url_slug": "Fallout_4_Season_Pass",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A377160%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 377160,
+      "best_purchase_option": {
+       "discount_pct": 75,
+       "final_price_in_cents": "499",
+       "formatted_final_price": "4,99€",
+       "formatted_lowest_recent_price": "4,99€",
+       "formatted_original_price": "19,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "499",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "1999",
+       "package_group": "default",
+       "packageid": 103387,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 377160,
+      "item_type": 0,
+      "name": "Fallout 4",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       },
+       {
+        "display_type": 1,
+        "dropdown_description_bbcode": "Click [url=http://store.steampowered.com/app/598110/Fallout_4__Creation_Club/ fromclient=1]HERE[/url] for more information.",
+        "dropdown_title": "Buy Creation Club Credits",
+        "heading": "Creation Club Credits",
+        "name": "CreationCredits"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "499",
+        "formatted_final_price": "4,99€",
+        "formatted_lowest_recent_price": "4,99€",
+        "formatted_original_price": "19,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "499",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "1999",
+        "package_group": "default",
+        "packageid": 103387,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "999",
+        "formatted_final_price": "9,99€",
+        "formatted_lowest_recent_price": "9,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 199943,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4: Game of the Year Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 20,
+        "bundleid": 3782,
+        "combined_discount_pct": 59,
+        "discount_pct": 49,
+        "final_price_in_cents": "7572",
+        "formatted_final_price": "75,72€",
+        "formatted_original_price": "147,92€",
+        "formatted_price_before_bundle_discount": "184,92€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 7,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "14792",
+        "package_group": "default",
+        "price_before_bundle_discount": "18492",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout Franchise Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1447131600
+      },
+      "store_url_path": "app/377160/Fallout_4",
+      "store_url_slug": "Fallout_4",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A404090%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 404090,
+      "best_purchase_option": {
+       "discount_pct": 65,
+       "final_price_in_cents": "1224",
+       "formatted_final_price": "12,24€",
+       "formatted_lowest_recent_price": "12,24€",
+       "formatted_original_price": "34,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "1224",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "3499",
+       "package_group": "default",
+       "packageid": 79144,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 Season Pass",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 404090,
+      "item_type": 0,
+      "name": "Fallout 4 Season Pass",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 65,
+        "final_price_in_cents": "1224",
+        "formatted_final_price": "12,24€",
+        "formatted_lowest_recent_price": "12,24€",
+        "formatted_original_price": "34,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "1224",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3499",
+        "package_group": "default",
+        "packageid": 79144,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 Season Pass",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 20,
+        "bundleid": 3782,
+        "combined_discount_pct": 59,
+        "discount_pct": 49,
+        "final_price_in_cents": "7572",
+        "formatted_final_price": "75,72€",
+        "formatted_original_price": "147,92€",
+        "formatted_price_before_bundle_discount": "184,92€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 7,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "14792",
+        "package_group": "default",
+        "price_before_bundle_discount": "18492",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout Franchise Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 377160
+      },
+      "release": {
+       "steam_release_date": 1458619200
+      },
+      "store_url_path": "app/404090/Fallout_4_Season_Pass",
+      "store_url_slug": "Fallout_4_Season_Pass",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A435881%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 435881,
+      "best_purchase_option": {
+       "discount_pct": 60,
+       "final_price_in_cents": "599",
+       "formatted_final_price": "5,99€",
+       "formatted_lowest_recent_price": "5,99€",
+       "formatted_original_price": "14,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "599",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "1499",
+       "package_group": "default",
+       "packageid": 91135,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 - Far Harbor",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 435881,
+      "item_type": 0,
+      "name": "Fallout 4 Far Harbor",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 60,
+        "final_price_in_cents": "599",
+        "formatted_final_price": "5,99€",
+        "formatted_lowest_recent_price": "5,99€",
+        "formatted_original_price": "14,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "599",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "1499",
+        "package_group": "default",
+        "packageid": 91135,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Far Harbor",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "999",
+        "formatted_final_price": "9,99€",
+        "formatted_lowest_recent_price": "9,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 199943,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4: Game of the Year Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 65,
+        "final_price_in_cents": "1224",
+        "formatted_final_price": "12,24€",
+        "formatted_lowest_recent_price": "12,24€",
+        "formatted_original_price": "34,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "1224",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3499",
+        "package_group": "default",
+        "packageid": 79144,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 Season Pass",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 377160
+      },
+      "release": {
+       "steam_release_date": 1463612400
+      },
+      "store_url_path": "app/435881/Fallout_4_Far_Harbor",
+      "store_url_slug": "Fallout_4_Far_Harbor",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
   "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A570%7D%5D%7D",
   "status": 200,
   "body": {
@@ -922,6 +2812,278 @@
   }
  },
  {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22bundleid%22%3A61368%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "best_purchase_option": {
+       "bundle_discount_pct": 10,
+       "bundleid": 61368,
+       "combined_discount_pct": 61,
+       "discount_pct": 56,
+       "final_price_in_cents": "2861",
+       "formatted_final_price": "28,61€",
+       "formatted_original_price": "65,68€",
+       "formatted_price_before_bundle_discount": "72,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 2,
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "6568",
+       "package_group": "default",
+       "price_before_bundle_discount": "7299",
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades + Hades II",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 61368,
+      "included_types": [
+       0,
+       11
+      ],
+      "item_type": 2,
+      "name": "Hades + Hades II",
+      "purchase_options": [
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "2861",
+        "formatted_final_price": "28,61€",
+        "formatted_original_price": "65,68€",
+        "formatted_price_before_bundle_discount": "72,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "6568",
+        "package_group": "default",
+        "price_before_bundle_discount": "7299",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "store_url_path": "bundle/61368/Hades_Hades_II",
+      "store_url_slug": "Hades_Hades_II",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22bundleid%22%3A727%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "best_purchase_option": {
+       "bundle_discount_pct": 10,
+       "bundleid": 727,
+       "combined_discount_pct": 72,
+       "discount_pct": 69,
+       "final_price_in_cents": "2175",
+       "formatted_final_price": "21,75€",
+       "formatted_original_price": "70,17€",
+       "formatted_price_before_bundle_discount": "77,97€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 3,
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "7017",
+       "package_group": "default",
+       "price_before_bundle_discount": "7797",
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "The Witcher Trilogy",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 727,
+      "included_types": [
+       0
+      ],
+      "item_type": 2,
+      "name": "The Witcher Trilogy",
+      "purchase_options": [
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 727,
+        "combined_discount_pct": 72,
+        "discount_pct": 69,
+        "final_price_in_cents": "2175",
+        "formatted_final_price": "21,75€",
+        "formatted_original_price": "70,17€",
+        "formatted_price_before_bundle_discount": "77,97€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 3,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "7017",
+        "package_group": "default",
+        "price_before_bundle_discount": "7797",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Witcher Trilogy",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "store_url_path": "bundle/727/The_Witcher_Trilogy",
+      "store_url_slug": "The_Witcher_Trilogy",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22packageid%22%3A1010505%7D%2C%7B%22packageid%22%3A1010506%7D%2C%7B%22packageid%22%3A1225743%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "best_purchase_option": {
+       "final_price_in_cents": "7999",
+       "formatted_final_price": "79,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "must_purchase_as_set": false,
+       "package_group": "default",
+       "packageid": 1010505,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING Shadow of the Erdtree Edition",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1010505,
+      "included_types": [
+       0,
+       4
+      ],
+      "item_type": 1,
+      "name": "ELDEN RING Shadow of the Erdtree Edition",
+      "purchase_options": [
+       {
+        "final_price_in_cents": "7999",
+        "formatted_final_price": "79,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010505,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {},
+      "store_url_path": "sub/1010505/",
+      "store_url_slug": "ELDEN_RING_Shadow_of_the_Erdtree_Edition",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "best_purchase_option": {
+       "final_price_in_cents": "9999",
+       "formatted_final_price": "99,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "must_purchase_as_set": false,
+       "package_group": "default",
+       "packageid": 1010506,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1010506,
+      "included_types": [
+       0,
+       4
+      ],
+      "item_type": 1,
+      "name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+      "purchase_options": [
+       {
+        "final_price_in_cents": "9999",
+        "formatted_final_price": "99,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010506,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {},
+      "store_url_path": "sub/1010506/",
+      "store_url_slug": "ELDEN_RING_Shadow_of_the_Erdtree_Deluxe_Edition",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 2622380,
+      "best_purchase_option": {
+       "discount_pct": 25,
+       "final_price_in_cents": "4124",
+       "formatted_final_price": "41,24€",
+       "formatted_lowest_recent_price": "41,24€",
+       "formatted_original_price": "54,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "4124",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "5499",
+       "package_group": "default",
+       "packageid": 1225743,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING NIGHTREIGN Deluxe Edition",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1225743,
+      "included_types": [
+       0
+      ],
+      "item_type": 1,
+      "name": "ELDEN RING NIGHTREIGN Deluxe Edition",
+      "purchase_options": [
+       {
+        "discount_pct": 25,
+        "final_price_in_cents": "4124",
+        "formatted_final_price": "41,24€",
+        "formatted_lowest_recent_price": "41,24€",
+        "formatted_original_price": "54,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "4124",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5499",
+        "package_group": "default",
+        "packageid": 1225743,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING NIGHTREIGN Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1748555952
+      },
+      "store_url_path": "app/2622380/ELDEN_RING_NIGHTREIGN",
+      "store_url_slug": "ELDEN_RING_NIGHTREIGN_Deluxe_Edition",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
   "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22packageid%22%3A1010506%7D%5D%7D",
   "status": 200,
   "body": {
@@ -964,6 +3126,364 @@
       "release": {},
       "store_url_path": "sub/1010506/",
       "store_url_slug": "ELDEN_RING_Shadow_of_the_Erdtree_Deluxe_Edition",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22packageid%22%3A199943%7D%2C%7B%22packageid%22%3A1431931%7D%2C%7B%22packageid%22%3A1425181%7D%2C%7B%22bundleid%22%3A24386%7D%2C%7B%22bundleid%22%3A3782%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "best_purchase_option": {
+       "discount_pct": 75,
+       "final_price_in_cents": "999",
+       "formatted_final_price": "9,99€",
+       "formatted_lowest_recent_price": "9,99€",
+       "formatted_original_price": "39,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "999",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "3999",
+       "package_group": "default",
+       "packageid": 199943,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4: Game of the Year Edition",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 199943,
+      "included_types": [
+       0,
+       4
+      ],
+      "item_type": 1,
+      "name": "Fallout 4: Game of the Year Edition",
+      "purchase_options": [
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "999",
+        "formatted_final_price": "9,99€",
+        "formatted_lowest_recent_price": "9,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 199943,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4: Game of the Year Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1447174800
+      },
+      "store_url_path": "sub/199943/",
+      "store_url_slug": "Fallout_4_Game_of_the_Year_Edition",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "best_purchase_option": {
+       "discount_pct": 50,
+       "final_price_in_cents": "2999",
+       "formatted_final_price": "29,99€",
+       "formatted_lowest_recent_price": "29,99€",
+       "formatted_original_price": "59,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "2999",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "5999",
+       "package_group": "default",
+       "packageid": 1431931,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 - Anniversary Edition",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1431931,
+      "included_types": [
+       0,
+       4
+      ],
+      "item_type": 1,
+      "name": "Fallout 4 - Anniversary Edition",
+      "purchase_options": [
+       {
+        "discount_pct": 50,
+        "final_price_in_cents": "2999",
+        "formatted_final_price": "29,99€",
+        "formatted_lowest_recent_price": "29,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "2999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 1431931,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1762790460
+      },
+      "store_url_path": "sub/1431931/",
+      "store_url_slug": "Fallout_4_Anniversary_Edition",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "2399",
+       "formatted_final_price": "23,99€",
+       "formatted_lowest_recent_price": "23,99€",
+       "formatted_original_price": "39,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "2399",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "3999",
+       "package_group": "default",
+       "packageid": 1425181,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1425181,
+      "included_types": [
+       4
+      ],
+      "item_type": 1,
+      "name": "Fallout 4 - Anniversary Upgrade",
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "2399",
+        "formatted_final_price": "23,99€",
+        "formatted_lowest_recent_price": "23,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "2399",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 1425181,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4 - Anniversary Upgrade",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1762790460
+      },
+      "store_url_path": "sub/1425181/",
+      "store_url_slug": "Fallout_4_Anniversary_Upgrade",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "best_purchase_option": {
+       "bundle_discount_pct": 19,
+       "bundleid": 24386,
+       "combined_discount_pct": 66,
+       "discount_pct": 58,
+       "final_price_in_cents": "3765",
+       "formatted_final_price": "37,65€",
+       "formatted_original_price": "89,08€",
+       "formatted_price_before_bundle_discount": "109,98€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 2,
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "8908",
+       "package_group": "default",
+       "price_before_bundle_discount": "10998",
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 24386,
+      "included_types": [
+       0,
+       4
+      ],
+      "item_type": 2,
+      "name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+      "purchase_options": [
+       {
+        "bundle_discount_pct": 19,
+        "bundleid": 24386,
+        "combined_discount_pct": 66,
+        "discount_pct": 58,
+        "final_price_in_cents": "3765",
+        "formatted_final_price": "37,65€",
+        "formatted_original_price": "89,08€",
+        "formatted_price_before_bundle_discount": "109,98€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "8908",
+        "package_group": "default",
+        "price_before_bundle_discount": "10998",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "The Elder Scrolls V: Skyrim Anniversary Edition + Fallout 4: Anniversary Edition Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "store_url_path": "bundle/24386/The_Elder_Scrolls_V_Skyrim_Anniversary_Edition_Fallout_4_Anniversary_Edition_Bundle",
+      "store_url_slug": "The_Elder_Scrolls_V_Skyrim_Anniversary_Edition_Fallout_4_Anniversary_Edition_Bundle",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "best_purchase_option": {
+       "bundle_discount_pct": 20,
+       "bundleid": 3782,
+       "combined_discount_pct": 59,
+       "discount_pct": 49,
+       "final_price_in_cents": "7572",
+       "formatted_final_price": "75,72€",
+       "formatted_original_price": "147,92€",
+       "formatted_price_before_bundle_discount": "184,92€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 7,
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "14792",
+       "package_group": "default",
+       "price_before_bundle_discount": "18492",
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout Franchise Bundle",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 3782,
+      "included_types": [
+       0,
+       4
+      ],
+      "item_type": 2,
+      "name": "Fallout Franchise Bundle",
+      "purchase_options": [
+       {
+        "bundle_discount_pct": 20,
+        "bundleid": 3782,
+        "combined_discount_pct": 59,
+        "discount_pct": 49,
+        "final_price_in_cents": "7572",
+        "formatted_final_price": "75,72€",
+        "formatted_original_price": "147,92€",
+        "formatted_price_before_bundle_discount": "184,92€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 7,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "14792",
+        "package_group": "default",
+        "price_before_bundle_discount": "18492",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout Franchise Bundle",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "store_url_path": "bundle/3782/Fallout_Franchise_Bundle",
+      "store_url_slug": "Fallout_Franchise_Bundle",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22packageid%22%3A199943%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "best_purchase_option": {
+       "discount_pct": 75,
+       "final_price_in_cents": "999",
+       "formatted_final_price": "9,99€",
+       "formatted_lowest_recent_price": "9,99€",
+       "formatted_original_price": "39,99€",
+       "hide_discount_pct_for_compliance": true,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "999",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "3999",
+       "package_group": "default",
+       "packageid": 199943,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Fallout 4: Game of the Year Edition",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 199943,
+      "included_types": [
+       0,
+       4
+      ],
+      "item_type": 1,
+      "name": "Fallout 4: Game of the Year Edition",
+      "purchase_options": [
+       {
+        "discount_pct": 75,
+        "final_price_in_cents": "999",
+        "formatted_final_price": "9,99€",
+        "formatted_lowest_recent_price": "9,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": true,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "999",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 199943,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Fallout 4: Game of the Year Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1447174800
+      },
+      "store_url_path": "sub/199943/",
+      "store_url_slug": "Fallout_4_Game_of_the_Year_Edition",
       "success": 1,
       "type": 0,
       "visible": true
@@ -1107,6 +3627,45 @@
       "success": 1,
       "type": 0,
       "unlisted": true,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22US%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A2684660%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 2684660,
+      "id": 2684660,
+      "item_type": 0,
+      "name": "The Witcher 3 REDkit",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_notes": [
+       {
+        "text_bbcode": "This content requires the base game [url=https://store.steampowered.com/app/292030 fromclient=1]The Witcher® 3: Wild Hunt[/url] on Steam in order to use.",
+        "type": 1
+       }
+      ],
+      "release": {
+       "steam_release_date": 1716289268
+      },
+      "store_url_path": "app/2684660/The_Witcher_3_REDkit",
+      "store_url_slug": "The_Witcher_3_REDkit",
+      "success": 1,
+      "type": 6,
       "visible": true
      }
     ]
@@ -1269,6 +3828,186 @@
   }
  },
  {
+  "url": "https://store.steampowered.com/api/storesearch/?cc=dk\u0026l=english\u0026term=Fallout+4",
+  "status": 200,
+  "body": {
+   "items": [
+    {
+     "controller_support": "full",
+     "id": 377160,
+     "metascore": "84",
+     "name": "Fallout 4",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 499,
+      "initial": 1999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "id": 611660,
+     "metascore": "78",
+     "name": "Fallout 4 VR",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 1499,
+      "initial": 5999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 199943,
+     "metascore": 0,
+     "name": "Fallout 4: Game of the Year Edition",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 999,
+      "initial": 3999
+     },
+     "streamingvideo": false,
+     "type": "sub"
+    },
+    {
+     "controller_support": "full",
+     "id": 435870,
+     "metascore": "",
+     "name": "Fallout 4 - Automatron",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 399,
+      "initial": 999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 435881,
+     "metascore": "",
+     "name": "Fallout 4 Far Harbor",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 599,
+      "initial": 1499
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "id": 1431931,
+     "metascore": 0,
+     "name": "Fallout 4 - Anniversary Edition",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 2999,
+      "initial": 5999
+     },
+     "streamingvideo": false,
+     "type": "sub"
+    },
+    {
+     "controller_support": "full",
+     "id": 490650,
+     "metascore": "",
+     "name": "Fallout 4 Nuka-World",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 399,
+      "initial": 999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 3868650,
+     "metascore": "",
+     "name": "Fallout 4 - Creations Bundle",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 1199,
+      "initial": 1999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "id": 1946160,
+     "metascore": "",
+     "name": "Fallout 4: Creation Kit",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "id": 404090,
+     "metascore": "",
+     "name": "Fallout 4 Season Pass",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 1224,
+      "initial": 3499
+     },
+     "streamingvideo": false,
+     "type": "app"
+    }
+   ],
+   "total": 10
+  }
+ },
+ {
   "url": "https://store.steampowered.com/api/storesearch/?cc=dk\u0026l=english\u0026term=Hades+II",
   "status": 200,
   "body": {
@@ -1310,6 +4049,123 @@
     }
    ],
    "total": 2
+  }
+ },
+ {
+  "url": "https://store.steampowered.com/api/storesearch/?cc=dk\u0026l=english\u0026term=The+Witcher+3",
+  "status": 200,
+  "body": {
+   "items": [
+    {
+     "id": 292030,
+     "metascore": "93",
+     "name": "The Witcher 3: Wild Hunt — Remastered",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 1999,
+      "initial": 4999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 5006530,
+     "metascore": "",
+     "name": "The Witcher 3: Wild Hunt — Songs of the Past",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 1229320,
+     "metascore": "",
+     "name": "The Witcher 3: Wild Hunt — Remastered Soundtrack",
+     "platforms": {
+      "linux": true,
+      "mac": true,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 299,
+      "initial": 999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 1233340,
+     "metascore": "92",
+     "name": "The Witcher 3: Wild Hunt - Blood and Wine Soundtrack",
+     "platforms": {
+      "linux": true,
+      "mac": true,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 279,
+      "initial": 799
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 1233280,
+     "metascore": "89",
+     "name": "The Witcher 3: Wild Hunt - Hearts of Stone Soundtrack",
+     "platforms": {
+      "linux": true,
+      "mac": true,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 279,
+      "initial": 799
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "id": 2684660,
+     "metascore": "",
+     "name": "The Witcher 3 REDkit",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "id": 3217460,
+     "metascore": "",
+     "name": "Immerse Gamepack Cyberpunk 2077 | The Witcher 3 Demo",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "streamingvideo": false,
+     "type": "app"
+    }
+   ],
+   "total": 7
   }
  }
 ]

@@ -20,7 +20,7 @@ Nintendo's catalogue for the Americas is a hosted search that answers only with 
 
 Sony's website terms forbid automated access to its site and services. The PlayStation Store Seller asks the public API behind the store's own pages all the same, without a sign-in. It looks up only products a user tracks or searched for, collects nothing else, and says it is Nexorious. We accept the risk that Sony objects or blocks it.
 
-That API answers only to request IDs on Sony's allowlist. Those of the three requests we make are built into Nexorious. When Sony retires one, the PlayStation Store isn't answering until Nexorious is updated; its products are never taken to be Gone.
+That API answers only to request IDs on Sony's allowlist. Those of the four requests we make are built into Nexorious. When Sony retires one, the PlayStation Store isn't answering until Nexorious is updated; its products are never taken to be Gone.
 
 ## The Epic Games Store's launcher
 
@@ -43,14 +43,17 @@ It finds products through the search box of itch.io's own site, which is undocum
 - What a Seller doesn't say, we don't know. GOG quotes a price for a product its catalogue hides in a region, and nothing it answers by product ID says so: such a Listing shows a price the user may not be able to buy at.
 - Steam doesn't say that a product is sold nowhere. One that has a page and nothing for sale is taken to be Gone when it is also not for sale in a second country.
 - Steam's price answer has no currency, so the Steam Seller asks for the currency of each Deal region through one app that is priced in all of them.
-- Nintendo's Japanese catalogue doesn't tell a season pass from a game sold as a set with its DLC. Neither is found there, since DLC must never pass for the game.
+- Nintendo's Japanese catalogue doesn't tell a season pass from a game sold as a set with its DLC. Neither is found there, since DLC must never pass for the game. Single DLC is found there. An upgrade pack is told from it only by its title.
+- Nintendo's European catalogue has some season passes only in the entry of their game, where nothing says what they are. Those aren't found.
+- The PlayStation Store has the prices of DLC apart from the game's, by the title ID in the product ID, so a DLC's product ID has no concept. The store names no Platforms for some older season passes, which aren't found.
+- The Microsoft Store and GOG file DLC sold together as they file a set with the game. What such a product includes is looked up to tell the two apart.
 - Nintendo's price API still quotes prices for Russia, where its eShop has stopped selling. It is treated as a country without an eShop.
 - The PlayStation Store has prices only for a concept, a game with all its editions, so a product ID there carries its concept. A search names no concepts, so it looks up only the best matches with the words of the search in their title.
 - The PlayStation Store's API still quotes prices for Russia, where Sony has stopped selling. It is treated as a country without a store.
 - A PlayStation Store product is taken to be Gone when it is for sale neither in the user's Deal region nor in one country of each area known to have products of its own. One sold only in a few other countries looks Gone too.
 - IGDB has an Epic offer's ID without its namespace, and a lookup needs both. An Epic Games Store product ID is the two together, and products are found by title only.
 - Epic keeps a withdrawn game's offer, sometimes only with a sale date far in the future, as it does for a game whose launch slipped. Both show as not yet released, without the price Epic quotes, since nobody can buy at it.
-- Epic files packs of in-game items under the same category as DLC, so those are found too.
+- No Seller tells packs of in-game items from other DLC, so they are reported as DLC too. Only their title tells them apart (ADR 0024).
 - IGDB has itch.io's numeric game IDs, but nothing public leads from one to a page. An itch.io product ID is the creator and the game in its page's address, and products are found by title only. A renamed game is found for as long as itch.io redirects its old address.
 - A pre-order at itch.io answers exactly like a released game, so it shows as priced, not as not yet released.
 - itch.io publishes no rate limit. We stay at 600 requests an hour, and a lookup takes two.

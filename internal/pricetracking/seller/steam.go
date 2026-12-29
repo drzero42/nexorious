@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,6 +30,15 @@ const (
 
 	// steamOK is the success code of an item Steam knows and shows.
 	steamOK = 1
+
+	// Kinds of items, of a package or bundle too. A game is 0, and so is a set
+	// with the game.
+	steamDemo       = 1
+	steamDLC        = 4
+	steamSoundtrack = 11
+
+	// steamBatch is how many items one request asks for.
+	steamBatch = 100
 )
 
 // Steam is Steam as a Seller. A product ID is an appid ("1145350"), or, for an
@@ -54,7 +65,7 @@ func NewSteam() *Steam { return &Steam{currencies: map[string]steamCurrency{}} }
 func (s *Steam) Facts() Facts {
 	return Facts{
 		Name: "steam", Storefront: "steam", Platforms: pcPlatforms, IGDBSource: igdb.SourceSteam,
-		BatchSize: 100, Rate: Rate{PerHour: 1200, Burst: 20},
+		BatchSize: steamBatch, Rate: Rate{PerHour: 1200, Burst: 20},
 	}
 }
 
@@ -119,6 +130,7 @@ func (o steamOption) id() steamItemID { return steamItemID{Package: o.Package, B
 type steamItem struct {
 	Type       int    `json:"item_type"`
 	ID         int    `json:"id"`
+	Kind       int    `json:"type"`
 	Success    int    `json:"success"`
 	Name       string `json:"name"`
 	Free       bool   `json:"is_free"`
@@ -145,6 +157,9 @@ func (i steamItem) itemID() steamItemID {
 func (i steamItem) buyable() bool {
 	return i.Success == steamOK && (i.Free || i.ComingSoon || i.Best != nil)
 }
+
+// extra reports whether the item is a demo or a soundtrack.
+func (i steamItem) extra() bool { return i.Kind == steamDemo || i.Kind == steamSoundtrack }
 
 // items asks Steam for ids in region. The answer has every one of them.
 func (s *Steam) items(ctx context.Context, c *Client, ids []steamItemID, region string) (map[string]steamItem, error) {
@@ -211,7 +226,7 @@ func (s *Steam) products(ctx context.Context, c *Client, ids []steamItemID, item
 	out := make([]Product, 0, len(ids))
 	for _, id := range ids {
 		item := items[id.product()]
-		p := Product{ID: id.product(), Title: item.Name}
+		p := Product{ID: id.product(), Title: item.Name, DLC: item.Kind == steamDLC}
 		if item.Name != "" {
 			p.URL, p.Platforms = id.url(), pcPlatforms
 		}
@@ -306,7 +321,8 @@ func (s *Steam) currency(ctx context.Context, c *Client, region string) (string,
 }
 
 // Search implements Seller. Steam's search finds apps; the editions of
-// each, sold as packages and bundles, follow it.
+// each, sold as packages and bundles, follow it. What those are is asked for
+// apart.
 func (s *Steam) Search(ctx context.Context, c *Client, title, region string) ([]Product, error) {
 	var answer struct {
 		Items []struct {
@@ -331,23 +347,34 @@ func (s *Steam) Search(ctx context.Context, c *Client, title, region string) ([]
 	if err != nil {
 		return nil, err
 	}
+	ids = slices.DeleteFunc(ids, func(id steamItemID) bool { return items[id.product()].extra() })
 	apps, err := s.products(ctx, c, ids, items, region)
 	if err != nil {
 		return nil, err
 	}
-	var out []Product
 	seen := map[string]bool{}
+	for _, id := range ids {
+		// The app's own price is that of its best option.
+		if best := items[id.product()].Best; best != nil {
+			seen[best.id().product()] = true
+		}
+	}
+	editions, err := s.editions(ctx, c, ids, items, seen, region)
+	if err != nil {
+		return nil, err
+	}
+	var out []Product
 	for _, app := range apps {
 		out = append(out, app)
 		item := items[app.ID]
 		for _, o := range item.Options {
 			id := o.id()
-			// The app's own price is that of its best option.
-			if (item.Best != nil && id == item.Best.id()) || seen[id.product()] {
+			edition := editions[id.product()]
+			if edition.Success != steamOK || edition.extra() || seen[id.product()] {
 				continue
 			}
 			seen[id.product()] = true
-			p := Product{ID: id.product(), Title: o.Name, URL: id.url(), Platforms: pcPlatforms}
+			p := Product{ID: id.product(), Title: o.Name, URL: id.url(), Platforms: pcPlatforms, DLC: edition.Kind == steamDLC}
 			if item.ComingSoon {
 				p.State = enum.ListingNotReleased
 			}
@@ -356,6 +383,28 @@ func (s *Steam) Search(ctx context.Context, c *Client, title, region string) ([]
 			}
 			out = append(out, p)
 		}
+	}
+	return out, nil
+}
+
+// editions asks for the packages and bundles that apps are sold in, but for
+// those in seen.
+func (s *Steam) editions(ctx context.Context, c *Client, apps []steamItemID, items map[string]steamItem, seen map[string]bool, region string) (map[string]steamItem, error) {
+	var ask []steamItemID
+	for _, app := range apps {
+		for _, o := range items[app.product()].Options {
+			if id := o.id(); !seen[id.product()] && !slices.Contains(ask, id) {
+				ask = append(ask, id)
+			}
+		}
+	}
+	out := map[string]steamItem{}
+	for batch := range slices.Chunk(ask, steamBatch) {
+		found, err := s.items(ctx, c, batch, region)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(out, found)
 	}
 	return out, nil
 }

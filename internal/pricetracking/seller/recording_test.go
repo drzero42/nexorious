@@ -3,7 +3,10 @@ package seller
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"regexp"
@@ -17,7 +20,8 @@ import (
 //
 //	RECORD_SELLERS=1 go test ./internal/pricetracking/seller/
 //
-// Prices and states change, so the literals in the tests then need a look.
+// Prices and states change, so the literals in the tests then need a look. With
+// RECORD_SELLERS=new, only what has no recorded answer yet is asked.
 const recordEnv = "RECORD_SELLERS"
 
 // exchange is one recorded request and its answer.
@@ -41,9 +45,11 @@ type recording struct {
 	t         *testing.T
 	name      string
 	recording bool
+	onlyNew   bool
 
 	mu        sync.Mutex
 	exchanges map[string]exchange
+	recorded  map[string]exchange
 	userAgent []string
 }
 
@@ -52,27 +58,37 @@ func (e exchange) key() string { return e.URL + " " + e.Locale + " " + e.Asked }
 // replay returns the recorded answers of the Seller named name.
 func replay(t *testing.T, name string) *recording {
 	t.Helper()
-	r := &recording{t: t, name: name, recording: os.Getenv(recordEnv) != "", exchanges: map[string]exchange{}}
+	r := &recording{t: t, name: name, recording: os.Getenv(recordEnv) != "", onlyNew: os.Getenv(recordEnv) == "new", exchanges: map[string]exchange{}, recorded: map[string]exchange{}}
 	path := "testdata/" + name + ".json"
-	b, err := os.ReadFile(path)
-	if err == nil {
-		var all []exchange
-		if err := json.Unmarshal(b, &all); err != nil {
-			t.Fatalf("read %s: %v", path, err)
-		}
-		for _, e := range all {
-			r.exchanges[e.key()] = e
-		}
-	} else if !r.recording {
-		t.Fatalf("read recording: %v", err)
-	}
+	r.load(path)
 	if r.recording {
 		t.Cleanup(func() { r.save(path) })
 	}
 	return r
 }
 
+func (r *recording) load(path string) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) && r.recording {
+		return
+	}
+	if err != nil {
+		r.t.Fatalf("read recording: %v", err)
+	}
+	var all []exchange
+	if err := json.Unmarshal(b, &all); err != nil {
+		r.t.Fatalf("read %s: %v", path, err)
+	}
+	for _, e := range all {
+		r.exchanges[e.key()] = e
+	}
+}
+
+// save adds what was recorded to the file, which another recording of the same
+// test may have written to meanwhile.
 func (r *recording) save(path string) {
+	r.load(path)
+	maps.Copy(r.exchanges, r.recorded)
 	all := make([]exchange, 0, len(r.exchanges))
 	for _, e := range r.exchanges {
 		all = append(all, e)
@@ -101,7 +117,7 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 		req.Body = io.NopCloser(bytes.NewReader(b))
 	}
 	key := asked.key()
-	if r.recording {
+	if _, has := r.exchanges[key]; r.recording && (!has || !r.onlyNew) {
 		resp, err := http.DefaultTransport.RoundTrip(req)
 		if err != nil {
 			return nil, err
@@ -117,7 +133,7 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 		} else {
 			asked.Body = trim(r.t, b, needed[r.name])
 		}
-		r.exchanges[key] = asked
+		r.exchanges[key], r.recorded[key] = asked, asked
 	}
 	e, ok := r.exchanges[key]
 	if !ok {
@@ -153,6 +169,9 @@ var bulky = []string{
 	"PIFilter", "SupportedLanguages", "AdditionalLicenseTerms", "Tou", "TaxType", "GrantedEntitlementKeys", "ResourceSetIds",
 	"DisplayRank", "ReleaseNotes", "Features", "Copyright", "InstallationTerms", "FirstAvailableDate", "PrivacyPolicyUri",
 	"LastUpdateDate", "FulfillmentPluginId",
+	"AggregateTimeSpan", "WebBlendsData", "SkuDisplayGroups", "PublisherCertificateName", "PackageFamilyName", "ApplicableLegacyPlatforms", "XboxProperties",
+	"ExtendedMetadata", "PackageIdentityName", "XboxGamingMetadata", "PublisherWebsiteUri", "SortTitle", "SkuTitle", "SkuId",
+	"ProductGroupId", "RevisionId", "SkuBSchema", "ProductBSchema", "XBOX", "Categories", "Treatment", "FulfillmentType",
 	// The Nintendo eShop.
 	"facet", "facets", "relation_words", "relation_contents", "suggest_items", "text", "hcopy", "right", "sslurl", "siurl", "iurl",
 	"mvtype", "mvname", "mvurl", "mvsdates", "mvedates", "dcolors", "tag_name", "lang", "gold_point", "genre", "titlek", "maker",
@@ -165,7 +184,7 @@ var bulky = []string{
 }
 
 // needed are the parts one Seller reads that are bulky for the others.
-var needed = map[string][]string{"epic-games-store": {"categories"}}
+var needed = map[string][]string{"epic-games-store": {"categories"}, "microsoft-store": {"BundledSkus"}}
 
 // bulkyPage are the parts of a page no Seller reads: its icons, styles, forms
 // and scripts, except the structured data, and what follows the game itself.
