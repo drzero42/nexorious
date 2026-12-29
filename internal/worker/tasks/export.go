@@ -22,6 +22,7 @@ import (
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/pricetracking"
 )
 
 // ── JSON export ───────────────────────────────────────────────────────────────
@@ -62,7 +63,11 @@ func (w *ExportJSONWorker) Work(ctx context.Context, job *river.Job[ExportJSONAr
 			if err != nil {
 				return nil, fmt.Errorf("load pools: %w", err)
 			}
-			return func(path string) error { return writeJSONExport(path, userGames, pools) }, nil
+			prices, err := pricetracking.Save(ctx, w.DB, userID)
+			if err != nil {
+				return nil, fmt.Errorf("load price tracking: %w", err)
+			}
+			return func(path string) error { return writeJSONExport(path, userGames, pools, prices) }, nil
 		})
 }
 
@@ -245,8 +250,8 @@ func loadPoolsForExport(ctx context.Context, db *bun.DB, userID string) ([]impor
 	return out, nil
 }
 
-func writeJSONExport(outPath string, ugs []models.UserGame, pools []importer.ExportPool) (err error) {
-	doc := buildJSONDoc(ugs, pools)
+func writeJSONExport(outPath string, ugs []models.UserGame, pools []importer.ExportPool, prices map[string]*pricetracking.Saved) (err error) {
+	doc := buildJSONDoc(ugs, pools, prices)
 
 	f, err := os.Create(outPath) //nolint:gosec // outPath is an internally-derived export path under storagePath, not user input
 	if err != nil {
@@ -266,7 +271,8 @@ func writeJSONExport(outPath string, ugs []models.UserGame, pools []importer.Exp
 	return nil
 }
 
-func buildJSONDoc(ugs []models.UserGame, pools []importer.ExportPool) importer.ExportFile {
+// buildJSONDoc returns the export. prices is price tracking by user game ID.
+func buildJSONDoc(ugs []models.UserGame, pools []importer.ExportPool, prices map[string]*pricetracking.Saved) importer.ExportFile {
 	games := make([]importer.ExportGame, 0, len(ugs))
 	for _, ug := range ugs {
 		platforms := make([]importer.ExportPlatform, 0, len(ug.Platforms))
@@ -310,6 +316,7 @@ func buildJSONDoc(ugs []models.UserGame, pools []importer.ExportPool) importer.E
 			UpdatedAt:      ug.UpdatedAt.UTC().Format(time.RFC3339),
 			Platforms:      platforms,
 			Tags:           tags,
+			PriceTracking:  importer.NewExportPriceTracking(prices[ug.ID]),
 		})
 	}
 

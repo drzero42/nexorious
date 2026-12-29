@@ -107,19 +107,7 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 
 	// Export through the JSON export worker, to a file.
 	lc := newTestLC(t)
-	exportJobID, rid := createExportJob(t, lc, srcUser, "nexorious")
-	ew := &tasks.ExportJSONWorker{DB: testDB, LC: lc, StoragePath: t.TempDir()}
-	if err := ew.Work(ctx, riverJob(rid, 1, tasks.ExportJSONArgs{JobID: exportJobID})); err != nil {
-		t.Fatalf("export work: %v", err)
-	}
-	var filePath string
-	if err := testDB.NewRaw(`SELECT file_path FROM jobs WHERE id = ?`, exportJobID).Scan(ctx, &filePath); err != nil {
-		t.Fatalf("export file path: %v", err)
-	}
-	file, err := os.ReadFile(filePath) //nolint:gosec // the export worker's own file under t.TempDir()
-	if err != nil {
-		t.Fatalf("read export file: %v", err)
-	}
+	file := exportLibrary(t, lc, srcUser)
 
 	// Upload the file through the import handler as a fresh user.
 	dstUser := uuid.NewString()
@@ -245,6 +233,27 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 	if tagCount != 1 {
 		t.Errorf("tag count = %d, want 1", tagCount)
 	}
+}
+
+// exportLibrary exports the user's library through the JSON export worker and
+// returns the file.
+func exportLibrary(t *testing.T, lc *joblifecycle.Module, userID string) []byte {
+	t.Helper()
+	ctx := context.Background()
+	exportJobID, rid := createExportJob(t, lc, userID, "nexorious")
+	ew := &tasks.ExportJSONWorker{DB: testDB, LC: lc, StoragePath: t.TempDir()}
+	if err := ew.Work(ctx, riverJob(rid, 1, tasks.ExportJSONArgs{JobID: exportJobID})); err != nil {
+		t.Fatalf("export work: %v", err)
+	}
+	var filePath string
+	if err := testDB.NewRaw(`SELECT file_path FROM jobs WHERE id = ?`, exportJobID).Scan(ctx, &filePath); err != nil {
+		t.Fatalf("export file path: %v", err)
+	}
+	file, err := os.ReadFile(filePath) //nolint:gosec // the export worker's own file under t.TempDir()
+	if err != nil {
+		t.Fatalf("read export file: %v", err)
+	}
+	return file
 }
 
 // uploadNexoriousExport posts file to the Nexorious import handler as userID

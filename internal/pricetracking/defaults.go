@@ -77,6 +77,15 @@ func (m *Module) Storefronts() []string {
 	return out
 }
 
+// Sellers returns the names of the registered Sellers.
+func (m *Module) Sellers() []string {
+	out := make([]string, len(m.sellers))
+	for i, s := range m.sellers {
+		out[i] = s.facts.Name
+	}
+	return out
+}
+
 // SaveDefaults stores the user's defaults. They apply to games tracked from
 // then on. Nil Storefronts or Platforms are left as they are, chosen or not;
 // otherwise the user chooses at least one.
@@ -117,8 +126,11 @@ func (m *Module) SaveDefaults(ctx context.Context, userID string, d Defaults) er
 	return nil
 }
 
+// ValidMinDiscount reports whether percent can be a minimum discount.
+func ValidMinDiscount(percent int) bool { return percent >= 1 && percent <= 100 }
+
 func validDiscount(percent int) error {
-	if percent < 1 || percent > 100 {
+	if !ValidMinDiscount(percent) {
 		return fmt.Errorf("minimum discount %d: %w", percent, ErrInvalid)
 	}
 	return nil

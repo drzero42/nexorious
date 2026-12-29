@@ -128,7 +128,9 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 		DispatchLost: jobfailure.ImportUploadLost,
 		DuplicateKey: importDuplicateKey,
 		HasEffects:   endingEffectsOnly,
-		Effects:      importEffects,
+		Effects: func(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
+			return importEffects(ctx, db, m, e)
+		},
 	})
 }
 
@@ -136,8 +138,9 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 // ending, applies the pools the Import carried (a Nexorious export's). The
 // notification goes first so a pools error that never goes away cannot hold
 // it back. Pools are applied on the first ending only: applying the file's
-// pools again after a Retry would recreate pools the user deleted since.
-func importEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
+// pools again after a Retry would recreate pools the user deleted since. Last,
+// it starts a Price check when the Import restored Listings.
+func importEffects(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, e joblifecycle.Effect) error {
 	p := notify.EmitParams{Scope: notify.ScopeUser, ActorUserID: e.Job.UserID}
 	switch e.Outcome {
 	case joblifecycle.OutcomeCompleted:
@@ -165,8 +168,31 @@ func importEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error
 	}); err != nil {
 		return fmt.Errorf("emit %s: %w", p.Type, err)
 	}
-	if e.Outcome == joblifecycle.OutcomeCompleted && e.FirstEnd {
-		return importer.ApplyPools(ctx, db, e.Job.ID, e.Job.UserID)
+	if e.Outcome != joblifecycle.OutcomeCompleted {
+		return nil
+	}
+	if e.FirstEnd {
+		if err := importer.ApplyPools(ctx, db, e.Job.ID, e.Job.UserID); err != nil {
+			return err
+		}
+	}
+	return checkRestoredPrices(ctx, db, lc, e.Job)
+}
+
+// checkRestoredPrices starts a Price check when an Import restored Listings,
+// which have no price yet. Its source is system: a manual check would keep news
+// of the user's other Listings from them.
+func checkRestoredPrices(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, job *models.Job) error {
+	restored, err := db.NewSelect().Model((*models.JobItem)(nil)).
+		Where("job_id = ?", job.ID).Where("(result->>?)::int > 0", restoredListingsKey).Exists(ctx)
+	if err != nil {
+		return fmt.Errorf("look for restored listings: %w", err)
+	}
+	if !restored {
+		return nil
+	}
+	if _, err := StartPriceCheck(ctx, db, lc, job.UserID, models.JobSourceSystem); err != nil {
+		return fmt.Errorf("check restored prices: %w", err)
 	}
 	return nil
 }

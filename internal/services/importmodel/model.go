@@ -35,6 +35,8 @@ type Game struct {
 	UpdatedAt      *time.Time      `json:"updated_at,omitempty"`
 	Platforms      []Platform      `json:"platforms,omitempty"`
 	Tags           []Tag           `json:"tags,omitempty"`
+	// PriceTracking is only in a Nexorious export.
+	PriceTracking *PriceTracking `json:"price_tracking,omitempty"`
 }
 
 // Platform is one Copy: a (platform, storefront) the game is owned on.

@@ -11,7 +11,7 @@ import (
 
 // BuildJSONDocForTest exposes buildJSONDoc for cross-package tests.
 func BuildJSONDocForTest(ugs []models.UserGame, pools []importer.ExportPool) importer.ExportFile {
-	return buildJSONDoc(ugs, pools)
+	return buildJSONDoc(ugs, pools, nil)
 }
 
 // LoadPoolsForExportForTest exposes loadPoolsForExport for cross-package tests.

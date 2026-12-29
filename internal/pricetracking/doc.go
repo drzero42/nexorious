@@ -47,6 +47,10 @@
 // (Summaries) and the filter on target (ApplyOnTarget), which is the rule of
 // target.go in SQL.
 //
+// What a Nexorious export carries of price tracking is in saved.go: Save reads
+// it, and Restore gives it to an imported game. The file's shape and the rules
+// for its values are internal/importer's.
+//
 // It imports none of internal/joblifecycle, internal/worker/tasks,
 // internal/api and internal/usergame (guard_test.go).
 package pricetracking
