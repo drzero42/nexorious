@@ -29,8 +29,8 @@ import { priceTrackingKeys } from './use-price-tracking';
 // games and filter options (all under gameKeys.all), IGDB results, which mark
 // the games the user has, pools (lists, details, suggestions, memberships), tag
 // lists, Library health, the platforms, as one with a Copy on it is on and
-// locked, and whether any game's prices are tracked, which ends when it leaves
-// the Wishlist.
+// locked, whether any game's prices are tracked, which ends when it leaves the
+// Wishlist, and the items of a Job, which link to the library entries they wrote.
 function libraryViews(): QueryKey[] {
   return [
     gameKeys.all,
@@ -40,6 +40,7 @@ function libraryViews(): QueryKey[] {
     smellKeys.all,
     platformKeys.all,
     priceTrackingKeys.overview(),
+    jobsKeys.details(),
   ];
 }
 

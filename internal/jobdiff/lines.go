@@ -64,7 +64,7 @@ func Lines(ctx context.Context, db bun.IDB, jobID string) ([]Line, error) {
 	// decision as the same game only to hold the row back while it is still
 	// available; it is not yet one of the game's editions.
 	if err := db.NewRaw(
-		`SELECT c.change_type, c.title, g.title AS game_title, c.user_game_id, c.old_status, c.new_status,
+		`SELECT c.change_type, c.title, le.title AS game_title, c.user_game_id, c.old_status, c.new_status,
 		        COALESCE((
 		          SELECT string_agg(DISTINCT egp.platform, ',' ORDER BY egp.platform)
 		            FROM external_game_platforms egp
@@ -75,8 +75,7 @@ func Lines(ctx context.Context, db bun.IDB, jobID string) ([]Line, error) {
 		                     WHERE me.id = c.external_game_id))
 		        ), '') AS platforms
 		   FROM changes c
-		   LEFT JOIN user_games ug ON ug.id = c.user_game_id
-		   LEFT JOIN games g ON g.id = ug.game_id
+		   LEFT JOIN `+libraryEntries+` le ON le.id = c.user_game_id
 		  WHERE c.job_id = ?
 		  ORDER BY c.created_at, c.id`,
 		enum.ChangeRemoved, jobID,

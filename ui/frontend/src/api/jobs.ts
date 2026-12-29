@@ -76,9 +76,10 @@ interface JobItemApiResponse {
   error_message: string | null;
   error_code: string | null;
   error_params: Record<string, unknown> | null;
-  result_game_title: string | null;
-  result_igdb_id: number | null;
-  result_user_game_id: string | null;
+  /** The library entry the item created or matched, resolved when read. */
+  library_entry_id: string | null;
+  /** That entry's current title, resolved when read so a rename shows. */
+  library_entry_title: string | null;
   created_at: string;
   processed_at: string | null;
   external_game_id: string | null;
@@ -184,9 +185,8 @@ export function transformJobItem(apiItem: JobItemApiResponse): JobItem {
     errorMessage: apiItem.error_message,
     errorCode: apiItem.error_code ?? null,
     errorParams: apiItem.error_params ?? null,
-    resultGameTitle: apiItem.result_game_title,
-    resultIgdbId: apiItem.result_igdb_id,
-    resultUserGameId: apiItem.result_user_game_id,
+    libraryEntryId: apiItem.library_entry_id ?? null,
+    libraryEntryTitle: apiItem.library_entry_title ?? null,
     createdAt: apiItem.created_at,
     processedAt: apiItem.processed_at,
     externalGameId: apiItem.external_game_id,

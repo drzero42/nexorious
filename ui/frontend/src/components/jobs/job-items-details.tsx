@@ -197,17 +197,20 @@ function StatusSection({
                   className="flex items-start justify-between rounded-md border p-3 text-sm"
                 >
                   <div className="min-w-0 flex-1">
-                    {item.resultUserGameId ? (
+                    {item.libraryEntryId ? (
                       <Link
                         to="/games/$id"
-                        params={{ id: String(item.resultUserGameId) }}
+                        params={{ id: String(item.libraryEntryId) }}
                         className="font-medium truncate hover:underline text-primary block"
                       >
-                        {item.resultGameTitle || item.sourceTitle}
+                        {item.libraryEntryTitle ?? item.sourceTitle}
                       </Link>
                     ) : (
-                      <div className="font-medium truncate">
-                        {item.resultGameTitle || item.sourceTitle}
+                      <div className="font-medium truncate">{item.sourceTitle}</div>
+                    )}
+                    {item.libraryEntryTitle && item.libraryEntryTitle !== item.sourceTitle && (
+                      <div className="text-xs truncate text-muted-foreground">
+                        {item.sourceTitle}
                       </div>
                     )}
                     {item.errorMessage && (

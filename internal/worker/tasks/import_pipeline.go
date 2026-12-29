@@ -191,9 +191,9 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 			if err := jobdiff.RecordImport(ctx, tx, item.JobID, item.UserID, item.SourceTitle, res); err != nil {
 				return nil, err
 			}
-			result := map[string]any{
-				"game_id": igdbID, "user_game_id": res.UserGameID,
-				"is_new_addition": res.Created, "already_exists": !res.Created,
+			result := importer.ItemResult{
+				GameID: igdbID, UserGameID: res.UserGameID,
+				IsNewAddition: res.Created, AlreadyExists: !res.Created,
 			}
 			if prices != nil {
 				// After Acquire, which takes a game with a Copy off the Wishlist.
@@ -201,17 +201,13 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 				if err != nil {
 					return nil, fmt.Errorf("restore price tracking: %w", err)
 				}
-				result[restoredListingsKey] = listings
+				result.RestoredListings = &listings
 			}
 			return json.Marshal(result)
 		},
 	})
 	return endImportItem(ctx, w.LC, job.JobRow, item.ID, err)
 }
-
-// restoredListingsKey is where an import item's result has the number of
-// Listings it restored.
-const restoredListingsKey = "restored_listings"
 
 // errAcquire marks an Acquire error that will not go away by trying again.
 var errAcquire = errors.New("acquire")
