@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { useRouterState } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
@@ -28,13 +28,18 @@ import { EditionChoice } from './edition-choice';
 import {
   useExternalGames,
   useSkipExternalGame,
+  useSkipExternalGames,
   useUnskipExternalGame,
+  useUnskipExternalGames,
   useMatchExternalGame,
   useRetryFailedExternalGames,
   useRetryExternalGame,
 } from '@/hooks/use-sync';
-import { isOrphanActionRequired } from '@/api/sync';
+import { isOrphanActionRequired, type OrphanAction } from '@/api/sync';
+import { OrphanDialog } from './orphan-dialog';
 import { useEditionLabel } from '@/hooks/use-edition-label';
+import { useStorefront } from '@/hooks';
+import { StoreSearchLink } from '@/components/storefront-link';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ExternalGame, ExternalGameEdition, IGDBGameCandidate, SyncStorefront } from '@/types';
@@ -74,14 +79,21 @@ function hasSeveralEditions(game: ExternalGame) {
 }
 
 /**
- * OrphanQuestion names the games in the keep-or-remove question of a Rematch:
- * the library game of the current match is left with no copies, and the
- * chosen game is added either way.
+ * OrphanQuestion asks keep or remove for a Rematch: the library game of the
+ * current match is left with no copies, and the chosen game is added either
+ * way.
  */
-function OrphanQuestion({ req }: { req: MatchRequest }) {
+function OrphanQuestion({
+  req,
+  onChoose,
+  onCancel,
+}: {
+  req: MatchRequest;
+  onChoose: (action: OrphanAction) => void;
+  onCancel: () => void;
+}) {
   const { t } = useTranslation('sync');
   const editionLabel = useEditionLabel();
-  const current = req.game.igdb_title ?? t('externalGames.orphan.currentFallback');
   const subject = req.edition
     ? t('externalGames.orphan.subjectWithEdition', {
         title: req.game.title,
@@ -89,28 +101,26 @@ function OrphanQuestion({ req }: { req: MatchRequest }) {
       })
     : req.game.title;
   return (
-    <AlertDialogHeader>
-      <AlertDialogTitle>
-        {req.game.igdb_title
-          ? t('externalGames.orphan.title', { game: req.game.igdb_title })
-          : t('externalGames.orphan.titleFallback')}
-      </AlertDialogTitle>
-      <AlertDialogDescription>
-        {t('externalGames.orphan.description', { subject, newTitle: req.newTitle, current })}
-        <span className="mt-2 block">
-          {t('externalGames.orphan.addedEitherWay', { newTitle: req.newTitle })}
-        </span>
-      </AlertDialogDescription>
-    </AlertDialogHeader>
+    <OrphanDialog
+      current={req.game.igdb_title}
+      subject={subject}
+      newTitle={req.newTitle}
+      onChoose={onChoose}
+      onCancel={onCancel}
+    />
   );
 }
 
 // GameTitle renders the storefront title, linking to the game's store page when
 // a store URL is available so users can disambiguate same-named titles (e.g. the
-// 1993 vs 2024 "Alone in the Dark"). Falls back to plain text otherwise. When
+// 1993 vs 2024 "Alone in the Dark"). Without one, an Epic game links to a search
+// of the store for its title (#2009); otherwise it is plain text. When
 // another entry has the same title, its platforms and the storefront's id of
 // its representative go under the title to tell the two apart.
 function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?: boolean }) {
+  const { t } = useTranslation('common');
+  // The storefront's name is only needed to label a search link.
+  const { data: storefront } = useStorefront(game.store_search_url ? game.storefront : undefined);
   const title = game.store_url ? (
     <a
       href={game.store_url}
@@ -121,6 +131,18 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
       {game.title}
       <ExternalLink className="h-3 w-3 text-muted-foreground" aria-hidden />
     </a>
+  ) : game.store_search_url ? (
+    <StoreSearchLink
+      href={game.store_search_url}
+      label={
+        storefront
+          ? t('storeSearch', { storefront: storefront.display_name, title: game.title })
+          : t('storeSearchUnnamed', { title: game.title })
+      }
+      className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+    >
+      {game.title}
+    </StoreSearchLink>
   ) : (
     <>{game.title}</>
   );
@@ -134,33 +156,58 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
   );
 }
 
-/** A game waiting for a match: its title, and the Find match and Skip buttons. */
+/**
+ * An Unmatched game: its title, and the Find match and Skip buttons. It is a row
+ * of a list that keeps the focus (list-focus), on Find match. While a decision
+ * is saved the buttons do nothing but are not disabled, which would lose it.
+ */
 function FindMatchRow({
   game,
   sameTitle,
   onFindMatch,
   onSkip,
-  findMatchDisabled,
-  skipDisabled,
+  isSaving,
 }: {
   game: ExternalGame;
   sameTitle: boolean;
   onFindMatch: () => void;
   onSkip: () => void;
-  findMatchDisabled: boolean;
-  skipDisabled: boolean;
+  isSaving: boolean;
 }) {
   const { t } = useTranslation('sync');
+  const findMatch = useRef<HTMLButtonElement>(null);
+  const press = (decide: () => void) => {
+    if (isSaving) return;
+    // A click on Skip focuses Skip, and in Safari a click focuses nothing.
+    findMatch.current?.focus({ preventScroll: true });
+    decide();
+  };
   return (
-    <TableRow>
+    <TableRow data-unmatched-ids={game.editions.map((e) => e.id).join(' ')}>
       <TableCell>
         <GameTitle game={game} sameTitle={sameTitle} />
       </TableCell>
       <TableCell className="text-right space-x-2">
-        <Button size="sm" variant="outline" onClick={onFindMatch} disabled={findMatchDisabled}>
+        <Button
+          ref={findMatch}
+          size="sm"
+          variant="outline"
+          className="aria-disabled:opacity-50"
+          onClick={() => press(onFindMatch)}
+          aria-disabled={isSaving}
+          data-list-link
+          data-review="match"
+        >
           {t('externalGames.findMatch')}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onSkip} disabled={skipDisabled}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="aria-disabled:opacity-50"
+          onClick={() => press(onSkip)}
+          aria-disabled={isSaving}
+          data-review="skip"
+        >
           {t('externalGames.skip')}
         </Button>
       </TableCell>
@@ -228,12 +275,58 @@ function EditionDecisionDialog({ decision, onCancel, onConfirm }: EditionDecisio
   );
 }
 
+// UnskipAllDialog asks before Unskip all, saying how many of games are added
+// to the library now (those with a match) and how many wait for a sync.
+function UnskipAllDialog({
+  games,
+  onCancel,
+  onConfirm,
+}: {
+  games: ExternalGame[];
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation('sync');
+  const matchedNow = games.filter((g) => g.resolved_igdb_id !== null).length;
+  const unmatchedLater = games.length - matchedNow;
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onCancel();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('externalGames.unskipAll.title', { count: games.length })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {matchedNow > 0 && t('externalGames.unskipAll.matchedNow', { count: matchedNow })}
+            {matchedNow > 0 && unmatchedLater > 0 && ' '}
+            {unmatchedLater > 0 &&
+              t('externalGames.unskipAll.unmatchedLater', { count: unmatchedLater })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={onCancel}>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>
+            {t('externalGames.unskipAll.confirm', { count: games.length })}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function ExternalGamesSection({ storefront, isSyncing = false }: ExternalGamesSectionProps) {
   const { data: games = [], isLoading } = useExternalGames(storefront, {
     refetchInterval: isSyncing ? 5000 : undefined,
   });
   const { mutate: skip, isPending: isSkipping } = useSkipExternalGame();
+  const { mutate: skipRest, isPending: isSkippingRest } = useSkipExternalGames();
   const { mutate: unskip, isPending: isUnskipping } = useUnskipExternalGame();
+  const { mutate: unskipAll, isPending: isUnskippingAll } = useUnskipExternalGames();
   const { mutate: match, isPending: isMatching } = useMatchExternalGame();
   const { mutate: retryAll, isPending: isRetryingAll } = useRetryFailedExternalGames();
   const {
@@ -248,12 +341,17 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const [matching, setMatching] = useState<Matching | null>(null);
   const [pendingMatch, setPendingMatch] = useState<MatchRequest | null>(null);
   const [editionDecision, setEditionDecision] = useState<EditionDecision | null>(null);
+  // The ids of the Unmatched entries Skip the rest asks about: those
+  // shown when it was clicked, not ones that arrive while the dialog is open.
+  const [skipRestIds, setSkipRestIds] = useState<string[] | null>(null);
+  // The Skipped entries Unskip all asks about: those shown when it was
+  // clicked, not ones skipped while the dialog is open.
+  const [unskipAllGames, setUnskipAllGames] = useState<ExternalGame[] | null>(null);
   const [skippedOpen, setSkippedOpen] = useState(false);
   const [matchedOpen, setMatchedOpen] = useState(false);
 
-  const needsReview = games.filter((g) => g.sync_status === 'needs_review');
-  const failed = games.filter((g) => g.sync_status === 'failed');
   const unmatched = games.filter((g) => g.sync_status === 'unmatched');
+  const failed = games.filter((g) => g.sync_status === 'failed');
   const skipped = games.filter((g) => g.sync_status === 'skipped');
   const matched = games.filter((g) => g.sync_status === 'matched');
   const titleCounts = new Map<string, number>();
@@ -262,12 +360,14 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
 
   // Initial hash navigation fires before the games query resolves, so the
   // browser can't find #needs-review on first paint. Re-trigger the scroll
-  // once the section has rendered.
+  // once the section has rendered, and not again as games leave the list: the
+  // page would jump away from the one that gets the focus.
+  const hasUnmatched = unmatched.length > 0;
   useEffect(() => {
-    if (hash === 'needs-review' && needsReview.length > 0) {
+    if (hash === 'needs-review' && hasUnmatched) {
       document.getElementById('needs-review')?.scrollIntoView();
     }
-  }, [hash, needsReview.length]);
+  }, [hash, hasUnmatched]);
 
   if (isLoading || games.length === 0) return null;
 
@@ -279,7 +379,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   // sendMatch sends a Match; when the server asks what to do with a
   // library game it would leave with no storefront link, the keep-or-remove
   // question opens and the request is repeated with the answer.
-  function sendMatch(req: MatchRequest, orphanAction?: 'keep' | 'remove') {
+  function sendMatch(req: MatchRequest, orphanAction?: OrphanAction) {
     match(
       {
         id: req.id,
@@ -330,25 +430,38 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   return (
     <>
       <div className="space-y-4">
-        {needsReview.length > 0 && (
+        {unmatched.length > 0 && (
           <Card id="needs-review" className="scroll-mt-4">
-            <CardHeader>
-              <CardTitle className="text-base">
-                {t('externalGames.pendingReview', { count: needsReview.length })}
-              </CardTitle>
+            <CardHeader className="flex flex-row items-start justify-between gap-4">
+              <div className="space-y-1.5">
+                <CardTitle className="text-base">
+                  {t('externalGames.unmatched', { count: unmatched.length })}
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">{t('externalGames.unmatchedHint')}</p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => setSkipRestIds(unmatched.map((g) => g.id))}
+                disabled={isSkippingRest}
+              >
+                {isSkippingRest
+                  ? t('externalGames.skipRest.skipping')
+                  : t('externalGames.skipRest.button')}
+              </Button>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
                 <TableBody>
-                  {needsReview.map((game) => (
+                  {unmatched.map((game) => (
                     <FindMatchRow
                       key={game.id}
                       game={game}
                       sameTitle={sameTitle(game)}
                       onFindMatch={() => setMatching({ game, editionId: null })}
                       onSkip={() => handleSkip(game)}
-                      findMatchDisabled={isMatching}
-                      skipDisabled={isSkipping}
+                      isSaving={isMatching || isSkipping}
                     />
                   ))}
                 </TableBody>
@@ -391,34 +504,6 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                         </Button>
                       </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        )}
-
-        {unmatched.length > 0 && (
-          <Card id="unmatched" className="scroll-mt-4">
-            <CardHeader>
-              <CardTitle className="text-base">
-                {t('externalGames.unmatched', { count: unmatched.length })}
-              </CardTitle>
-              <p className="text-sm text-muted-foreground">{t('externalGames.unmatchedHint')}</p>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableBody>
-                  {unmatched.map((game) => (
-                    <FindMatchRow
-                      key={game.id}
-                      game={game}
-                      sameTitle={sameTitle(game)}
-                      onFindMatch={() => setMatching({ game, editionId: null })}
-                      onSkip={() => handleSkip(game)}
-                      findMatchDisabled={isMatching}
-                      skipDisabled={isSkipping}
-                    />
                   ))}
                 </TableBody>
               </Table>
@@ -496,8 +581,8 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
         {skipped.length > 0 && (
           <Collapsible open={skippedOpen} onOpenChange={setSkippedOpen}>
             <Card>
-              <CardHeader className="py-3">
-                <CollapsibleTrigger className="flex w-full items-center justify-between">
+              <CardHeader className="flex flex-row items-center gap-4 py-3">
+                <CollapsibleTrigger className="flex flex-1 items-center justify-between">
                   <CardTitle className="text-base">
                     {t('externalGames.skipped', { count: skipped.length })}
                   </CardTitle>
@@ -508,6 +593,16 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                     )}
                   />
                 </CollapsibleTrigger>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setUnskipAllGames(skipped)}
+                  disabled={isUnskippingAll}
+                >
+                  {isUnskippingAll
+                    ? t('externalGames.unskipAll.unskipping')
+                    : t('externalGames.unskipAll.button')}
+                </Button>
               </CardHeader>
               <CollapsibleContent>
                 <CardContent className="p-0">
@@ -550,6 +645,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
           onEditionChange={(editionId) => setMatching({ ...matching, editionId })}
           onClose={() => setMatching(null)}
           onSelect={(candidate) => handleSelect(matching, candidate)}
+          initialShow="games"
         />
       )}
 
@@ -561,40 +657,59 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
         />
       )}
 
-      {pendingMatch && (
+      {skipRestIds && (
         <AlertDialog
           open
           onOpenChange={(o) => {
-            if (!o) setPendingMatch(null);
+            if (!o) setSkipRestIds(null);
           }}
         >
           <AlertDialogContent>
-            <OrphanQuestion req={pendingMatch} />
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t('externalGames.skipRest.title', { count: skipRestIds.length })}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('externalGames.skipRest.description', { count: skipRestIds.length })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setPendingMatch(null)}>
+              <AlertDialogCancel onClick={() => setSkipRestIds(null)}>
                 {t('cancel', { ns: 'common' })}
               </AlertDialogCancel>
               <AlertDialogAction
-                variant="outline"
                 onClick={() => {
-                  sendMatch(pendingMatch, 'keep');
-                  setPendingMatch(null);
+                  skipRest(skipRestIds);
+                  setSkipRestIds(null);
                 }}
               >
-                {t('externalGames.orphan.keep')}
-              </AlertDialogAction>
-              <AlertDialogAction
-                variant="destructive-solid"
-                onClick={() => {
-                  sendMatch(pendingMatch, 'remove');
-                  setPendingMatch(null);
-                }}
-              >
-                {t('externalGames.orphan.remove')}
+                {t('externalGames.skipRest.confirm', { count: skipRestIds.length })}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+      )}
+
+      {unskipAllGames && (
+        <UnskipAllDialog
+          games={unskipAllGames}
+          onCancel={() => setUnskipAllGames(null)}
+          onConfirm={() => {
+            unskipAll(unskipAllGames.map((g) => g.id));
+            setUnskipAllGames(null);
+          }}
+        />
+      )}
+
+      {pendingMatch && (
+        <OrphanQuestion
+          req={pendingMatch}
+          onChoose={(action) => {
+            sendMatch(pendingMatch, action);
+            setPendingMatch(null);
+          }}
+          onCancel={() => setPendingMatch(null)}
+        />
       )}
     </>
   );

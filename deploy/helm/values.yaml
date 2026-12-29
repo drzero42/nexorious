@@ -37,17 +37,10 @@ nexorious:
   # -- Example: postgresql://user:pass@my-postgres:5432/nexorious
   databaseUrl: ""
 
-  # -- Legendary work directory. Injected as LEGENDARY_WORK_DIR and mounted
-  # -- as an emptyDir volume. Set to empty to disable Epic sync entirely.
-  # -- Note: legendary auth state is stored in the database, and each sign-in
-  # -- or sync works in its own temporary directory here, so the emptyDir is
-  # -- safe to lose on pod restarts.
-  legendaryWorkDir: "/var/lib/legendary"
-
   # -- Writable /tmp emptyDir for the main container and the migrate
   # -- initContainer. Both run with readOnlyRootFilesystem: true,
   # -- so /tmp must be a separate volume. Backups (scheduled, manual and the
-  # -- migrate initContainer's pre-migration backup) stage pg_dump output and a copy
+  # -- migrate initContainer's pre-migration backup) stage the database rows and a copy
   # -- of the cover-art directory here before producing the final archive,
   # -- and restore endpoints buffer uploaded tarballs here before extracting.
   # -- Bump sizeLimit if your cover-art library or restore payloads are
@@ -172,8 +165,7 @@ cnpg:
   # -- release, but the operator updates a cluster only when its image changes;
   # -- to fix one minor release, set a full tag such as
   # -- ghcr.io/cloudnative-pg/postgresql:19.<minor>-standard-trixie.
-  # -- Backup and restore work only on a server major version the nexorious
-  # -- image ships a client for; see "PostgreSQL versions" in docs/admin-guide.md.
+  # -- The versions Nexorious runs on: https://nexorious.org/admin/postgresql-versions/.
   imageName: ""
   storage:
     # -- Size of each instance's data volume.
@@ -192,7 +184,8 @@ cnpg:
 # =============================================================================
 # Wraps the source-of-truth rules in deploy/observability/ into each backend's
 # canonical object. All default OFF so a base install stays clean. See
-# docs/observability.md for setup and an example Alertmanager route.
+# https://nexorious.org/admin/monitoring/#log-based-alerts for setup and an
+# example Alertmanager route.
 alerts:
   # -- Master switch. Must be true for ANY alert object to render.
   enabled: false
@@ -361,7 +354,7 @@ controllers:
           # -- version is yours to upgrade, and changing only the tag does not
           # -- upgrade the database: a new major version refuses to start on
           # -- the old one's data in PGDATA. See "Upgrading PostgreSQL to a new
-          # -- major version" in docs/admin-guide.md.
+          # -- major version": https://nexorious.org/admin/upgrading-postgresql/.
           tag: ""
           pullPolicy: IfNotPresent
         env:
@@ -464,8 +457,8 @@ controllers:
           capabilities:
             drop: ["ALL"]
         # -- Default resources for the migrate initContainer. Before it
-        # -- migrates it takes a pre-migration backup: pg_dump runs under the
-        # -- same limit, and the archive is written by the migrate process.
+        # -- migrates it takes a pre-migration backup, which is written under the
+        # -- same limit.
         # -- Operators should override these for production workloads.
         resources:
           requests:
@@ -538,7 +531,7 @@ controllers:
           tag: "{{ .Chart.AppVersion }}"
           pullPolicy: IfNotPresent
         # Arguments, not a command: the image's entrypoint runs the server
-        # under an init that reaps the orphaned processes legendary leaves.
+        # under an init that reaps the orphaned processes a storefront CLI leaves.
         args:
           - serve
         securityContext:
@@ -547,7 +540,7 @@ controllers:
           capabilities:
             drop: ["ALL"]
         # -- Default resources for the nexorious main container. 384Mi leaves the
-        # -- Go memory limit room above one Legendary or Nile run (see the admin
+        # -- Go memory limit room above one Nile run (see the admin
         # -- guide's Memory limit). Operators should override these for production.
         resources:
           requests:
@@ -732,8 +725,10 @@ persistence:
   #       nexorious:
   #         main:
   #           - path: /app/storage/backups
-  #         migrate:
-  #           - path: /app/storage/backups
+  #
+  # Mounting it on main is enough: the chart gives the migrate initContainer
+  # every main mount at STORAGE_PATH, BACKUP_PATH or under them, so the
+  # pre-migration backup uses the same volumes.
   storage:
     enabled: true
     type: persistentVolumeClaim

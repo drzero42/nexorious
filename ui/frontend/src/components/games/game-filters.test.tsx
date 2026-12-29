@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@/test/test-utils';
+import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { GameFilters, type GameFiltersProps } from './game-filters';
 import { PlayStatus } from '@/types';
@@ -12,6 +12,7 @@ vi.mock('@/hooks', () => ({
   useAllStorefronts: vi.fn(),
   useFilterOptions: vi.fn(),
   useAllTags: vi.fn(),
+  usePools: vi.fn(),
 }));
 
 // Mock lucide-react icons
@@ -42,6 +43,7 @@ vi.mock('lucide-react', () => ({
       ▲
     </div>
   ),
+  Minus: () => null,
   Check: ({ className }: { className?: string }) => (
     <div data-testid="check-icon" className={className}>
       ✓
@@ -69,21 +71,6 @@ vi.mock('lucide-react', () => ({
   ),
 }));
 
-const mockPlatforms: Platform[] = [
-  {
-    name: 'pc',
-    display_name: 'PC',
-  },
-  {
-    name: 'ps5',
-    display_name: 'PlayStation 5',
-  },
-  {
-    name: 'xbox-series-x',
-    display_name: 'Xbox Series X',
-  },
-];
-
 const mockStorefronts: Storefront[] = [
   {
     name: 'steam',
@@ -92,6 +79,22 @@ const mockStorefronts: Storefront[] = [
   {
     name: 'epic-games-store',
     display_name: 'Epic Games Store',
+  },
+];
+
+const mockPlatforms: Platform[] = [
+  {
+    name: 'pc',
+    display_name: 'PC',
+    storefronts: mockStorefronts,
+  },
+  {
+    name: 'ps5',
+    display_name: 'PlayStation 5',
+  },
+  {
+    name: 'xbox-series-x',
+    display_name: 'Xbox Series X',
   },
 ];
 
@@ -129,6 +132,11 @@ const defaultProps: GameFiltersProps = {
   onSortOrderToggle: vi.fn(),
 };
 
+const mockPools = [
+  { id: 'pool-1', name: 'Up next', color: null, position: 0 },
+  { id: 'pool-2', name: 'Co-op night', color: null, position: 1 },
+];
+
 // Mock filter options data
 const mockFilterOptions = {
   genres: ['Action', 'RPG', 'Adventure'],
@@ -146,9 +154,13 @@ describe('GameFilters', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     // Default mock implementation
-    const { useAllPlatforms, useAllStorefronts, useFilterOptions, useAllTags } = vi.mocked(
-      await import('@/hooks'),
-    );
+    const { useAllPlatforms, useAllStorefronts, useFilterOptions, useAllTags, usePools } =
+      vi.mocked(await import('@/hooks'));
+    usePools.mockReturnValue({
+      data: mockPools,
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof usePools>);
     useAllPlatforms.mockReturnValue({
       data: mockPlatforms,
       isLoading: false,
@@ -345,7 +357,7 @@ describe('GameFilters', () => {
       expect(screen.getByText('Dominated')).toBeInTheDocument();
       expect(screen.getByText('Shelved')).toBeInTheDocument();
       expect(screen.getByText('Dropped')).toBeInTheDocument();
-      expect(screen.getByText('Replay')).toBeInTheDocument();
+      expect(screen.getByText('Replaying')).toBeInTheDocument();
     });
 
     it('preserves other filters when status changes', async () => {
@@ -400,6 +412,52 @@ describe('GameFilters', () => {
       expect(screen.getByText('PC')).toBeInTheDocument();
       expect(screen.getByText('PlayStation 5')).toBeInTheDocument();
       expect(screen.getByText('Xbox Series X')).toBeInTheDocument();
+    });
+
+    it('leaves out platforms that are off, but one that is selected', async () => {
+      const user = userEvent.setup();
+      const { useAllPlatforms } = vi.mocked(await import('@/hooks'));
+      useAllPlatforms.mockReturnValue({
+        data: mockPlatforms.map((p) => ({ ...p, enabled: p.name === 'pc' })),
+      } as unknown as ReturnType<typeof useAllPlatforms>);
+      render(
+        <GameFilters {...defaultProps} filters={{ ...defaultProps.filters, platforms: ['ps5'] }} />,
+      );
+      await user.click(screen.getByRole('button', { name: /filters/i }));
+      await user.click(screen.getByRole('combobox', { name: /platform/i }));
+
+      expect(screen.getByRole('checkbox', { name: 'PC' })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'PlayStation 5' })).toBeChecked();
+      expect(screen.queryByRole('checkbox', { name: 'Xbox Series X' })).not.toBeInTheDocument();
+    });
+
+    it('leaves out storefronts whose platforms are off, but one that is selected', async () => {
+      const user = userEvent.setup();
+      const { useAllPlatforms, useAllStorefronts } = vi.mocked(await import('@/hooks'));
+      const stadia = { name: 'stadia-store', display_name: 'Stadia Store' };
+      const ouya = { name: 'ouya-store', display_name: 'Ouya Store' };
+      useAllStorefronts.mockReturnValue({
+        data: [...mockStorefronts, stadia, ouya],
+      } as unknown as ReturnType<typeof useAllStorefronts>);
+      useAllPlatforms.mockReturnValue({
+        data: [
+          ...mockPlatforms,
+          { name: 'google-stadia', display_name: 'S', enabled: false, storefronts: [stadia] },
+          { name: 'ouya', display_name: 'O', enabled: false, storefronts: [ouya] },
+        ],
+      } as unknown as ReturnType<typeof useAllPlatforms>);
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ ...defaultProps.filters, storefronts: ['stadia-store'] }}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: /filters/i }));
+      await user.click(screen.getByRole('combobox', { name: /storefront/i }));
+
+      expect(screen.getByRole('checkbox', { name: 'Steam' })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'Stadia Store' })).toBeChecked();
+      expect(screen.queryByRole('checkbox', { name: 'Ouya Store' })).not.toBeInTheDocument();
     });
 
     it('handles empty platforms list (still shows Unknown option)', async () => {
@@ -655,6 +713,46 @@ describe('GameFilters', () => {
     });
   });
 
+  describe('pools filter (multi-select)', () => {
+    it('offers each pool and "Not in any pool", and selecting adds to the facet', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
+      await openFilters(user);
+
+      await user.click(screen.getByText('Pools').closest('button')!);
+      expect(screen.getByText('Up next')).toBeInTheDocument();
+      await user.click(screen.getByText('Not in any pool'));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({
+        search: '',
+        pools: ['none'],
+      });
+    });
+
+    it("names an active pool's chip by the pool's name", () => {
+      render(<GameFilters {...defaultProps} filters={{ search: '', pools: ['pool-2', 'none'] }} />);
+
+      expect(
+        screen.getByRole('button', { name: 'Remove filter: Co-op night' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Remove filter: Not in any pool' }),
+      ).toBeInTheDocument();
+    });
+
+    it('is hidden while the user has no pools', async () => {
+      const { usePools } = vi.mocked(await import('@/hooks'));
+      usePools.mockReturnValue({ data: [] } as unknown as ReturnType<typeof usePools>);
+      const user = userEvent.setup();
+      render(<GameFilters {...defaultProps} />);
+      await openFilters(user);
+
+      expect(screen.getByText('Tags')).toBeInTheDocument();
+      expect(screen.queryByText('Pools')).not.toBeInTheDocument();
+    });
+  });
+
   describe('filters button', () => {
     it('reads "Filters" with no active filter', () => {
       render(<GameFilters {...defaultProps} />);
@@ -691,6 +789,44 @@ describe('GameFilters', () => {
     });
   });
 
+  describe('each game once (#2018)', () => {
+    it('turns on showing each game once', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '' }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+      await openFilters(user);
+
+      const toggle = screen.getByRole('switch', { name: 'Show each game once' });
+      expect(toggle).not.toBeChecked();
+      await user.click(toggle);
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', onePerGame: true });
+    });
+
+    it('turns it off again', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '', onePerGame: true }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+      await openFilters(user);
+
+      await user.click(screen.getByRole('switch', { name: 'Show each game once' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', onePerGame: undefined });
+    });
+  });
+
   describe('active filter chips', () => {
     it('shows no chips and no "Clear all" when no filter is active', () => {
       render(<GameFilters {...defaultProps} filters={{ search: 'Test' }} />);
@@ -715,6 +851,90 @@ describe('GameFilters', () => {
       expect(onFiltersChange).toHaveBeenCalledWith({ search: '', genres: ['Action'] });
     });
 
+    it('goes back to only games when the games and DLC chip is removed', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '', kind: 'all' }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Remove filter: Games and DLC' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', kind: undefined });
+    });
+
+    it('turns showing each game once off when its chip is removed (#2018)', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '', onePerGame: true }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Remove filter: Each game once' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', onePerGame: undefined });
+    });
+
+    it('shows the achievement filter as one chip, which clears it', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{
+            search: '',
+            achievements: { achievements_missing_min: 1, achievements_missing_max: 5 },
+          }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+
+      await user.click(
+        screen.getByRole('button', { name: 'Remove filter: Achievements: Almost there' }),
+      );
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', achievements: undefined });
+    });
+
+    it('marks an achievement range the server would refuse as not applied', () => {
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{
+            search: '',
+            achievements: { achievements_missing_min: 5, achievements_missing_max: 1 },
+          }}
+        />,
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Remove filter: Achievements: 5–1 missing (not applied)',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('sets the achievement filter from the Achievements section', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
+
+      await user.click(screen.getByRole('button', { name: 'Filters' }));
+      await user.click(screen.getByRole('button', { name: '100%' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({
+        search: '',
+        achievements: { achievements_missing_max: 0 },
+      });
+    });
+
     it('shows "Clear all" only with more than one chip', () => {
       const { rerender } = render(
         <GameFilters {...defaultProps} filters={{ search: '', genres: ['RPG'] }} />,
@@ -728,6 +948,25 @@ describe('GameFilters', () => {
         />,
       );
       expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+    });
+
+    it('counts search text towards "Clear all" without making it a chip', () => {
+      const { rerender } = render(<GameFilters {...defaultProps} filters={{ search: 'Zelda' }} />);
+      expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+
+      rerender(<GameFilters {...defaultProps} filters={{ search: 'Zelda', genres: ['RPG'] }} />);
+      expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Remove filter/ })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+    });
+
+    it('moves focus to "Filters" after "Clear all"', async () => {
+      const user = userEvent.setup();
+      render(<GameFilters {...defaultProps} filters={{ search: 'Zelda', genres: ['RPG'] }} />);
+
+      await user.click(screen.getByRole('button', { name: 'Clear all' }));
+
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Filters/ })).toHaveFocus());
     });
 
     it('calls onFiltersChange with cleared filters when clicked', async () => {
@@ -763,6 +1002,7 @@ describe('GameFilters', () => {
         themes: [],
         playerPerspectives: [],
         tags: [],
+        pools: [],
       });
     });
   });
@@ -933,6 +1173,8 @@ describe('GameFilters', () => {
       // Get all option labels (query the text-sm span to exclude icon fallback characters)
       const options = screen
         .getAllByRole('checkbox')
+        // Only the open list's options, which sit in labels.
+        .filter((checkbox) => checkbox.closest('label'))
         .map(
           (checkbox) => checkbox.closest('label')?.querySelector('span.text-sm')?.textContent || '',
         );
@@ -953,6 +1195,8 @@ describe('GameFilters', () => {
       // Get all option labels (query the text-sm span to exclude icon fallback characters)
       const options = screen
         .getAllByRole('checkbox')
+        // Only the open list's options, which sit in labels.
+        .filter((checkbox) => checkbox.closest('label'))
         .map(
           (checkbox) => checkbox.closest('label')?.querySelector('span.text-sm')?.textContent || '',
         );

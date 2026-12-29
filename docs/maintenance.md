@@ -4,8 +4,8 @@ Nexorious runs a set of periodic maintenance workers on cron-style schedules,
 registered in `scheduler.BuildPeriodicJobs()`. This document is a process
 reference — what each task does and why — not an implementation guide.
 
-> For log-based alerting on these maintenance and sync failures, see
-> [observability.md](observability.md).
+> For log-based alerting on these maintenance and sync failures, see the admin
+> guide's [Monitoring and operations](admin/monitoring.md#log-based-alerts) page.
 
 ## Sync history pruning
 
@@ -25,6 +25,12 @@ Removes export files from disk and clears their stored path 24 hours after the
 export job completed. It also removes files in the exports directory that no Job
 refers to and that are more than a day old: the partial file of an export that
 was killed, or the file of a run whose Job had been cancelled meanwhile.
+
+## Custom cover cleanup
+
+Every night, removes the custom covers no user game refers to and that are more
+than a day old: replaced or removed ones, and those whose game or user was
+deleted. It never runs during a backup or restore; it waits until that is done.
 
 ## Unreferenced game cleanup
 

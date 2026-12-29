@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useUserGame } from '@/hooks';
+import { useIsChangingUserGame } from '@/hooks/use-games';
 import { GameEditForm } from '@/components/games/game-edit-form';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,13 +17,15 @@ export const Route = createFileRoute('/_authenticated/games/$id/edit')({
 
 export function GameEditPage() {
   const { t } = useTranslation('games');
-  const backText = useGameReturnBackText();
   const { id: gameId } = Route.useParams();
+  const backText = useGameReturnBackText(gameId);
   const navigate = useNavigate();
 
   const { data: game, isLoading, error } = useUserGame(gameId);
+  // The form starts from the game as it is, and saving it would undo these.
+  const isChanging = useIsChangingUserGame(gameId);
 
-  if (isLoading) {
+  if (isLoading || isChanging) {
     return <GameEditSkeleton />;
   }
 
@@ -33,7 +36,7 @@ export function GameEditPage() {
           <h1 className="mt-4 text-heading-lg">{t('notFound.title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
           <div className="mt-6">
-            <Button onClick={() => navigateToGameReturn(navigate)}>
+            <Button onClick={() => navigateToGameReturn(navigate, gameId)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               {backText}
             </Button>

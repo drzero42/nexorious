@@ -56,6 +56,7 @@ const createMockGame = (overrides: Partial<UserGame> = {}): UserGame => ({
     updated_at: '2024-01-01T00:00:00Z',
   },
   personal_rating: 4,
+  cover_source: 'igdb',
   is_loved: false,
   is_wishlisted: false,
   play_status: PlayStatus.IN_PROGRESS,
@@ -163,18 +164,90 @@ describe('GameList', () => {
       const onSelectGame = vi.fn();
       render(<GameList games={games} onSelectGame={onSelectGame} />);
 
-      // Should have 9 headers: checkbox + Cover + Title + Status + Platform(s) + Hours + Time to Beat + Rating + IGDB
+      // Should have 10 headers: checkbox + Cover + Title + Status + Platform(s) + Hours + Achievements + Time to Beat + Rating + IGDB
       const headers = screen.getAllByRole('columnheader');
-      expect(headers.length).toBe(9);
+      expect(headers.length).toBe(10);
     });
 
     it('does not render selection column header when onSelectGame is not provided', () => {
       const games = [createMockGame()];
       render(<GameList games={games} />);
 
-      // Should have 8 headers: Cover + Title + Status + Platform(s) + Hours + Time to Beat + Rating + IGDB
+      // Should have 9 headers: Cover + Title + Status + Platform(s) + Hours + Achievements + Time to Beat + Rating + IGDB
       const headers = screen.getAllByRole('columnheader');
-      expect(headers.length).toBe(8);
+      expect(headers.length).toBe(9);
+    });
+  });
+
+  describe('achievements column', () => {
+    it("shows each game's Achievement progress, or a dash without one", () => {
+      render(
+        <GameList
+          games={[
+            createMockGame({ achievement_progress: { unlocked: 12, total: 40 } }),
+            createMockGame({ id: 'other' as UserGameId, achievement_progress: null }),
+          ]}
+        />,
+      );
+      const rows = screen.getAllByRole('row').slice(1);
+      expect(rows[0]).toHaveTextContent('12/40');
+      expect(rows[1]).not.toHaveTextContent(/\d+\/\d+/);
+    });
+
+    it('makes 100% stand out, without a trophy', () => {
+      render(
+        <GameList
+          games={[
+            createMockGame({ achievement_progress: { unlocked: 40, total: 40 } }),
+            createMockGame({
+              id: 'other' as UserGameId,
+              achievement_progress: { unlocked: 199, total: 200 },
+            }),
+          ]}
+        />,
+      );
+      const complete = screen.getByText('40/40').parentElement;
+      expect(complete).toHaveClass('text-success', 'font-medium');
+      expect(complete?.querySelector('svg')).toBeNull();
+      expect(screen.getByText('199/200').parentElement).not.toHaveClass('text-success');
+    });
+
+    it('sorts by percentage unlocked from its header, nearest 100% first', async () => {
+      const user = userEvent.setup();
+      const onSortByChange = vi.fn();
+      const onSortOrderToggle = vi.fn();
+      const sort = {
+        sortBy: 'title' as const,
+        sortOrder: 'asc' as const,
+        onSortByChange,
+        onSortOrderToggle,
+      };
+      const { rerender } = render(<GameList games={[createMockGame()]} sort={sort} />);
+
+      await user.click(screen.getByRole('button', { name: 'Achievements' }));
+      expect(onSortByChange).toHaveBeenCalledWith('achievement_pct');
+      expect(screen.getByRole('columnheader', { name: 'Achievements' })).not.toHaveAttribute(
+        'aria-sort',
+      );
+
+      rerender(
+        <GameList
+          games={[createMockGame()]}
+          sort={{ ...sort, sortBy: 'achievement_pct', sortOrder: 'desc' }}
+        />,
+      );
+      expect(screen.getByRole('columnheader', { name: 'Achievements' })).toHaveAttribute(
+        'aria-sort',
+        'descending',
+      );
+      await user.click(screen.getByRole('button', { name: 'Achievements' }));
+      expect(onSortOrderToggle).toHaveBeenCalled();
+    });
+
+    it('is a plain header without sort handlers', () => {
+      render(<GameList games={[createMockGame()]} />);
+      expect(screen.getByRole('columnheader', { name: 'Achievements' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Achievements' })).not.toBeInTheDocument();
     });
   });
 
@@ -283,7 +356,7 @@ describe('GameList', () => {
       { status: PlayStatus.DOMINATED, label: 'Dominated', token: 'status-dominated' },
       { status: PlayStatus.SHELVED, label: 'Shelved', token: 'status-shelved' },
       { status: PlayStatus.DROPPED, label: 'Dropped', token: 'status-dropped' },
-      { status: PlayStatus.REPLAY, label: 'Replay', token: 'status-replay' },
+      { status: PlayStatus.REPLAY, label: 'Replaying', token: 'status-replay' },
     ];
 
     it.each(statusTestCases)(
@@ -296,6 +369,39 @@ describe('GameList', () => {
         expect(badge.getAttribute('style')).toContain(`color: var(--${token})`);
       },
     );
+  });
+
+  describe('DLC badge (#2017)', () => {
+    it('marks DLC and expansions in the table', () => {
+      const base = createMockGame();
+      render(
+        <GameList
+          games={[
+            { ...base, id: 'ug-dlc' as UserGameId, game: { ...base.game, igdb_game_type: 1 } },
+            { ...base, id: 'ug-exp' as UserGameId, game: { ...base.game, igdb_game_type: 2 } },
+            { ...base, id: 'ug-game' as UserGameId, game: { ...base.game, igdb_game_type: 0 } },
+          ]}
+        />,
+      );
+      expect(screen.getAllByText('DLC')).toHaveLength(1);
+      expect(screen.getAllByText('Expansion')).toHaveLength(1);
+    });
+  });
+
+  describe('versions marker (#2018)', () => {
+    it('marks a game owned in several versions in the table', () => {
+      const base = createMockGame();
+      render(
+        <GameList
+          games={[
+            { ...base, id: 'ug-two' as UserGameId, versions_owned: 2 },
+            { ...base, id: 'ug-one' as UserGameId, versions_owned: 1 },
+          ]}
+        />,
+      );
+      expect(screen.getAllByLabelText(/versions of this game/)).toHaveLength(1);
+      expect(screen.getByLabelText('You own 2 versions of this game')).toBeInTheDocument();
+    });
   });
 
   describe('loved indicator', () => {
@@ -845,6 +951,31 @@ describe('GameList', () => {
     });
   });
 
+  describe('pool icon', () => {
+    it('shows next to the title for a game in a pool, and not for one in none', async () => {
+      const user = userEvent.setup();
+      render(
+        <GameList
+          games={[
+            createMockGame({
+              id: 'in' as UserGameId,
+              pools: [{ id: 'pool-1', name: 'Backlog', color: null, queue_position: null }],
+            }),
+            createMockGame({ id: 'out' as UserGameId, pools: [] }),
+          ]}
+        />,
+      );
+
+      const buttons = screen.getAllByRole('button', { name: 'In 1 pool' });
+      expect(buttons).toHaveLength(1);
+      await user.click(buttons[0]);
+      expect(screen.getByRole('link', { name: 'Backlog' })).toHaveAttribute(
+        'href',
+        '/pools/pool-1',
+      );
+    });
+  });
+
   describe('mobile card layout', () => {
     const originalMatchMedia = window.matchMedia;
 
@@ -864,6 +995,22 @@ describe('GameList', () => {
 
     afterEach(() => {
       window.matchMedia = originalMatchMedia;
+    });
+
+    it('marks a DLC on its card', () => {
+      const base = createMockGame();
+      render(<GameList games={[{ ...base, game: { ...base.game, igdb_game_type: 1 } }]} />);
+
+      expect(screen.getByText('DLC')).toBeInTheDocument();
+    });
+
+    it('makes 100% achievements stand out', () => {
+      render(
+        <GameList
+          games={[createMockGame({ achievement_progress: { unlocked: 40, total: 40 } })]}
+        />,
+      );
+      expect(screen.getByText('40/40').parentElement).toHaveClass('text-success', 'font-medium');
     });
 
     it('renders cards instead of a table on narrow viewports', () => {
@@ -939,6 +1086,20 @@ describe('GameList', () => {
         .getAllByRole('generic')
         .filter((el) => el.className.includes('animate-pulse'));
       expect(skeletons.length).toBeGreaterThanOrEqual(10);
+    });
+
+    it('shows the pool icon for a game in a pool', () => {
+      render(
+        <GameList
+          games={[
+            createMockGame({
+              pools: [{ id: 'pool-1', name: 'Backlog', color: null, queue_position: null }],
+            }),
+          ]}
+        />,
+      );
+
+      expect(screen.getByRole('button', { name: 'In 1 pool' })).toBeInTheDocument();
     });
   });
 });

@@ -16,6 +16,7 @@ import (
 	"github.com/riverqueue/river"
 	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
 
+	"github.com/drzero42/nexorious/docs"
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/backup"
@@ -28,11 +29,17 @@ import (
 	migrate "github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/observability"
+	"github.com/drzero42/nexorious/internal/pricetracking"
+	"github.com/drzero42/nexorious/internal/pricetracking/seller"
+	"github.com/drzero42/nexorious/internal/ratelimit"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	itchiosvc "github.com/drzero42/nexorious/internal/services/itchio"
+	microsoftstoresvc "github.com/drzero42/nexorious/internal/services/microsoftstore"
+	nintendoeshopsvc "github.com/drzero42/nexorious/internal/services/nintendoeshop"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
@@ -106,7 +113,10 @@ type options struct {
 	riverClient  *river.Client[pgx.Tx]
 	lifecycle    *joblifecycle.Module
 	notifySender notify.Sender
+	pushSender   notify.PushSender
+	vapidStore   *notify.VAPIDStore
 	steamClient  *steamsvc.Client
+	prices       *pricetracking.Module
 }
 
 // WithRiverClient gives the handlers the working River client.
@@ -127,11 +137,31 @@ func WithNotifySender(s notify.Sender) Option {
 	return func(o *options) { o.notifySender = s }
 }
 
+// WithPushSender gives the push channel test endpoint the process's push
+// sender, the one the notify worker pushes with. Without it New builds one that
+// refuses local addresses (notify.BlockLocal).
+func WithPushSender(s notify.PushSender) Option {
+	return func(o *options) { o.pushSender = s }
+}
+
+// WithVAPIDStore gives the push endpoints the process's VAPID key store.
+// Without it New builds one on db.
+func WithVAPIDStore(s *notify.VAPIDStore) Option {
+	return func(o *options) { o.vapidStore = s }
+}
+
 // WithSteamClient gives the sync handlers the process's Steam client, the one
 // the sync workers use, so they share its rate limit. Without it New builds one
 // with its own limiter at the default rate.
 func WithSteamClient(c *steamsvc.Client) Option {
 	return func(o *options) { o.steamClient = c }
+}
+
+// WithPriceTracking gives the handlers the process's price tracking module, the
+// one the Price check worker uses, so they share the Sellers' rate limits.
+// Without it New builds one with limiters of its own.
+func WithPriceTracking(m *pricetracking.Module) Option {
+	return func(o *options) { o.prices = m }
 }
 
 // newDefaultLifecycle builds a lifecycle module on db with the registered
@@ -170,9 +200,24 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	if notifySender == nil {
 		notifySender = notify.NewShoutrrrSender(notify.BlockLocal)
 	}
+	vapidStore := o.vapidStore
+	if vapidStore == nil {
+		vapidStore = notify.NewVAPIDStore(db, encrypter)
+	}
+	pushSender := o.pushSender
+	if pushSender == nil {
+		pushSender = notify.NewWebPushSender(notify.BlockLocal, vapidStore)
+	}
 	steamClient := o.steamClient
 	if steamClient == nil {
 		steamClient = steamsvc.NewClient(steamsvc.Options{})
+	}
+
+	prices := o.prices
+	if prices == nil {
+		prices = pricetracking.New(db, igdbClient, seller.All(), func(_ string, rps float64, burst int) ratelimit.Limiter {
+			return ratelimit.NewLocal(rps, burst)
+		})
 	}
 
 	// Before every gate, so a redirect or an error carries the headers too.
@@ -183,7 +228,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 
 	// Gate 1: DB unavailable, a restore that did not finish or a database
 	// server too old to run on — redirect everything except /db-error and its
-	// script, /health, /metrics, and /static/app.css. Restore-failed and
+	// script, /health, /metrics, /static/app.css and the help. Restore-failed and
 	// version-unsupported must be here, not in Gate 2, which lets /migrate
 	// through.
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
@@ -191,7 +236,8 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 			state := migrator.State()
 			if state.StopsAtDBError() {
 				path := c.Request().URL.Path
-				if path == "/db-error" || path == dbErrorScriptPath || path == "/health" || path == "/metrics" || path == "/static/app.css" {
+				if path == "/db-error" || path == dbErrorScriptPath || path == "/health" || path == "/metrics" || path == "/static/app.css" ||
+					maint.IsHelpPath(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -204,7 +250,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		}
 	})
 
-	// Gate 2: migrations pending — redirect everything except /migrate* and its script, /api/migrate*, /health, /metrics, /static/app.css, brand icon assets
+	// Gate 2: migrations pending — redirect everything except /migrate* and its script, /api/migrate*, /health, /metrics, /static/app.css, brand assets, the help
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			state := migrator.State()
@@ -212,8 +258,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 				path := c.Request().URL.Path
 				if strings.HasPrefix(path, "/migrate") || path == migrateScriptPath || strings.HasPrefix(path, "/api/migrate") ||
 					path == "/health" || path == "/metrics" || path == "/static/app.css" ||
-					path == "/logo.svg" || path == "/favicon.svg" ||
-					path == "/favicon.ico" || path == "/apple-touch-icon.png" {
+					maint.IsBrandAsset(path) || maint.IsHelpPath(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -225,16 +270,14 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		}
 	})
 
-	// Gate 3: setup required — redirect everything except /setup and its script, /api/auth/setup/*, /health, /metrics, /api/migrate*, /static/app.css, brand icon assets
+	// Gate 3: setup required — redirect everything except /setup and its script, /api/auth/setup/*, /health, /metrics, /api/migrate*, /static/app.css, brand assets, the help
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			if migrator.NeedsSetup() {
 				path := c.Request().URL.Path
 				if path == "/setup" || path == setupScriptPath || strings.HasPrefix(path, "/api/auth/setup") ||
 					path == "/health" || path == "/metrics" || strings.HasPrefix(path, "/api/migrate") ||
-					path == "/static/app.css" ||
-					path == "/logo.svg" || path == "/favicon.svg" ||
-					path == "/favicon.ico" || path == "/apple-touch-icon.png" {
+					path == "/static/app.css" || maint.IsBrandAsset(path) || maint.IsHelpPath(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -261,12 +304,12 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	}
 
 	mh := migrate.NewHandler(migrator, db)
-	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender, steamClient)
+	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender, pushSender, vapidStore, steamClient, prices)
 
 	return e
 }
 
-func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender, steamClient *steamsvc.Client) {
+func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender, pushSender notify.PushSender, vapidStore *notify.VAPIDStore, steamClient *steamsvc.Client, prices *pricetracking.Module) {
 	// Migration routes (bypass gate 2 via prefix)
 	e.GET("/migrate", mh.HandleMigrateUI)
 	e.GET("/api/migrate/status", mh.HandleStatus)
@@ -282,10 +325,9 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 			status = state.String()
 		}
 		body := map[string]any{
-			"status":           status,
-			"igdb_status":      igdbStatus,
-			"backup_available": backup.ClientAvailable(),
-			"instance_id":      instanceID,
+			"status":      status,
+			"igdb_status": igdbStatus,
+			"instance_id": instanceID,
 			// Maintenance mode is switched on by a restore and only by a restore.
 			"restore_in_progress": maint.IsMaintenanceMode(),
 		}
@@ -334,6 +376,16 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 	e.GET(migrateScriptPath, serveScript(ui.MigrateBox, "migrate/migrate.js"))
 	e.GET(setupScriptPath, serveScript(ui.SetupBox, "setup/setup.js"))
 
+	// The help this install was built with, without a session (every gate
+	// lets it through).
+	helpFS, err := fs.Sub(docs.FS, "dist")
+	if err != nil {
+		panic(fmt.Sprintf("api: help sub-FS: %v", err))
+	}
+	if err := registerHelpRoutes(e, helpFS); err != nil {
+		panic(fmt.Sprintf("api: help routes: %v", err))
+	}
+
 	// Setup page (bypassed by Gate 3)
 	e.GET("/setup", func(c *echo.Context) error {
 		if !migrator.NeedsSetup() {
@@ -359,16 +411,22 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 
 	// Auth routes — only registered when a DB is available.
 	if db != nil {
-		ah := NewAuthHandler(db, cfg)
+		ah := NewAuthHandler(db, cfg, encrypter)
 
 		// Public auth routes (no auth required)
 		e.POST("/api/auth/login", ah.HandleLogin)
+		e.POST("/api/auth/login/code", ah.HandleLoginCode)
 
 		// Auth-protected auth routes
 		authGroup := e.Group("/api/auth", auth.AuthMiddleware(db))
 		authGroup.POST("/logout", ah.HandleLogout)
 		authGroup.GET("/me", ah.HandleGetMe)
 		authGroup.PUT("/change-password", ah.HandleChangePassword)
+		authGroup.GET("/two-factor", ah.HandleTwoFactorStatus)
+		authGroup.POST("/two-factor/setup", ah.HandleTwoFactorSetup)
+		authGroup.POST("/two-factor/confirm", ah.HandleTwoFactorConfirm)
+		authGroup.POST("/two-factor/disable", ah.HandleTwoFactorDisable)
+		authGroup.POST("/two-factor/recovery-codes", ah.HandleNewRecoveryCodes)
 		authGroup.GET("/username/check/:username", ah.HandleCheckUsername)
 		authGroup.PUT("/username", ah.HandleChangeUsername)
 		authGroup.GET("/sessions", ah.HandleListSessions)
@@ -413,6 +471,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		ph := NewPlatformsHandler(db)
 		platformsGroup := e.Group("/api/platforms", auth.AuthMiddleware(db))
 		platformsGroup.GET("", ph.HandleListPlatforms)
+		platformsGroup.PATCH("/choices", ph.HandlePatchChoices)
 		platformsGroup.GET("/simple-list", ph.HandleSimpleList)
 		platformsGroup.GET("/storefronts/simple-list", ph.HandleStorefrontSimpleList)
 		platformsGroup.GET("/storefronts", ph.HandleListStorefronts)
@@ -443,6 +502,9 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		poolsGroup.DELETE("/:id/games/:userGameId", poolsHandler.HandleRemovePoolGame)
 		poolsGroup.PUT("/:id/queue", poolsHandler.HandleSetQueue)
 
+		// The Command menu's search (#2153)
+		e.GET("/api/search", NewSearchHandler(db).HandleSearch, auth.AuthMiddleware(db))
+
 		// Library Smells routes (#1144). Static "" before "/:checkID"; the
 		// /apply, /ignore, /ignored segments are children of :checkID.
 		smellsHandler := NewLibrarySmellsHandler(db)
@@ -454,11 +516,6 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		smellsGroup.DELETE("/:checkID/ignore", smellsHandler.HandleRestore)
 		smellsGroup.GET("/:checkID/ignored", smellsHandler.HandleListIgnored)
 
-		// Docs routes (auth-protected; admin-guide additionally gated in-handler)
-		dch := NewDocsHandler()
-		docsGroup := e.Group("/api/docs", auth.AuthMiddleware(db))
-		docsGroup.GET("/:slug", dch.HandleGetDoc)
-
 		// Games routes (all auth-protected)
 		gh := NewGamesHandler(db, igdbClient, cfg, lifecycle)
 		gamesGroup := e.Group("/api/games", auth.AuthMiddleware(db))
@@ -466,10 +523,11 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		gamesGroup.POST("/store-links/refresh-job", gh.HandleStartStoreLinkRefreshJob)
 		gamesGroup.POST("/search/igdb", gh.HandleSearchIGDB)
 		gamesGroup.GET("/igdb/:igdb_id", gh.HandleGetIGDBGame)
+		gamesGroup.GET("/igdb/:igdb_id/dlc", gh.HandleListIGDBDLC)
 		gamesGroup.POST("/igdb-import", gh.HandleImportFromIGDB)
 
 		// User Games routes (all auth-protected)
-		ugh := NewUserGamesHandler(db, lifecycle)
+		ugh := NewUserGamesHandler(db, lifecycle, prices, cfg.StoragePath)
 		userGamesGroup := e.Group("/api/user-games", auth.AuthMiddleware(db))
 		userGamesGroup.GET("", ugh.HandleListUserGames)
 		userGamesGroup.POST("", ugh.HandleCreateUserGame)
@@ -484,6 +542,11 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		userGamesGroup.DELETE("/:id", ugh.HandleDeleteUserGame)
 		userGamesGroup.PUT("/:id/progress", ugh.HandleUpdateProgress)
 		userGamesGroup.PUT("/:id/tags", ugh.HandleReplaceTags)
+		userGamesGroup.PUT("/:id/cover", ugh.HandleSetCustomCover)
+		userGamesGroup.DELETE("/:id/cover", ugh.HandleRemoveCustomCover)
+		userGamesGroup.GET("/:id/cover/:name", ugh.HandleGetCustomCover)
+		userGamesGroup.GET("/:id/dlc", gh.HandleGetUserGameDLC)
+		userGamesGroup.GET("/:id/versions", ugh.HandleGetUserGameVersions)
 		userGamesGroup.GET("/:id/platforms", ugh.HandleListPlatforms)
 		userGamesGroup.POST("/:id/platforms", ugh.HandleCreatePlatform)
 		userGamesGroup.POST("/:id/move-to-library", ugh.HandleMoveToLibrary)
@@ -569,12 +632,23 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		notificationsGroup.GET("/subscriptions", nh.HandleListSubscriptions)
 		notificationsGroup.PUT("/subscriptions", nh.HandlePutSubscriptions)
 		notificationsGroup.POST("/subscriptions/reset", nh.HandleResetSubscriptions)
+		pch := NewPushChannelsHandler(db, pushSender, vapidStore)
+		notificationsGroup.GET("/push/key", pch.HandleGetKey)
+		notificationsGroup.GET("/push/channels", pch.HandleList)
+		notificationsGroup.POST("/push/channels", pch.HandleSubscribe)
+		notificationsGroup.PATCH("/push/channels/:id", pch.HandleRename)
+		notificationsGroup.DELETE("/push/channels/:id", pch.HandleDelete)
+		notificationsGroup.POST("/push/channels/:id/test", pch.HandleTest)
 
 		// Settings routes (all auth-protected)
-		sh := NewSettingsHandler(db)
+		sh := NewSettingsHandler(db, lifecycle)
 		settingsGroup := e.Group("/api/settings", auth.AuthMiddleware(db))
 		settingsGroup.GET("", sh.HandleGet)
 		settingsGroup.PATCH("", sh.HandlePatch)
+
+		// Price tracking routes (all auth-protected)
+		pth := NewPriceTrackingHandler(db, lifecycle, prices)
+		pth.RegisterRoutes(e, adminGroup)
 
 		// Sync routes (all auth-protected)
 		synch := NewSyncHandler(SyncDeps{
@@ -584,10 +658,13 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 			Connections: storefront.NewConnections(db, encrypter, storefront.Clients{
 				Steam:            steamClient,
 				PlayStationStore: playstationstoresvc.NewClient(),
-				Epic:             epicgamesstoresvc.NewClient(cfg.LegendaryWorkDir),
+				Epic:             epicgamesstoresvc.NewClient(),
 				GOG:              gogsvc.NewClient(),
 				HumbleBundle:     humblesvc.NewClient(),
 				Amazon:           amazongamessvc.NewClient(),
+				ItchIO:           itchiosvc.NewClient(),
+				MicrosoftStore:   microsoftstoresvc.NewClient(),
+				NintendoEShop:    nintendoeshopsvc.NewClient(),
 			}),
 			IGDB: igdbClient,
 		})
@@ -607,7 +684,11 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 	})
 
 	// SPA catch-all — serves ui.UIBox; falls back to index.html
-	e.GET("/*", spaHandler())
+	spaFS, err := fs.Sub(ui.UIBox, "frontend/dist")
+	if err != nil {
+		panic(fmt.Sprintf("api: failed to create SPA sub-FS: %v", err))
+	}
+	e.GET("/*", spaHandler(spaFS))
 }
 
 // The paths the standalone pages load their scripts from.
@@ -630,11 +711,9 @@ func serveScript(box fs.FS, name string) echo.HandlerFunc {
 	}
 }
 
-func spaHandler() echo.HandlerFunc {
-	fsys, err := fs.Sub(ui.UIBox, "frontend/dist")
-	if err != nil {
-		panic(fmt.Sprintf("api: failed to create SPA sub-FS: %v", err))
-	}
+// spaHandler serves the built SPA in fsys, and its index.html for any path
+// that is not a file in it.
+func spaHandler(fsys fs.FS) echo.HandlerFunc {
 	fileServer := http.FileServer(http.FS(fsys))
 	return func(c *echo.Context) error {
 		path := c.Request().URL.Path
@@ -648,6 +727,9 @@ func spaHandler() echo.HandlerFunc {
 		if _, err := fs.Stat(fsys, strings.TrimPrefix(path, "/")); err != nil {
 			// File not found → serve index.html for SPA routing
 			c.Request().URL.Path = "/"
+		} else if strings.HasSuffix(path, ".webmanifest") {
+			// Not in Go's MIME table: the file server would sniff text/plain.
+			c.Response().Header().Set("Content-Type", "application/manifest+json")
 		}
 		fileServer.ServeHTTP(c.Response(), c.Request())
 		return nil

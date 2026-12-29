@@ -171,3 +171,30 @@ func TestSkipItem_LastReviewItemCompletesJob(t *testing.T) {
 		t.Error("skipping the last item in review did not complete the Job")
 	}
 }
+
+// An import with an Unmatched item (pending_review) keeps waiting, and a
+// second import from the same source is refused until the user decides the
+// item (#2101: only a sync stopped waiting on the user).
+func TestImport_UnmatchedItemWaitsAndRefusesASecondImport(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
+	userID, token := loginNewUser(t, e, "imp-waits", false)
+	insertJob(t, testDB, "job-waits", userID, "import", "vglist", "processing")
+	insertJobItem(t, testDB, "waits-done", "job-waits", userID, "k1", "Done", "completed")
+	insertJobItem(t, testDB, "waits-unmatched", "job-waits", userID, "k2", "Unmatched", "pending_review")
+	export := []byte(`{"user": {"id": 1, "username": "x"}, "games": [{"game": {"id": 1, "name": "Half-Life 2"}, "platforms": [], "stores": []}]}`)
+
+	if rec := postMultipartFile(t, e, "/api/import/vglist", "export.json", export, token); rec.Code != http.StatusConflict {
+		t.Fatalf("second import while waiting: status %d, want 409: %s", rec.Code, rec.Body)
+	}
+	if n := countRows(t, `SELECT count(*) FROM jobs WHERE id = 'job-waits' AND status = 'processing'`); n != 1 {
+		t.Fatal("the waiting import is no longer processing")
+	}
+
+	if rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/waits-unmatched/skip", token, nil); rec.Code != http.StatusOK {
+		t.Fatalf("skip: status %d: %s", rec.Code, rec.Body)
+	}
+	if rec := postMultipartFile(t, e, "/api/import/vglist", "export.json", export, token); rec.Code != http.StatusOK {
+		t.Fatalf("import once the item is decided: status %d, want 200: %s", rec.Code, rec.Body)
+	}
+}

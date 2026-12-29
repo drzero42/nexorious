@@ -10,7 +10,11 @@
     "passwordPlaceholder": "Introduce tu contraseña",
     "submit": "Iniciar sesión",
     "submitting": "Iniciando sesión...",
-    "failed": "No se pudo iniciar sesión"
+    "failed": "No se pudo iniciar sesión",
+    "codeDescription": "Tu cuenta tiene activada la verificación en dos pasos",
+    "code": "Código de autenticación",
+    "codeHint": "El código de 6 dígitos de tu aplicación de autenticación o uno de tus códigos de recuperación.",
+    "back": "Volver"
   },
   "routeGuard": {
     "loading": "Cargando"
@@ -18,8 +22,7 @@
   "banners": {
     "igdbNotConfigured": "<strong>IGDB no está configurado</strong>: la búsqueda de juegos y la actualización programada de metadatos no están disponibles. Un administrador debe definir <code>IGDB_CLIENT_ID</code> e <code>IGDB_CLIENT_SECRET</code>.",
     "igdbInvalidCredentials": "<strong>Las credenciales de IGDB no son válidas</strong>: la búsqueda de juegos y la actualización programada de metadatos no están disponibles. Un administrador debe comprobar que <code>IGDB_CLIENT_ID</code> e <code>IGDB_CLIENT_SECRET</code> son correctos.",
-    "dbRolePrivileged": "<strong>El rol de la base de datos es un superusuario</strong>: Nexorious se conecta a PostgreSQL como <code>{{role}}</code>, que puede ejecutar programas en el servidor de la base de datos, así que restaurar un archivo de copia de seguridad manipulado podría ejecutar comandos allí. <fix>Cómo solucionarlo</fix>",
-    "pgClientUnavailable": "<strong>Las copias de seguridad fallarán</strong>: el servidor de la base de datos usa PostgreSQL {{server}} y no hay herramientas cliente utilizables para él; las copias de seguridad y la restauración necesitan pg_dump y psql {{needed}}. Encontradas: {{found}}. <fix>Cómo solucionarlo</fix>"
+    "dbRolePrivileged": "<strong>El rol de la base de datos es un superusuario</strong>: Nexorious se conecta a PostgreSQL como <code>{{role}}</code>, que puede ejecutar programas en el servidor de la base de datos, así que un fallo en Nexorious podría permitir que alguien ejecutara comandos allí. <fix>Cómo solucionarlo</fix>"
   },
   "nav": {
     "dashboard": "Panel",
@@ -48,10 +51,103 @@
   "navDrawer": {
     "open": "Abrir menú"
   },
+  "commandMenu": {
+    "open": "Buscar o ir a…",
+    "openMobile": "Buscar un juego",
+    "title": "Menú de comandos",
+    "mobileTitle": "Buscar un juego",
+    "mobileDescription": "¿Ya tengo este juego? ¿En qué plataforma?",
+    "placeholder": "Busca un juego o un grupo, o ve a una página…",
+    "goTo": "Ir a",
+    "do": "Hacer",
+    "games": "Juegos",
+    "pools": "Grupos",
+    "storefrontPage": "Página de sincronización de {{storefront}}",
+    "syncStorefront": "Sincronizar {{storefront}}",
+    "exportAs": "Exportar como {{format}}",
+    "addQuery": "Añadir «{{query}}»…",
+    "searching": "Buscando…",
+    "noGames": "Ningún juego de tu biblioteca o lista de deseos coincide.",
+    "searchFailed": "La búsqueda ha fallado.",
+    "moreGames_one": "Solo se muestra el primer juego. Escribe más del título para acotar la búsqueda.",
+    "moreGames_many": "Solo se muestran los primeros {{count}} juegos. Escribe más del título para acotar la búsqueda.",
+    "moreGames_other": "Solo se muestran los primeros {{count}} juegos. Escribe más del título para acotar la búsqueda.",
+    "game": {
+      "back": "Volver al menú",
+      "setStatus": "Cambiar el estado de juego…",
+      "love": "Marcar como favorito",
+      "unlove": "Quitar de favoritos",
+      "poolsStep": "Grupos…",
+      "tagsStep": "Etiquetas…",
+      "statusTitle": "Cambiar el estado de juego",
+      "tagsTitle": "Etiquetas",
+      "statusPlaceholder": "Busca un estado de juego…",
+      "poolsPlaceholder": "Busca un grupo o escribe uno nuevo…",
+      "tagsPlaceholder": "Busca una etiqueta o escribe una nueva…",
+      "create": "Crear «{{name}}»",
+      "noMatch": "Nada coincide.",
+      "noPools": "Aún no hay grupos. Escribe un nombre para crear uno.",
+      "noTags": "Aún no hay etiquetas. Escribe un nombre para crear una.",
+      "stepFailed": "No se pudo cargar. Vuelve atrás e inténtalo de nuevo.",
+      "backStep": "Volver un paso",
+      "setRating": "Cambiar la valoración…",
+      "ratingTitle": "Cambiar la valoración",
+      "ratingPlaceholder": "Busca una valoración…",
+      "noRating": "Sin valoración",
+      "addCopy": "Añadir plataforma…",
+      "addCopyTitle": "Añadir plataforma",
+      "platformPlaceholder": "Busca una plataforma…",
+      "storefrontPlaceholder": "Busca una tienda…",
+      "setOwnership": "Cambiar la propiedad…",
+      "ownershipTitle": "Cambiar la propiedad",
+      "ownershipPlaceholder": "Busca un estado de propiedad…",
+      "setHours": "Cambiar las horas jugadas…",
+      "hoursTitle": "Cambiar las horas jugadas",
+      "setAcquired": "Cambiar la fecha de adquisición…",
+      "acquiredTitle": "Cambiar la fecha de adquisición",
+      "set": "Aplicar",
+      "removeCopy": "Quitar plataforma…",
+      "removeCopyTitle": "Quitar plataforma",
+      "removeCopyConfirm": "¿Quitar la plataforma?",
+      "removeCopyDescription": "Se quitará {{copy}} de «{{title}}», con sus horas y su fecha de adquisición. El juego seguirá en tu biblioteca.",
+      "copyPlaceholder": "¿Qué copia?",
+      "noCopies": "No hay nada que elegir.",
+      "ofCopy": "{{title}} · {{copy}}",
+      "editNotes": "Editar las notas"
+    }
+  },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "on": "Las teclas sueltas no funcionan mientras escribes ni con un cuadro de diálogo abierto. Desactívalas en tu <profile>perfil</profile>.",
+    "off": "Las teclas sueltas están desactivadas, excepto Intro y Espacio. Actívalas en tu <profile>perfil</profile>.",
+    "then": "y luego",
+    "or": "o",
+    "lists": "En la biblioteca, la lista de deseos, la planificación y un grupo",
+    "next": "Juego o grupo siguiente",
+    "previous": "Juego o grupo anterior",
+    "move": "Moverse por filas y columnas",
+    "open": "Abrir el juego o grupo enfocado",
+    "dropFocus": "Quitar el foco",
+    "currentGame": "Con el juego abierto o enfocado",
+    "love": "Marcar como favorito o quitar de favoritos",
+    "review": "Con los juegos sin emparejar en la página de una tienda",
+    "nextUnmatched": "Siguiente juego sin emparejar",
+    "previousUnmatched": "Anterior juego sin emparejar",
+    "general": "En cualquier lugar",
+    "search": "Ir al cuadro de búsqueda de la página",
+    "save": "Guardar o enviar",
+    "drag": "Coger o soltar, en un control de arrastre",
+    "space": "Espacio"
+  },
+  "supportLinks": {
+    "helpAndFeedback": "Ayuda y comentarios",
+    "reportProblem": "Informar de un problema",
+    "github": "GitHub"
+  },
   "versionFooter": {
     "version": "Versión: {{version}}",
-    "github": "GitHub",
-    "updateAvailable": "Hay una versión más reciente disponible"
+    "updateAvailable": "Hay una versión más reciente disponible",
+    "igdbCredit": "Datos de juegos de <anchor>IGDB.com</anchor>"
   },
   "whatsNew": {
     "title": "Novedades",
@@ -63,13 +159,6 @@
   },
   "docs": {
     "onThisPage": "En esta página"
-  },
-  "help": {
-    "forbidden": "No tienes permiso para ver esta guía.",
-    "notFound": "No se encontró esa guía.",
-    "loadFailed": "Algo salió mal al cargar esta guía.",
-    "pageTitle": "Ayuda | Nexorious",
-    "pageTitleNamed": "{{title}} | Nexorious"
   },
   "starRating": {
     "rated": "Valoración: {{value}} de 5 estrellas",
@@ -102,11 +191,13 @@
     "selectPlatform": "Seleccionar plataforma...",
     "searchPlatforms": "Buscar plataformas...",
     "noPlatformsFound": "No se encontraron plataformas",
-    "platforms": "Plataformas",
+    "availableOn": "Disponible en estas plataformas",
+    "otherPlatforms": "Otras plataformas",
     "addPlatform": "Añadir plataforma",
     "noPlatformsAvailable": "No hay plataformas disponibles",
     "storefrontLabel": "Tienda:",
-    "addStorefront": "Añadir otra tienda"
+    "addStorefront": "Añadir otra tienda",
+    "choosePlatforms": "Elige qué plataformas ves"
   },
   "tagSelector": {
     "removeTag": "Quitar etiqueta {{name}}",

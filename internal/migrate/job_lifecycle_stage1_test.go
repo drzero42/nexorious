@@ -23,6 +23,19 @@ func migrationsBefore(name string) *bunmigrate.Migrations {
 	return out
 }
 
+// migrationsThrough returns the migrations up to and including name, so a
+// migration's test sees its result before later migrations change the rows.
+func migrationsThrough(name string) *bunmigrate.Migrations {
+	out := bunmigrate.NewMigrations()
+	for _, m := range migrations.Migrations.Sorted() {
+		if m.Name > name {
+			break
+		}
+		out.Add(m)
+	}
+	return out
+}
+
 // The Job lifecycle stage 1 migration (#1266) puts the rows of the kinds that
 // move onto internal/joblifecycle into a state its rules understand, and
 // leaves every other kind alone.

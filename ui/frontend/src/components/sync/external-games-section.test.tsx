@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/mocks/server';
@@ -54,7 +54,7 @@ function game(overrides: Partial<ExternalGame>): ExternalGame {
 }
 
 describe('ExternalGamesSection', () => {
-  it('lists unmatched games in their own section, where they can be skipped', async () => {
+  it('lists the Unmatched games in one list at the review anchor, where they can be skipped', async () => {
     let skipped: string | undefined;
     server.use(
       http.get(`${API_URL}/sync/steam/external-games`, () =>
@@ -78,8 +78,11 @@ describe('ExternalGamesSection', () => {
     render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
 
     const heading = await screen.findByText('Unmatched (1)');
-    const card = heading.closest('#unmatched') as HTMLElement;
+    const card = heading.closest('#needs-review') as HTMLElement;
     expect(card).not.toBeNull();
+    expect(within(card).getByText(/because the sync could not choose a match/)).toBeInTheDocument();
+    expect(within(card).getByText(/The next sync tries to match them/)).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Skip the rest' })).toBeInTheDocument();
     expect(within(card).getByText('Lost Game')).toBeInTheDocument();
     expect(within(card).queryByText('Found Game')).not.toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Find Match' })).toBeInTheDocument();
@@ -145,7 +148,7 @@ describe('ExternalGamesSection', () => {
   it('asks which editions to skip, and sends one edition with the option', async () => {
     server.use(
       http.get(`${API_URL}/sync/steam/external-games`, () =>
-        HttpResponse.json([twoEditions({ sync_status: 'needs_review' })]),
+        HttpResponse.json([twoEditions({ sync_status: 'unmatched' })]),
       ),
     );
     const requests = recordDecisions();
@@ -281,7 +284,7 @@ describe('ExternalGamesSection', () => {
             title: 'Alone in the Dark',
             external_id: '22',
             platforms: ['pc-windows'],
-            sync_status: 'needs_review',
+            sync_status: 'unmatched',
           }),
           game({ id: 'eg-c', title: 'Unique', external_id: '33' }),
         ]),
@@ -424,7 +427,7 @@ describe('ExternalGamesSection', () => {
   it('offers no edition choice when matching an entry of one edition', async () => {
     server.use(
       http.get(`${API_URL}/sync/steam/external-games`, () =>
-        HttpResponse.json([game({ id: 'eg-1', title: 'Solo', sync_status: 'needs_review' })]),
+        HttpResponse.json([game({ id: 'eg-1', title: 'Solo', sync_status: 'unmatched' })]),
       ),
     );
     render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
@@ -432,6 +435,77 @@ describe('ExternalGamesSection', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Find Match' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByText('All editions')).not.toBeInTheDocument();
+  });
+
+  // An Epic game with no Store link gets a Store search link (#2009).
+  it('links an Unmatched title to the store search, or to its store page when it has one', async () => {
+    server.use(
+      http.get(`${API_URL}/platforms/storefronts/:name`, ({ params }) =>
+        HttpResponse.json({
+          name: params.name,
+          display_name: 'Epic Games Store',
+          icon_url: null,
+        }),
+      ),
+      http.get(`${API_URL}/sync/epic-games-store/external-games`, () =>
+        HttpResponse.json([
+          game({
+            id: 'eg-search',
+            storefront: 'epic-games-store',
+            title: 'Tom & Jerry',
+            sync_status: 'unmatched',
+            store_search_url: 'https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry',
+          }),
+          game({
+            id: 'eg-page',
+            storefront: 'epic-games-store',
+            title: 'Art of Rally',
+            sync_status: 'unmatched',
+            store_url: 'https://store.epicgames.com/en-US/p/art-of-rally',
+          }),
+        ]),
+      ),
+    );
+    render(<ExternalGamesSection storefront={SyncStorefront.EPIC_GAMES_STORE} />);
+
+    const search = await screen.findByRole('link', {
+      name: 'Search Epic Games Store for Tom & Jerry',
+    });
+    expect(search).toHaveAttribute(
+      'href',
+      'https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry',
+    );
+    expect(search).toHaveAttribute('target', '_blank');
+    expect(search).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(search.querySelector('svg.lucide-search')).toBeInTheDocument();
+
+    const page = screen.getByRole('link', { name: 'Art of Rally' });
+    expect(page).toHaveAttribute('href', 'https://store.epicgames.com/en-US/p/art-of-rally');
+    expect(page.querySelector('svg.lucide-external-link')).toBeInTheDocument();
+    expect(page.querySelector('svg.lucide-search')).not.toBeInTheDocument();
+  });
+
+  // Until the storefront's name loads, the search link's label names no store.
+  it("labels a store search without the store's name while that name loads", async () => {
+    server.use(
+      http.get(`${API_URL}/platforms/storefronts/:name`, () => delay('infinite')),
+      http.get(`${API_URL}/sync/epic-games-store/external-games`, () =>
+        HttpResponse.json([
+          game({
+            id: 'eg-search',
+            storefront: 'epic-games-store',
+            title: 'Tom & Jerry',
+            sync_status: 'unmatched',
+            store_search_url: 'https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry',
+          }),
+        ]),
+      ),
+    );
+    render(<ExternalGamesSection storefront={SyncStorefront.EPIC_GAMES_STORE} />);
+
+    expect(
+      await screen.findByRole('link', { name: 'Search the store for Tom & Jerry' }),
+    ).toBeInTheDocument();
   });
 
   // A failed retry used to stop the spinner and say nothing (#1677).
@@ -468,5 +542,210 @@ describe('ExternalGamesSection', () => {
     );
     expect(retried).toBe('item-1');
     expect(retry).toBeEnabled();
+  });
+
+  describe('Skip the rest', () => {
+    function unmatched() {
+      let requests = 0;
+      let body: unknown;
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () =>
+          HttpResponse.json([
+            game({ id: 'eg-a', title: 'Alpha', sync_status: 'unmatched' }),
+            game({ id: 'eg-b', title: 'Beta', sync_status: 'unmatched' }),
+            game({ id: 'eg-c', title: 'Gamma', sync_status: 'matched', resolved_igdb_id: 7 }),
+          ]),
+        ),
+        http.post(`${API_URL}/sync/ignored`, async ({ request }) => {
+          requests++;
+          body = await request.json();
+          return HttpResponse.json({ not_skipped: [{ id: 'eg-b', code: 'not_found' }] });
+        }),
+      );
+      return { requests: () => requests, body: () => body };
+    }
+
+    it('names the count, skips nothing on cancel, and sends the ids shown', async () => {
+      const sent = unmatched();
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Skip the rest' }));
+      let dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText('Skip 2 games?')).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(sent.requests()).toBe(0);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Skip the rest' }));
+      dialog = await screen.findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Skip 2 games' }));
+
+      await waitFor(() => expect(sent.body()).toEqual({ ids: ['eg-a', 'eg-b'] }));
+      expect(sent.requests()).toBe(1);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('1 game could not be skipped.'));
+    });
+    // n Unmatched games, ids eg-0 … eg-(n-1).
+    function manyUnmatched(n: number) {
+      return Array.from({ length: n }, (_, i) =>
+        game({ id: `eg-${i}`, title: `Game ${i}`, sync_status: 'unmatched' }),
+      );
+    }
+
+    async function confirmSkipRest(count: number) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Skip the rest' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: `Skip ${count} games` }));
+    }
+
+    it('sends more than 200 games in requests of at most 200, and adds up the games not skipped', async () => {
+      const bodies: string[][] = [];
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () =>
+          HttpResponse.json(manyUnmatched(201)),
+        ),
+        http.post(`${API_URL}/sync/ignored`, async ({ request }) => {
+          const { ids } = (await request.json()) as { ids: string[] };
+          bodies.push(ids);
+          return HttpResponse.json({ not_skipped: [{ id: ids[0], code: 'game_changed' }] });
+        }),
+      );
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await confirmSkipRest(201);
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('2 games could not be skipped.'),
+      );
+      expect(bodies.map((ids) => ids.length)).toEqual([200, 1]);
+      expect(bodies.flat()).toEqual(manyUnmatched(201).map((g) => g.id));
+    });
+
+    it('sends no more requests after one fails, and shows its error', async () => {
+      let requests = 0;
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () =>
+          HttpResponse.json(manyUnmatched(401)),
+        ),
+        http.post(`${API_URL}/sync/ignored`, () => {
+          requests++;
+          if (requests === 1) return HttpResponse.json({ not_skipped: [] });
+          return HttpResponse.json(
+            { code: 'internal_error', message: 'internal server error' },
+            { status: 500 },
+          );
+        }),
+      );
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await confirmSkipRest(401);
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Something went wrong on the server. Try again later.',
+        ),
+      );
+      expect(requests).toBe(2);
+    });
+  });
+
+  describe('Unskip all', () => {
+    // n skipped games, ids eg-0 … eg-(n-1).
+    function manySkipped(n: number) {
+      return Array.from({ length: n }, (_, i) =>
+        game({ id: `eg-${i}`, title: `Game ${i}`, sync_status: 'skipped', is_skipped: true }),
+      );
+    }
+
+    async function confirmUnskipAll(count: number) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Unskip all' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: `Unskip ${count} games` }));
+    }
+
+    it('names the count and the matched split, unskips nothing on cancel, and sends the ids shown', async () => {
+      let requests = 0;
+      let body: unknown;
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () =>
+          HttpResponse.json([
+            game({ id: 'eg-a', title: 'Alpha', sync_status: 'skipped', resolved_igdb_id: 7 }),
+            game({ id: 'eg-b', title: 'Beta', sync_status: 'skipped' }),
+            game({ id: 'eg-c', title: 'Gamma', sync_status: 'skipped' }),
+            game({ id: 'eg-d', title: 'Delta', sync_status: 'unmatched' }),
+          ]),
+        ),
+        http.delete(`${API_URL}/sync/ignored`, async ({ request }) => {
+          requests++;
+          body = await request.json();
+          return HttpResponse.json({ not_unskipped: [{ id: 'eg-b', code: 'not_found' }] });
+        }),
+      );
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Unskip all' }));
+      let dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText('Unskip 3 games?')).toBeInTheDocument();
+      expect(within(dialog).getByText(/1 game is added to your library now\./)).toBeInTheDocument();
+      expect(within(dialog).getByText(/2 games have no match yet/)).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(requests).toBe(0);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Unskip all' }));
+      dialog = await screen.findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Unskip 3 games' }));
+
+      await waitFor(() => expect(body).toEqual({ ids: ['eg-a', 'eg-b', 'eg-c'] }));
+      expect(requests).toBe(1);
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('1 game could not be unskipped.'),
+      );
+    });
+
+    it('sends more than 200 games in requests of at most 200, and adds up the games not unskipped', async () => {
+      const bodies: string[][] = [];
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () => HttpResponse.json(manySkipped(201))),
+        http.delete(`${API_URL}/sync/ignored`, async ({ request }) => {
+          const { ids } = (await request.json()) as { ids: string[] };
+          bodies.push(ids);
+          return HttpResponse.json({ not_unskipped: [{ id: ids[0], code: 'game_changed' }] });
+        }),
+      );
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await confirmUnskipAll(201);
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('2 games could not be unskipped.'),
+      );
+      expect(bodies.map((ids) => ids.length)).toEqual([200, 1]);
+      expect(bodies.flat()).toEqual(manySkipped(201).map((g) => g.id));
+    });
+
+    it('sends no more requests after one fails, and shows its error', async () => {
+      let requests = 0;
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () => HttpResponse.json(manySkipped(401))),
+        http.delete(`${API_URL}/sync/ignored`, () => {
+          requests++;
+          if (requests === 1) return HttpResponse.json({ not_unskipped: [] });
+          return HttpResponse.json(
+            { code: 'internal_error', message: 'internal server error' },
+            { status: 500 },
+          );
+        }),
+      );
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await confirmUnskipAll(401);
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Something went wrong on the server. Try again later.',
+        ),
+      );
+      expect(requests).toBe(2);
+    });
   });
 });

@@ -11,9 +11,12 @@ const target: AdminUser = {
   username: 'alice',
   isAdmin: false,
   isActive: true,
+  twoFactorEnabled: false,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
+
+let shown = target;
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -27,12 +30,13 @@ vi.mock('@/providers', () => ({
 
 vi.mock('@/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks')>()),
-  useAdminUser: () => ({ data: target, isLoading: false, error: null }),
+  useAdminUser: () => ({ data: shown, isLoading: false, error: null }),
   useDateFormat: () => ({ formatDateTime: () => '-' }),
 }));
 
 vi.mock('@/api/admin', () => ({
   resetUserPassword: vi.fn(),
+  resetUserTwoFactor: vi.fn(),
   updateUser: vi.fn(),
   deleteUser: vi.fn(),
   getUserDeletionImpact: vi.fn(),
@@ -94,5 +98,42 @@ describe('admin reset password form', () => {
         'The password must be at most 72 bytes; accented and non-Latin characters count as more than one.',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('admin two-factor reset', () => {
+  const button = { name: 'Turn off' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(adminApi.resetUserTwoFactor).mockResolvedValue(undefined);
+  });
+
+  function renderFor(user: AdminUser) {
+    shown = user;
+    vi.spyOn(Route, 'useParams').mockReturnValue({ id: user.id });
+    const Page = Route.options.component as React.ComponentType;
+    render(<Page />);
+  }
+
+  it('turns it off for another user, after a confirmation', async () => {
+    const user = userEvent.setup();
+    renderFor({ ...target, twoFactorEnabled: true });
+
+    await user.click(screen.getByRole('button', button));
+    expect(adminApi.resetUserTwoFactor).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', button));
+
+    expect(adminApi.resetUserTwoFactor).toHaveBeenCalledWith(target.id);
+  });
+
+  it('is not offered when it is off, nor for your own account', () => {
+    renderFor(target);
+    expect(screen.queryByRole('button', button)).not.toBeInTheDocument();
+    expect(screen.getByText('Off. Only the user can turn it on.')).toBeInTheDocument();
+
+    renderFor({ ...target, id: 'admin-1', twoFactorEnabled: true });
+    expect(screen.queryByRole('button', button)).not.toBeInTheDocument();
+    expect(screen.getByText('On. Turn it off in your profile.')).toBeInTheDocument();
   });
 });

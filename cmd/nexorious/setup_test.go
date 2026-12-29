@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"github.com/uptrace/bun"
@@ -58,11 +57,7 @@ func truncateAllTables(t *testing.T) {
 		"user_sync_configs",
 		"rate_limiter_tokens",
 	}
-	for _, table := range tables {
-		if _, err := testDB.ExecContext(ctx,
-			fmt.Sprintf("TRUNCATE TABLE %s RESTART IDENTITY CASCADE", table),
-		); err != nil {
-			t.Fatalf("truncate %s: %v", table, err)
-		}
+	if err := testdb.Empty(ctx, testDB, tables...); err != nil {
+		t.Fatalf("empty tables: %v", err)
 	}
 }

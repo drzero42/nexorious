@@ -8,19 +8,72 @@ import (
 	"github.com/drzero42/nexorious/internal/enum"
 )
 
-func TestUpdatePlatform_PromotesOnHours(t *testing.T) {
-	truncateAllTables(t)
-	u := seedUser(t)
-	ugID := seedUserGame(t, u, 600) // play_status defaults not_started
-	// add a platform with 0 hours via AddPlatform
-	_, _ = AddPlatform(context.Background(), testDB, AddPlatformParams{UserID: u, UserGameID: ugID, Platform: PlatformInput{Platform: strptr("pc-windows"), Storefront: strptr("steam")}})
-	var pid string
-	_ = testDB.NewRaw(`SELECT id FROM user_game_platforms WHERE user_game_id = ?`, ugID).Scan(context.Background(), &pid)
-	if err := UpdatePlatform(context.Background(), testDB, UpdatePlatformParams{UserID: u, UserGameID: ugID, PlatformID: pid, Fields: PlatformInput{HoursPlayed: fptr(4)}}); err != nil {
-		t.Fatal(err)
+// Editing a Copy's hours promotes a Not Started game only when the hours go
+// up; lowering them or saving the same value keeps the status the user chose
+// (#2051).
+func TestUpdatePlatform_PromotesOnlyWhenHoursRise(t *testing.T) {
+	cases := []struct {
+		name       string
+		stored     *float64
+		newHours   float64
+		wantStatus string
+	}{
+		{name: "from no hours to some", newHours: 4, wantStatus: "in_progress"},
+		{name: "higher", stored: fptr(5), newHours: 6, wantStatus: "in_progress"},
+		{name: "equal", stored: fptr(5), newHours: 5, wantStatus: "not_started"},
+		{name: "lower", stored: fptr(5), newHours: 2, wantStatus: "not_started"},
 	}
-	if ug := fetchUG(t, ugID); ug.PlayStatus == nil || *ug.PlayStatus != "in_progress" {
-		t.Errorf("expected promote, got %v", ug.PlayStatus)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			ctx := context.Background()
+			u := seedUser(t)
+			ugID := seedUserGame(t, u, 600) // play_status defaults not_started
+			var pid string
+			if err := testDB.NewRaw(`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, hours_played)
+				VALUES (gen_random_uuid(), ?, 'pc-windows', 'steam', ?) RETURNING id`, ugID, tc.stored).Scan(ctx, &pid); err != nil {
+				t.Fatal(err)
+			}
+			if err := UpdatePlatform(ctx, testDB, UpdatePlatformParams{UserID: u, UserGameID: ugID, PlatformID: pid, Fields: PlatformInput{HoursPlayed: fptr(tc.newHours)}}); err != nil {
+				t.Fatal(err)
+			}
+			if ug := fetchUG(t, ugID); ug.PlayStatus == nil || string(*ug.PlayStatus) != tc.wantStatus {
+				t.Errorf("play_status = %v, want %s", ug.PlayStatus, tc.wantStatus)
+			}
+		})
+	}
+}
+
+// Adding a Copy promotes a Not Started game only when the new Copy brings
+// playtime; a Copy without hours keeps the status the user chose even when
+// another Copy has hours (#2051).
+func TestAddPlatform_PromotesOnlyWithNewHours(t *testing.T) {
+	cases := []struct {
+		name       string
+		hours      *float64
+		wantStatus string
+	}{
+		{name: "copy with hours", hours: fptr(1), wantStatus: "in_progress"},
+		{name: "copy without hours", wantStatus: "not_started"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			ctx := context.Background()
+			u := seedUser(t)
+			ugID := seedUserGame(t, u, 602)
+			if _, err := testDB.NewRaw(`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, hours_played)
+				VALUES (gen_random_uuid(), ?, 'pc-windows', 'steam', 5)`, ugID).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := AddPlatform(ctx, testDB, AddPlatformParams{UserID: u, UserGameID: ugID,
+				Platform: PlatformInput{Platform: strptr("pc-windows"), Storefront: strptr("gog"), HoursPlayed: tc.hours}}); err != nil {
+				t.Fatal(err)
+			}
+			if ug := fetchUG(t, ugID); ug.PlayStatus == nil || string(*ug.PlayStatus) != tc.wantStatus {
+				t.Errorf("play_status = %v, want %s", ug.PlayStatus, tc.wantStatus)
+			}
+		})
 	}
 }
 

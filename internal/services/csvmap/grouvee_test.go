@@ -2,6 +2,7 @@ package csvmap
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -85,4 +86,172 @@ func TestGrouvee_SignatureRejectsUnrelated(t *testing.T) {
 	if err == nil {
 		t.Fatal("want signature rejection for a non-Grouvee header")
 	}
+}
+
+// Grouvee names its platforms as IGDB does, so a headset or regional variant is
+// a name of its own that has to land on the Platform covering it.
+func TestGrouvee_MapsIGDBPlatformNames(t *testing.T) {
+	tests := map[string]string{
+		"PlayStation VR":                      "playstation-4",
+		"PlayStation VR2":                     "playstation-5",
+		"SteamVR":                             "pc-windows",
+		"Oculus Rift":                         "pc-windows",
+		"Oculus VR":                           "pc-windows",
+		"Windows Mixed Reality":               "pc-windows",
+		"Family Computer":                     "nintendo-nes",
+		"Family Computer Disk System":         "nintendo-nes",
+		"Super Famicom":                       "nintendo-snes",
+		"Satellaview":                         "nintendo-snes",
+		"64DD":                                "nintendo-64",
+		"e-Reader / Card-e Reader":            "nintendo-game-boy-advance",
+		"Nintendo DSi":                        "nintendo-ds",
+		"New Nintendo 3DS":                    "nintendo-3ds",
+		"Gear VR":                             "android",
+		"Daydream":                            "android",
+		"Oculus Quest":                        "meta-quest",
+		"Meta Quest 2":                        "meta-quest",
+		"Meta Quest 3":                        "meta-quest",
+		"Nintendo Entertainment System":       "nintendo-nes",
+		"Super Nintendo Entertainment System": "nintendo-snes",
+		"Game Boy":                            "nintendo-game-boy",
+		"Game Boy Color":                      "nintendo-game-boy-color",
+		"Game Boy Advance":                    "nintendo-game-boy-advance",
+		"PlayStation Portable":                "playstation-psp",
+		"Dreamcast":                           "sega-dreamcast",
+		"Sega Mega Drive/Genesis":             "sega-genesis",
+		"Web browser":                         "web-browser",
+		"DOS":                                 "dos",
+		"Commodore C64/128/MAX":               "commodore-64",
+		"Commodore 16":                        "commodore-16",
+		"Commodore Plus/4":                    "commodore-16",
+		"Commodore VIC-20":                    "commodore-vic-20",
+		"Commodore PET":                       "commodore-pet",
+		"Amiga":                               "amiga",
+		"Amiga CD32":                          "amiga",
+		"Commodore CDTV":                      "amiga",
+		"ZX Spectrum":                         "zx-spectrum",
+		"Sinclair ZX81":                       "zx81",
+		"Amstrad CPC":                         "amstrad-cpc",
+		"Amstrad GX4000":                      "amstrad-cpc",
+		"Amstrad PCW":                         "amstrad-pcw",
+		"Atari ST/STE":                        "atari-st",
+		"Atari 8-bit":                         "atari-8-bit",
+		"Apple II":                            "apple-ii",
+		"Apple IIGS":                          "apple-iigs",
+		"MSX":                                 "msx",
+		"MSX2":                                "msx",
+		"BBC Microcomputer System":            "bbc-micro",
+		"Acorn Electron":                      "acorn-electron",
+		"Acorn Archimedes":                    "acorn-archimedes",
+		"NEC PC-6000 Series":                  "pc-60",
+		"PC-8800 Series":                      "pc-88",
+		"PC-9800 Series":                      "pc-98",
+		"Sharp X1":                            "sharp-x1",
+		"Sharp X68000":                        "sharp-x68000",
+		"FM-7":                                "fm-7",
+		"FM Towns":                            "fm-towns",
+		"Texas Instruments TI-99":             "ti-99",
+		"TRS-80":                              "trs-80",
+		"TRS-80 Color Computer":               "trs-80-color-computer",
+		"Dragon 32/64":                        "dragon-32-64",
+		"Sega Saturn":                         "sega-saturn",
+		"Sega Master System/Mark III":         "sega-master-system",
+		"Sega Game Gear":                      "sega-game-gear",
+		"Sega CD":                             "sega-cd",
+		"Sega CD 32X":                         "sega-cd",
+		"Sega 32X":                            "sega-32x",
+		"SG-1000":                             "sega-sg-1000",
+		"Sega Pico":                           "sega-pico",
+		"Atari 2600":                          "atari-2600",
+		"Atari 5200":                          "atari-5200",
+		"Atari 7800":                          "atari-7800",
+		"Atari Lynx":                          "atari-lynx",
+		"Atari Jaguar":                        "atari-jaguar",
+		"Atari Jaguar CD":                     "atari-jaguar",
+		"Virtual Boy":                         "nintendo-virtual-boy",
+		"Game & Watch":                        "nintendo-game-and-watch",
+		"Pokémon mini":                        "nintendo-pokemon-mini",
+		"Arcade":                              "arcade",
+		"TurboGrafx-16/PC Engine":             "turbografx-16",
+		"Turbografx-16/PC Engine CD":          "turbografx-16",
+		"PC Engine SuperGrafx":                "turbografx-16",
+		"Neo Geo AES":                         "neo-geo",
+		"Neo Geo MVS":                         "neo-geo",
+		"Neo Geo CD":                          "neo-geo",
+		"3DO Interactive Multiplayer":         "3do",
+		"Philips CD-i":                        "cd-i",
+		"ColecoVision":                        "colecovision",
+		"Intellivision":                       "intellivision",
+		"Vectrex":                             "vectrex",
+		"Odyssey":                             "odyssey",
+		"Odyssey 2 / Videopac G7000":          "odyssey-2",
+		"Fairchild Channel F":                 "channel-f",
+		"Bally Astrocade":                     "bally-astrocade",
+		"PC-FX":                               "pc-fx",
+		"Apple Pippin":                        "apple-pippin",
+		"Nuon":                                "nuon",
+		"Zeebo":                               "zeebo",
+		"Ouya":                                "ouya",
+		"Google Stadia":                       "google-stadia",
+		"Playdate":                            "playdate",
+		"Evercade":                            "evercade",
+		"N-Gage":                              "n-gage",
+		"WonderSwan":                          "wonderswan",
+		"WonderSwan Color":                    "wonderswan",
+		"Neo Geo Pocket":                      "neo-geo-pocket",
+		"Neo Geo Pocket Color":                "neo-geo-pocket",
+		"Game.com":                            "game-com",
+		"Gizmondo":                            "gizmondo",
+		"Tapwave Zodiac":                      "zodiac",
+		"Watara/QuickShot Supervision":        "supervision",
+		"Gamate":                              "gamate",
+		"Mega Duck/Cougar Boy":                "mega-duck",
+		"Arduboy":                             "arduboy",
+		"Windows Phone":                       "windows-phone",
+		"Windows Mobile":                      "windows-mobile",
+		"BlackBerry OS":                       "blackberry-os",
+		"Palm OS":                             "palm-os",
+		"Oculus Go":                           "oculus-go",
+		"visionOS":                            "visionos",
+		"PocketStation":                       "playstation",
+		"Visual Memory Unit / Visual Memory System": "sega-dreamcast",
+	}
+	for name, want := range tests {
+		t.Run(name, func(t *testing.T) {
+			got := grouveePlatforms(t, name)
+			if len(got) != 1 || got[0] != want {
+				t.Errorf("platforms = %v, want [%s]", got, want)
+			}
+		})
+	}
+}
+
+func TestGrouvee_PlatformAndItsHeadsetAreOneCopy(t *testing.T) {
+	if got := grouveePlatforms(t, "PlayStation 4", "PlayStation VR"); len(got) != 1 || got[0] != "playstation-4" {
+		t.Errorf("platforms = %v, want [playstation-4]", got)
+	}
+}
+
+// grouveePlatforms parses a Grouvee row on the named platforms and returns the
+// platform slugs of its Copies.
+func grouveePlatforms(t *testing.T, names ...string) []string {
+	t.Helper()
+	keys := make([]string, len(names))
+	for i, n := range names {
+		keys[i] = `""` + n + `"": {}`
+	}
+	csv := "name,shelves,platforms,date_added_to_collection,review_platform,giantbomb_id,igdb_id\n" +
+		`Astro Bot,{},"{` + strings.Join(keys, ", ") + `}",,,,1` + "\n"
+	games, err := Parse([]byte(csv), Grouvee())
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(games) != 1 {
+		t.Fatalf("want 1 game, got %d", len(games))
+	}
+	var slugs []string
+	for _, p := range games[0].Platforms {
+		slugs = append(slugs, p.Platform)
+	}
+	return slugs
 }

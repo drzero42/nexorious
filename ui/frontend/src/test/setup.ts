@@ -177,6 +177,10 @@ Element.prototype.scrollIntoView = vi.fn();
 // calls posAtCoords() during plugin initialisation which hits this method.
 document.elementFromPoint = vi.fn().mockReturnValue(null);
 
+// Nor the layout of a text range, which a focused TipTap editor scrolls to.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+
 // Mock hasPointerCapture for Radix UI components
 Element.prototype.hasPointerCapture = vi.fn(() => false);
 Element.prototype.setPointerCapture = vi.fn();

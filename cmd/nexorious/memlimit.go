@@ -12,15 +12,15 @@ import (
 )
 
 // childProcessGap is the memory serve leaves outside the Go memory limit under
-// a cgroup limit: one legendary or nile run, which shares the container's
-// limit, plus the Go runtime's memory outside the heap. It is a fixed amount,
-// not a ratio, because the child processes need about the same memory whatever
-// the container limit is.
+// a cgroup limit: one nile run, which shares the container's limit, plus the
+// Go runtime's memory outside the heap. It is a fixed amount, not a ratio,
+// because the child process needs about the same memory whatever the
+// container limit is.
 //
-// 160 MiB is a full Epic sync of a 558-game library measured in the container
-// image (#1729): Legendary peaked at 131 MiB, during its metadata batches; nile
-// without a library at 37 MiB. The rest is room for Legendary's files in its
-// tmpfs work directory and the Go runtime's own overhead.
+// 160 MiB was measured in the container image (#1729) when the Epic Games
+// Store sync ran a child process too, which peaked at 131 MiB; nile without a
+// library peaked at 37 MiB. The gap stays as it is until Amazon Games no
+// longer runs nile (#2083).
 const childProcessGap = 160 << 20
 
 // memLimitSource is where the Go memory limit serve runs with came from.
@@ -61,13 +61,13 @@ func decideMemLimit(gomemlimit string, cgroupLimit uint64, cgroupErr error, gap 
 	if cgroupLimit <= gap || cgroupLimit-gap < cgroupLimit/2 {
 		return memLimitDecision{
 			source: memLimitFromNone,
-			reason: "the gap for legendary and nile leaves the server less than half the cgroup memory limit",
+			reason: "the gap for nile leaves the server less than half the cgroup memory limit",
 		}
 	}
 	return memLimitDecision{
 		limit:  int64(min(cgroupLimit-gap, uint64(1<<63-1))), //nolint:gosec // clamped to MaxInt64 first
 		source: memLimitFromCgroup,
-		reason: "the cgroup memory limit minus the gap for legendary and nile",
+		reason: "the cgroup memory limit minus the gap for nile",
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/twofactor"
 )
 
 var (
@@ -69,7 +70,7 @@ func resetUserPassword(ctx context.Context, db *bun.DB, username, plaintext stri
 			Exec(ctx); err != nil {
 			return err
 		}
-		return nil
+		return twofactor.VoidPendingLogins(ctx, tx, userID)
 	})
 }
 
@@ -83,34 +84,42 @@ func newResetPasswordCmd() *cobra.Command {
 		Long: "Reset a user's password by connecting directly to the database, not to a\n" +
 			"running server. Intended for an admin who has lost access but can reach\n" +
 			"Postgres. Prompts for the new password twice (no echo) and wipes the\n" +
-			"user's sessions so every device must log in again.",
+			"user's sessions so every device must log in again. Two-factor sign-in stays on;\n" +
+			"reset-2fa turns it off.",
 		Args: cobra.ExactArgs(1),
 		RunE: runResetPassword,
 	}
 }
 
-func runResetPassword(cmd *cobra.Command, args []string) error {
-	username := args[0]
-
+// openRecoveryDB connects to the configured database for a command that works
+// without a running server. The caller closes db.
+func openRecoveryDB(cmd *cobra.Command) (context.Context, *bun.DB, error) {
 	cfg, err := loadEnvAndConfig(cmd)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-
-	db := openBunDB(cfg.DatabaseURL)
-	defer func() { _ = db.Close() }()
-
 	ctx := cmd.Context()
 	if ctx == nil {
 		ctx = context.Background()
 	}
-
+	db := openBunDB(cfg.DatabaseURL)
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	if err := db.PingContext(pingCtx); err != nil {
-		cancel()
-		return fmt.Errorf("database unreachable: %w", err)
+		_ = db.Close()
+		return nil, nil, fmt.Errorf("database unreachable: %w", err)
 	}
-	cancel()
+	return ctx, db, nil
+}
+
+func runResetPassword(cmd *cobra.Command, args []string) error {
+	username := args[0]
+
+	ctx, db, err := openRecoveryDB(cmd)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
 
 	// Resolve and display the target so the admin can confirm before typing.
 	var (

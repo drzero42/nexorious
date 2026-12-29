@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as settingsApi from '@/api/settings';
+import { markPricesChanged } from './stale-views';
 import { currentSession, isCurrentSession } from '@/lib/session';
 import type { Settings } from '@/types/settings';
 
@@ -17,10 +18,17 @@ export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation<Settings, Error, Partial<Settings>, number>({
     mutationFn: settingsApi.updateSettings,
+    // One save at a time: the server reads the row and writes it back, so two at
+    // once could undo each other.
+    scope: { id: 'settings' },
     onMutate: currentSession,
-    onSuccess: (updated, _patch, session) => {
+    onSuccess: (updated, patch, session) => {
       if (!isCurrentSession(session)) return;
       queryClient.setQueryData(settingsKey, updated);
+      if (patch.dealRegion !== undefined) {
+        // The tracked prices are looked up again in the new region.
+        markPricesChanged(queryClient);
+      }
     },
   });
 }

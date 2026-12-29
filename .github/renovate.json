@@ -16,6 +16,7 @@
     "npm": "^11"
   },
   "timezone": "Europe/Copenhagen",
+  "osvVulnerabilityAlerts": true,
   "nix": {
     "description": [
       "Opt in to the (beta) nix manager so flake.lock updates arrive as their own PRs instead of riding along in unrelated ones. Requires nix in the Renovate runner. Lockfile maintenance is enabled only for this manager, so npm/Go lockfiles are not refreshed by it."
@@ -42,14 +43,45 @@
       "matchStrings": [
         "\\{\\{- /\\* renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) \\*/ -\\}\\}\\n(?:\\S+:)?(?<currentValue>[^\\s:]+)\\n"
       ]
+    },
+    {
+      "description": "The PostgreSQL image the Go tests run (internal/testdb), on the `const` line after a `// renovate: datasource=docker depName=<image>` comment. CI's go-pg-setup action reads the image from that line, so this one value moves the tests and the cached image.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^internal/testdb/testdb\\.go$/"],
+      "matchStrings": [
+        "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nconst \\w+ = \"[^\":]+:(?<currentValue>[^\"]+)\"\\n"
+      ]
     }
   ],
   "packageRules": [
+    {
+      "description": "One PR for a new PostgreSQL major: the image a new database starts on (docker-compose, the Helm chart's postgres and CloudNativePG defaults), the image the Go tests and the release image's checks run on. Their tags carry only the major, so Renovate proposes nothing else for them. The PR is the reminder, not the whole upgrade: docs/agents/renovate.md says what else moves with it.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres", "docker.io/postgres", "docker.io/library/postgres", "ghcr.io/cloudnative-pg/postgresql"],
+      "groupName": "PostgreSQL"
+    },
     {
       "description": "Hold every npm release back until it is 3 days old. A hijacked maintainer account or publishing pipeline can push a malicious version (e.g. the TanStack compromise of May 2026, CVE-2026-45321), and such versions are usually pulled within hours. Without the hold, Renovate would open a PR on the new version and CI's npm ci would run its install scripts. internalChecksFilter strict (the default, stated so it does not drift) leaves a version that is still too young out of the update, so no branch is created for it.",
       "matchDatasources": ["npm"],
       "minimumReleaseAge": "3 days",
       "internalChecksFilter": "strict"
+    },
+    {
+      "description": "The same 3-day hold for the other sources whose releases run in CI or ship in a release: Go modules, GitHub Actions, and the tools pinned by tag or release (github-tags, github-releases). A digest pin does not help when the new digest is the hijacked one. Only sources that report a release date are listed: Renovate holds an update with no release date forever, which rules out images outside Docker Hub (ghcr.io, mirror.gcr.io). Security updates (osvVulnerabilityAlerts) skip the hold.",
+      "matchDatasources": ["go", "github-tags", "github-releases"],
+      "minimumReleaseAge": "3 days",
+      "internalChecksFilter": "strict"
+    },
+    {
+      "description": "Pin the Dockerfile's images (the base images and the syntax frontend) by digest, so a build uses the image the PR's checks ran on and not whatever the tag points to that day. One PR for their digest updates: a patched base image ships only once that PR is merged.",
+      "matchManagers": ["dockerfile"],
+      "pinDigests": true
+    },
+    {
+      "description": "Group the Dockerfile's digest updates into a single PR.",
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "groupName": "Dockerfile image digests"
     },
     {
       "description": "Group all non-major npm updates into a single PR (they share package-lock.json, so separate PRs conflict).",
@@ -83,11 +115,11 @@
       }
     },
     {
-      "description": "Re-pin the nile source tarball on a nile update: rewrite NILE_SHA256 in the Dockerfile and the install block in docs/admin-guide.md, so the PR arrives with a buildable image in Renovate's own commit. Whether the release still takes deploy/docker/nile/library-status.patch shows in the image build. Requires the self-hosted allowedCommands to permit this script and curl in the Renovate runner.",
+      "description": "Re-pin the nile source tarball on a nile update: rewrite NILE_SHA256 in the Dockerfile and the install block in docs/admin/storefront-sync.md, so the PR arrives with a buildable image in Renovate's own commit. Whether the release still takes deploy/docker/nile/library-status.patch shows in the image build. Requires the self-hosted allowedCommands to permit this script and curl in the Renovate runner.",
       "matchPackageNames": ["imLinguin/nile"],
       "postUpgradeTasks": {
         "commands": ["./deploy/docker/nile/update-sha256.sh"],
-        "fileFilters": ["Dockerfile", "docs/admin-guide.md"],
+        "fileFilters": ["Dockerfile", "docs/admin/storefront-sync.md"],
         "executionMode": "branch"
       }
     }

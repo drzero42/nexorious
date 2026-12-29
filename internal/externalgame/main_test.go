@@ -23,11 +23,11 @@ func TestMain(m *testing.M) {
 
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	// CASCADE from users clears external_games, their platform rows and the
-	// user games.
-	_, err := testDB.ExecContext(context.Background(), `TRUNCATE users, games CASCADE`)
+	// Emptying users and games empties the tables referencing them too:
+	// external_games, their platform rows and the user games.
+	err := testdb.Empty(context.Background(), testDB, "users", "games")
 	if err != nil {
-		t.Fatalf("truncate: %v", err)
+		t.Fatalf("empty tables: %v", err)
 	}
 }
 

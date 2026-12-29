@@ -1,199 +1,247 @@
-// Package epictest puts a stand-in legendary on PATH for tests in any package.
+// Package epictest stands a fake Epic in for tests in any package: an HTTP
+// server that answers the requests a sign-in and a sync make, and the options
+// that point the Epic client at it.
 //
-// The fake behaves like legendary 0.21.1 does for the commands nexorious runs.
-// Every run must be given a --config-file that turns the update check off.
-// `legendary --version` names 0.21.1. For `legendary auth --code <code>`,
-// legendary refuses a code by logging to stderr and exiting 0 without writing
-// user.json, and exits non-zero only when it crashes. For `legendary list
-// --json` and `legendary list-installed --check-updates --json`, which carry no
-// code, the fake picks its answer from the refresh_token in the restored
-// user.json (TokenGood, TokenRefused, TokenCrash); a refused sign-in logs
-// legendary's refusal and deletes user.json, then `list` exits 1 and
-// `list-installed` exits 0, and a user.json legendary cannot read a refresh
-// token from crashes it. With TokenGood, `list-installed` writes the one game's
-// asset to assets.json and `list` lists it; the fake writes no metadata, so
-// legendary's batching is not modelled here. When legendary's behaviour
-// changes, change it here, so every test runs against the same legendary. It
-// is meant for test code only; nothing enforces that.
+// It signs in with CodeGood and renews RefreshGood, as the account it was
+// started with. Its library is one game, LibraryAppName, with one DLC,
+// LibraryDLCAppName; the game has no achievements and its namespace no
+// offers.
 package epictest
 
 import (
 	"encoding/json"
-	"errors"
-	"os"
-	"path/filepath"
-	"runtime"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	epicgames "github.com/drzero42/go-epicgames"
+
+	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 )
 
-// The codes the fake answers. Any code but CodeGood, CodeCrash and CodeHang is
-// refused, so a test may use its own refused code, e.g. to check the code is
-// not echoed.
+// The authorization codes the fake Epic knows. Any other code is refused as
+// Epic refuses one it does not know.
 const (
-	// CodeGood signs in as the Account passed to Install.
-	CodeGood = "good"
-	// CodeCrash crashes legendary: a traceback on stderr and a non-zero exit.
-	CodeCrash = "crash"
-	// CodeHang never returns; legendary runs until it is killed.
-	CodeHang = "hang"
-	// CodeRefused is refused the way legendary refuses a code: its failure
-	// lines on stderr, exit 0, no user.json.
-	CodeRefused = "refused"
+	// CodeGood signs in.
+	CodeGood = "good-code"
+	// CodeBroken gets an answer that is not Epic's: a sign-in broken for
+	// another reason than the code.
+	CodeBroken = "broken-code"
+	// CodeHang gets no answer until the request is cancelled.
+	CodeHang = "hang-code"
 )
 
-// The refresh tokens `list` answers, read from the restored user.json.
+// The refresh tokens the fake Epic knows. Any other is refused.
 const (
-	// TokenGood lists Library. A good code signs in with it.
-	TokenGood = "token-good"
-	// TokenRefused is refused by Epic: legendary logs its refusal, deletes
-	// user.json, leaves its other files and exits 1.
-	TokenRefused = "token-refused"
-	// TokenCrash crashes legendary after it logs that it re-uses the login
-	// session: a traceback on stderr and exit 1, user.json left as it was.
-	TokenCrash = "token-crash"
+	// RefreshGood is the refresh token of a sign-in made with CodeGood. A
+	// renewal gives RefreshRenewed.
+	RefreshGood = "good-refresh-token"
+	// RefreshRenewed is the refresh token of a renewed sign-in.
+	RefreshRenewed = "renewed-refresh-token"
 )
 
-// LibraryAppName is the app_name of the one game TokenGood lists.
-const LibraryAppName = "fake-app"
+// The library the fake Epic lists.
+const (
+	LibraryAppName    = "racer-app"
+	LibraryTitle      = "Racer"
+	LibraryNamespace  = "racer-ns"
+	LibraryDLCAppName = "racer-dlc-app"
+	LibraryDLCTitle   = "Racer: Night Tracks"
+)
 
-// Account is the Epic account a good code signs in as.
+const (
+	gameItemID = "racer-item"
+	dlcItemID  = "racer-dlc-item"
+)
+
+// Account is the account the fake Epic signs in as.
 type Account struct {
 	DisplayName string
 	AccountID   string
 }
 
-// Legendary is a fake legendary installed on PATH.
-type Legendary struct {
-	tb    testing.TB
-	calls string
+// Epic is a running fake Epic.
+type Epic struct {
+	account Account
+	opts    []epicgamesstoresvc.Option
+
+	mu       sync.Mutex
+	codes    []string
+	renewals int
 }
 
-// script is the fake. A leading --config-file <file> must turn legendary's
-// update check off; after it, $1 is the subcommand. For `auth --code X`, $3 is the
-// code; `list --json` reads the refresh token from the restored user.json.
-// The account's user.json and the call log sit next to the script.
-const script = `#!/bin/sh
-here=$(dirname "$0")
-if [ "$1" = --config-file ]; then
-  grep -q '^disable_update_check = true$' "$2" || { echo "update check not disabled" >&2; exit 1; }
-  shift 2
-fi
-echo "$@" >> "$here/calls"
-cfg="$XDG_CONFIG_HOME/legendary"
-if [ "$1" = --version ]; then
-  echo 'legendary version "0.21.1", codename "Lowlife"'
-  exit 0
-fi
-if [ "$1" = list ] || [ "$1" = list-installed ]; then
-  echo "[cli] INFO: Logging in..." >&2
-  token=$(sed -n 's/.*"refresh_token": *"\([^"]*\)".*/\1/p' "$cfg/user.json" 2>/dev/null)
-  case "$token" in
-  ` + TokenGood + `)
-    if [ "$1" = list-installed ]; then
-      echo '{"Windows":[{"app_name":"` + LibraryAppName + `","build_version":"1","namespace":"fake-ns","sidecar_rev":0}]}' > "$cfg/assets.json"
-      echo '[]'
-      exit 0
-    fi
-    echo "[Core] INFO: Fetching metadata for 1 app(s)." >&2
-    echo '[{"app_name":"` + LibraryAppName + `","app_title":"Fake Game","metadata":{"namespace":"fake-ns"}}]'
-    exit 0
-    ;;
-  ` + TokenRefused + `)
-    echo "[Core] INFO: Logging in..." >&2
-    echo "[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.auth_token.invalid_refresh_token" >&2
-    echo "[Core] ERROR: Stored credentials are no longer valid! Please login again." >&2
-    rm -f "$cfg/user.json"
-    echo '{"data":{}}' > "$cfg/version.json"
-    if [ "$1" = list-installed ]; then
-      echo "[cli] ERROR: Login failed! Not checking for updates." >&2
-      echo '[]'
-      exit 0
-    fi
-    echo "[cli] ERROR: Login failed, cannot continue!" >&2
-    exit 1
-    ;;
-  ` + TokenCrash + `)
-    echo "[Core] INFO: Trying to re-use existing login session..." >&2
-    echo "Traceback (most recent call last):" >&2
-    echo "requests.exceptions.ConnectionError: library-service.live.use1a.on.epicgames.com unreachable" >&2
-    exit 1
-    ;;
-  esac
-  echo "Traceback (most recent call last):" >&2
-  echo "ValueError: No saved credentials" >&2
-  exit 1
-fi
-if [ "$1" != auth ]; then
-  echo "unsupported" >&2
-  exit 1
-fi
-if [ "$3" = ` + CodeGood + ` ]; then
-  mkdir -p "$cfg"
-  cp "$here/user.json" "$cfg/user.json"
-  exit 0
-fi
-if [ "$3" = ` + CodeHang + ` ]; then
-  exec sleep 30
-fi
-if [ "$3" = ` + CodeCrash + ` ]; then
-  echo "Traceback (most recent call last):" >&2
-  echo "requests.exceptions.ConnectionError: api.legendary.gl unreachable" >&2
-  exit 1
-fi
-echo "[cli] INFO: Testing existing login data if present..." >&2
-echo "[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.oauth.authorization_code_not_found" >&2
-echo "[Core] ERROR: Logging in failed with InvalidCredentialsError('errors.com.epicgames.account.oauth.authorization_code_not_found'), please try again." >&2
-echo "[cli] ERROR: Login attempt failed, please see log for details." >&2
-exit 0
-`
-
-// Install puts a fake legendary on PATH for the rest of the test, signing in
-// as account, with refresh token TokenGood, on CodeGood. It skips the test on
-// Windows, where the fake, a shell script, cannot run.
-func Install(t testing.TB, account Account) *Legendary {
+// Serve starts a fake Epic that signs in as account, stopped when the test
+// ends.
+func Serve(t testing.TB, account Account) *Epic {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("fake legendary is a shell script")
+	e := &Epic{account: account}
+	srv := httptest.NewServer(http.HandlerFunc(e.serve))
+	t.Cleanup(srv.Close)
+	e.opts = []epicgamesstoresvc.Option{
+		epicgames.WithEndpoints(epicgames.Endpoints{
+			Account: srv.URL, Launcher: srv.URL, Library: srv.URL, Entitlement: srv.URL,
+			Catalog: srv.URL, Store: srv.URL + "/graphql", Web: srv.URL,
+		}),
+		epicgames.WithRateLimitPatience(0),
 	}
-	bin := t.TempDir()
-	user, err := json.Marshal(map[string]string{
-		"displayName":   account.DisplayName,
-		"account_id":    account.AccountID,
-		"refresh_token": TokenGood,
-		"expires_at":    "2099-01-01T00:00:00.000000Z",
-	})
-	if err != nil {
-		t.Fatal(err)
+	for _, s := range []epicgames.Service{
+		epicgames.ServiceAccount, epicgames.ServiceLauncher, epicgames.ServiceLibrary,
+		epicgames.ServiceEntitlement, epicgames.ServiceCatalog, epicgames.ServiceStore,
+	} {
+		e.opts = append(e.opts, epicgames.WithPace(s, 0))
 	}
-	if err := os.WriteFile(filepath.Join(bin, "user.json"), user, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(bin, "legendary"), []byte(script), 0o700); err != nil { //nolint:gosec // test fixture must be executable
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return &Legendary{tb: t, calls: filepath.Join(bin, "calls")}
+	return e
 }
 
-// Ran reports whether legendary has been run. Unlike Calls it never fails the
-// test, so it is safe to call from another goroutine.
-func (l *Legendary) Ran() bool {
-	_, err := os.Stat(l.calls)
-	return err == nil
+// Client returns an Epic client that talks to the fake.
+func (e *Epic) Client() *epicgamesstoresvc.Client {
+	return epicgamesstoresvc.NewClient(e.opts...)
 }
 
-// Calls returns the argument list of each run of legendary, joined by spaces,
-// in order, without the --config-file every run is given; nil if it never ran. It fails the test on a read error, so call it
-// from the test's goroutine.
-func (l *Legendary) Calls() []string {
-	l.tb.Helper()
-	data, err := os.ReadFile(l.calls)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
+// Codes returns the authorization codes the fake was asked to sign in with.
+func (e *Epic) Codes() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]string(nil), e.codes...)
+}
+
+// Renewals returns how many sign-ins the fake renewed.
+func (e *Epic) Renewals() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.renewals
+}
+
+// SignIn returns a sign-in as a connect with CodeGood stores it: good for a
+// day and a half, so a sync does not renew it.
+func (e *Epic) SignIn() epicgamesstoresvc.SignIn {
+	return e.signIn("access-token", RefreshGood, 36*time.Hour)
+}
+
+// ExpiredSignIn returns the sign-in of SignIn with an access token that has
+// run out, so a sync renews it first.
+func (e *Epic) ExpiredSignIn() epicgamesstoresvc.SignIn {
+	return e.signIn("expired-access-token", RefreshGood, -time.Hour)
+}
+
+func (e *Epic) signIn(access, refresh string, lifetime time.Duration) epicgamesstoresvc.SignIn {
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	return epicgamesstoresvc.SignIn{
+		AccessToken:      access,
+		ExpiresAt:        now.Add(lifetime),
+		TokenType:        "bearer",
+		RefreshToken:     refresh,
+		RefreshExpiresAt: now.Add(365 * 24 * time.Hour),
+		AccountID:        e.account.AccountID,
+		DisplayName:      e.account.DisplayName,
 	}
-	if err != nil {
-		l.tb.Fatal(err)
+}
+
+func (e *Epic) serve(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case r.URL.Path == "/account/api/oauth/token":
+		e.token(w, r)
+	case strings.HasPrefix(r.URL.Path, "/launcher/api/public/assets/"):
+		answer(w, http.StatusOK, []map[string]any{
+			{"appName": LibraryAppName, "namespace": LibraryNamespace, "catalogItemId": gameItemID},
+			{"appName": LibraryDLCAppName, "namespace": LibraryNamespace, "catalogItemId": dlcItemID},
+		})
+	case r.URL.Path == "/graphql":
+		e.graphql(w, r)
+	case strings.HasSuffix(r.URL.Path, "/offers"):
+		answer(w, http.StatusOK, map[string]any{
+			"elements": []any{},
+			"paging":   map[string]int{"start": 0, "count": 1000, "total": 0},
+		})
+	default:
+		http.NotFound(w, r)
 	}
-	return strings.Split(strings.TrimSpace(string(data)), "\n")
+}
+
+func (e *Epic) token(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	switch r.PostForm.Get("grant_type") {
+	case "authorization_code":
+		code := r.PostForm.Get("code")
+		e.mu.Lock()
+		e.codes = append(e.codes, code)
+		e.mu.Unlock()
+		switch code {
+		case CodeGood:
+			answer(w, http.StatusOK, e.SignIn())
+		case CodeBroken:
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte("<html>bad gateway</html>")) //nolint:errcheck // a test server's answer
+		case CodeHang:
+			<-r.Context().Done()
+		default:
+			answer(w, http.StatusBadRequest, map[string]any{
+				"errorCode":        "errors.com.epicgames.account.oauth.authorization_code_not_found",
+				"errorMessage":     "Sorry the authorization code you supplied was not found. It is possible that it was no longer valid",
+				"numericErrorCode": 18059,
+			})
+		}
+	case "refresh_token":
+		if token := r.PostForm.Get("refresh_token"); token != RefreshGood && token != RefreshRenewed {
+			answer(w, http.StatusBadRequest, map[string]any{
+				"errorCode":        "errors.com.epicgames.account.auth_token.invalid_refresh_token",
+				"errorMessage":     "Sorry the refresh token is invalid",
+				"numericErrorCode": 18036,
+			})
+			return
+		}
+		e.mu.Lock()
+		e.renewals++
+		e.mu.Unlock()
+		answer(w, http.StatusOK, e.signIn("renewed-access-token", RefreshRenewed, 36*time.Hour))
+	default:
+		http.Error(w, "unknown grant type", http.StatusBadRequest)
+	}
+}
+
+// graphql answers the store's library list; any other query gets an error.
+func (e *Epic) graphql(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Query string `json:"query"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !strings.Contains(req.Query, "libraryItems") {
+		answer(w, http.StatusOK, map[string]any{"errors": []map[string]any{{"message": "the fake Epic does not answer this query"}}})
+		return
+	}
+	record := func(app, item, title, mainGame string) map[string]any {
+		catalogItem := map[string]any{
+			"id": item, "namespace": LibraryNamespace, "title": title,
+			"categories":   []map[string]string{{"path": "games"}, {"path": "applications"}},
+			"mainGameItem": nil,
+		}
+		if mainGame != "" {
+			catalogItem["mainGameItem"] = map[string]string{"id": mainGame}
+		}
+		return map[string]any{
+			"namespace": LibraryNamespace, "catalogItemId": item, "appName": app,
+			"acquisitionDate": "2026-01-02T15:04:05.678Z",
+			"catalogItem":     catalogItem,
+			"achievements":    nil,
+		}
+	}
+	answer(w, http.StatusOK, map[string]any{"data": map[string]any{"Library": map[string]any{"libraryItems": map[string]any{
+		"records": []any{
+			record(LibraryAppName, gameItemID, LibraryTitle, ""),
+			record(LibraryDLCAppName, dlcItemID, LibraryDLCTitle, gameItemID),
+		},
+		"responseMetadata": map[string]any{"nextCursor": nil, "stateToken": "state"},
+	}}}})
+}
+
+func answer(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body) //nolint:errcheck // a test server's answer
 }

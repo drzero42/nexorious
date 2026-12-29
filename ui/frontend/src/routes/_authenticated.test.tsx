@@ -32,6 +32,10 @@ vi.mock('@/components/navigation', () => ({
   MobileNav: () => null,
 }));
 
+vi.mock('@/components/command-menu', () => ({
+  CommandMenuProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 vi.mock('@/hooks', () => ({
   useJobEndedWatch: () => {},
   useSettings: () => ({ data: undefined }),
@@ -88,26 +92,6 @@ describe('AuthenticatedLayout database role banner', () => {
     expect(mockUseAdminHealthWarnings).toHaveBeenCalledWith(true);
     expect(screen.getByRole('alert')).toHaveTextContent(/database role is a superuser/);
     expect(screen.getByText('nexorious')).toBeInTheDocument();
-  });
-
-  it('shows admins that backups will fail without a matching client', () => {
-    mockUseAuth.mockReturnValue({ user: { isAdmin: true } });
-    mockUseAdminHealthWarnings.mockReturnValue({
-      data: [
-        {
-          code: 'pg_client_unavailable',
-          server_version: '16.13',
-          needed: '16',
-          found: '18.7 (/usr/libexec/postgresql18)',
-        },
-      ],
-    });
-    render(<AuthenticatedLayout />);
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent(/Backups will fail/);
-    expect(alert).toHaveTextContent(/PostgreSQL 16\.13/);
-    expect(alert).toHaveTextContent(/18\.7 \(\/usr\/libexec\/postgresql18\)/);
-    expect(screen.getByText('How to fix this')).toBeInTheDocument();
   });
 
   it('does not query admin warnings for non-admins', () => {

@@ -75,7 +75,7 @@ kind says so with its `UserScope` (set where it registers, in
 
 | Job type             | Job lines (dispatch, ending effects, recovery) | Item lines |
 |----------------------|------------------------------------------------|------------|
-| `sync`, `import`, `export` | the Job's user                           | the item's user (the same) |
+| `sync`, `import`, `export`, `price_check`, `track_all_prices` | the Job's user                           | the item's user (the same) |
 | `store_link_refresh` | none — an all-users refresh is owned by an admin | the item's user (whose store it is) |
 | `metadata_refresh`   | none — shared game metadata, owned by an admin  | none |
 
@@ -133,7 +133,7 @@ worth pinning.
 
 `KeySource` carries the **canonical storefront slug** — the same value used as the
 job `source` and the adapter-factory `case` label: `steam`, `playstation-store`,
-`gog`, `epic-games-store`, `humble-bundle`, `amazon-games`. Use `KeySource` (never a custom
+`gog`, `epic-games-store`, `humble-bundle`, `amazon-games`, `itch-io`, `microsoft-store`, `nintendo-eshop`. Use `KeySource` (never a custom
 `"storefront"` key) on every per-source boundary, and never the legacy `"psn"`
 value — `"psn"` may appear only as a human label inside a `msg`, never as a
 `source` value. (A bare `"storefront"` string-literal key remains only where the
@@ -185,7 +185,7 @@ A recovered panic is surfaced as a distinct `level=error`, `category=panic` line
   `http.RoundTripper` installed on every service client: one line per call with
   `host`, `endpoint` (URL path, **query stripped**), `status`, `duration_ms`. Do
   **not** add your own "calling X" / "got response" logs — that double-logs the
-  boundary. (Limitation: the third-party `psnsdk` HTTP stack and the Epic/Legendary
+  boundary. (Limitation: the third-party `psnsdk` HTTP stack and the Amazon/nile
   subprocess are not wrapped, so their calls aren't auto-logged.)
 - **River job outcomes** are logged once by `WorkerMiddleware`: `job_type`,
   `outcome` (`completed`/`failed`), `duration_ms`. Don't re-log "job done" yourself.

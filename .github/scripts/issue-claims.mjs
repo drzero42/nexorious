@@ -17,7 +17,7 @@
 //   command   handle an /assign or /unassign issue comment
 //   expire    remind and release stale claims (daily)
 //   check-pr  note on a PR the linked issues that are claimed by someone
-//             else, not ready, or not claimed (prNotes)
+//             else, unclaimed, or not triaged yet (prNotes)
 //
 // The decisions are pure functions, exported for the tests; the rest talks to
 // the GitHub API with the workflow's token. Untrusted text (comment bodies)
@@ -101,27 +101,35 @@ const READY_LABELS = ['ready-for-agent', 'ready-for-human', 'help wanted'];
 // The notes a PR gets about the open issues it links, each a list of issues
 // ({ number, state, type, labels, assignees }, the issue type's name or null,
 // labels and assignees as names):
-//   claimed     claimed by someone other than the author (every author)
-//   notReady    not labelled ready, so it may still change in triage
-//   notClaimed  ready but nobody has claimed it
-// notReady and notClaimed skip authors with write access and exempt issues.
+//   claimed    claimed by someone other than the author (every author)
+//   unclaimed  nobody has claimed it, ready or not
+//   untriaged  not labelled ready, so its plan may still shift in triage,
+//              whoever has claimed it
+// unclaimed and untriaged skip authors with write access and exempt issues.
 export function prNotes({ author, authorCanWrite, issues }) {
   const open = issues.filter((i) => i.state === 'open');
   const nudged = authorCanWrite ? [] : open.filter((i) => !EXEMPT_TYPES.includes(i.type));
   const ready = (i) => i.labels.some((l) => READY_LABELS.includes(l));
   return {
     claimed: conflicts(author, open),
-    notReady: nudged.filter((i) => !ready(i)),
-    notClaimed: nudged.filter((i) => ready(i) && i.assignees.length === 0),
+    unclaimed: nudged.filter((i) => i.assignees.length === 0),
+    untriaged: nudged.filter((i) => !ready(i)),
   };
 }
 
-// The bot's one comment on a PR for the notes it gets: a section per note
-// that applies, each listing its issues. With nothing to flag it is one
-// neutral line when a comment exists to rewrite, and null (post nothing)
-// otherwise. link points at CONTRIBUTING.md's claiming rules.
-export function prCommentBody({ author, notes, hasExisting, link }) {
+// The bot's one comment on a PR for the notes it gets. An issue claimed by
+// someone else gets a warning section; the unclaimed and untriaged notes are
+// friendly paragraphs under the same greeting: a `/assign` step linking each
+// unclaimed issue, and a line that an untriaged issue's plan may still shift. With nothing to
+// flag it is one neutral line when a comment exists to rewrite, and null (post
+// nothing) otherwise. link points at CONTRIBUTING.md's claiming rules, repoUrl
+// at the repository the issues are in.
+export function prCommentBody({ author, notes, hasExisting, link, repoUrl }) {
   const list = (issues, line) => issues.map((i) => `- ${line(i)}`).join('\n');
+  const refs = (issues) => {
+    const names = issues.map((i) => `#${i.number}`);
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  };
   const sections = [];
   if (notes.claimed.length > 0) {
     sections.push(
@@ -130,19 +138,22 @@ export function prCommentBody({ author, notes, hasExisting, link }) {
         `Please check with them in the issue before going further, so the work isn't done twice.`,
     );
   }
-  if (notes.notReady.length > 0) {
+  if (notes.unclaimed.length > 0) {
+    const one = notes.unclaimed.length === 1;
+    const issueLink = (i) => `[#${i.number}](${repoUrl}/issues/${i.number})`;
     sections.push(
-      `**Not ready yet.** This PR links an issue that hasn't been triaged, so it may still change:\n\n` +
-        `${list(notes.notReady, (i) => `#${i.number}`)}\n\n` +
-        `It's worth waiting for triage, or asking in the issue, before going further. ` +
-        `Next time, pick an issue labelled \`ready-for-agent\`, \`ready-for-human\` or \`help wanted\`, ` +
-        `and comment \`/assign\` on it before you start.`,
+      (one
+        ? `One small step: comment \`/assign\`, just that word, on ${issueLink(notes.unclaimed[0])} (on the issue, not this PR).`
+        : `One small step: comment \`/assign\`, just that word, on each of these issues (on the issue, not this PR):\n\n` +
+          list(notes.unclaimed, issueLink)) +
+        `\n\nThat claims ${one ? 'it' : 'them'} for you, so others can see you're on ${one ? 'it' : 'them'} and nobody starts the same work.`,
     );
   }
-  if (notes.notClaimed.length > 0) {
+  if (notes.untriaged.length > 0) {
+    const one = notes.untriaged.length === 1;
     sections.push(
-      `**Not claimed.** Comment \`/assign\` on ${notes.notClaimed.map((i) => `#${i.number}`).join(', ')} ` +
-        `so ${notes.notClaimed.length > 1 ? 'they show' : 'it shows'} as yours.`,
+      `${refs(notes.untriaged)} ${one ? "hasn't" : "haven't"} been triaged yet, so the plan may still shift. ` +
+        `If it does, the maintainer will say so on this PR.`,
     );
   }
   if (sections.length === 0) {
@@ -403,7 +414,13 @@ async function checkPR() {
   const existing = (await ghAll(`/repos/${repo()}/issues/${number}/comments`)).find(
     (c) => c.user?.type === 'Bot' && (c.body ?? '').includes(PR_NOTE_MARKER),
   );
-  const body = prCommentBody({ author, notes, hasExisting: Boolean(existing), link: contributing() });
+  const body = prCommentBody({
+    author,
+    notes,
+    hasExisting: Boolean(existing),
+    link: contributing(),
+    repoUrl: `https://github.com/${repo()}`,
+  });
   if (!body) return;
   if (existing) {
     if (existing.body !== body) await gh(`/repos/${repo()}/issues/comments/${existing.id}`, { method: 'PATCH', body: { body } });

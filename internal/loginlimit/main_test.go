@@ -20,7 +20,7 @@ func TestMain(m *testing.M) {
 
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	if _, err := testDB.ExecContext(context.Background(), `TRUNCATE login_failures`); err != nil {
-		t.Fatalf("truncate: %v", err)
+	if err := testdb.Empty(context.Background(), testDB, "login_failures"); err != nil {
+		t.Fatalf("empty tables: %v", err)
 	}
 }

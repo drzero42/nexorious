@@ -38,14 +38,10 @@
           "type": "string",
           "description": "External database URL. Leave empty to use in-cluster PostgreSQL."
         },
-        "legendaryWorkDir": {
-          "type": "string",
-          "description": "Absolute path for the Legendary work directory. When non-empty, the chart injects LEGENDARY_WORK_DIR on the main container and mounts an emptyDir volume at this path. Leave empty to disable Epic Games Store sync."
-        },
         "tmpDir": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Writable /tmp emptyDir mounted on the main container. Required because readOnlyRootFilesystem is true; the app stages backups (pg_dump output + cover-art copy) and buffers restore-upload tarballs under os.TempDir() before archiving/extracting.",
+          "description": "Writable /tmp emptyDir mounted on the main container. Required because readOnlyRootFilesystem is true; the app stages backups (the database rows + a cover-art copy) and buffers restore-upload tarballs under os.TempDir() before archiving/extracting.",
           "properties": {
             "sizeLimit": {
               "type": "string",
@@ -200,7 +196,7 @@
         },
         "imageName": {
           "type": "string",
-          "description": "PostgreSQL image. Empty keeps the image an existing Cluster runs on, and gives a new Cluster the chart's default. Backup and restore work only on a server major version the nexorious image ships a client for; see \"PostgreSQL versions\" in docs/admin-guide.md."
+          "description": "PostgreSQL image. Empty keeps the image an existing Cluster runs on, and gives a new Cluster the chart's default. The versions Nexorious runs on: https://nexorious.org/admin/postgresql-versions/."
         },
         "storage": {
           "type": "object",

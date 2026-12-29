@@ -39,9 +39,10 @@ type fixture struct {
 
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	// CASCADE clears External games, items, Diff rows and user games too.
-	if _, err := testDB.ExecContext(context.Background(), `TRUNCATE users, games, jobs, river_job CASCADE`); err != nil {
-		t.Fatalf("truncate: %v", err)
+	// The tables referencing these are emptied too: External games, items,
+	// Diff rows and user games.
+	if err := testdb.Empty(context.Background(), testDB, "users", "games", "jobs", "river_job"); err != nil {
+		t.Fatalf("empty tables: %v", err)
 	}
 }
 

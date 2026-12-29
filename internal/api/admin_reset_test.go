@@ -67,12 +67,13 @@ func TestHandleAdminReset(t *testing.T) {
 		t.Fatalf("seed changes: %v", err)
 	}
 
-	// Seed the admin's Epic metadata cache: the admin account survives, so
-	// its rows must be cleared explicitly.
+	// Seed the admin's Owned extras: the admin account survives, so its rows
+	// must be cleared explicitly.
 	if _, err := testDB.ExecContext(context.Background(),
-		`INSERT INTO epic_metadata_cache (user_id, file_name, content) VALUES (?, 'a.json', '{}')`, adminID,
+		`INSERT INTO owned_extras (user_id, storefront, external_id, title, platforms, ownership_status, parent_external_id, parent_title)
+		 VALUES (?, 'playstation-store', 'EP-X', 'X', '{playstation-5}', 'owned', 'PPSA00001_00', 'P')`, adminID,
 	); err != nil {
-		t.Fatalf("seed epic metadata cache: %v", err)
+		t.Fatalf("seed owned extras: %v", err)
 	}
 
 	// Seed an admin pool with a filter and a member: a reset deletes every
@@ -233,14 +234,14 @@ func TestHandleAdminReset(t *testing.T) {
 		}
 	})
 
-	t.Run("all Epic metadata caches are cleared", func(t *testing.T) {
+	t.Run("all Owned extras are cleared", func(t *testing.T) {
 		var count int
-		if err := testDB.NewRaw(`SELECT COUNT(*) FROM epic_metadata_cache`).
+		if err := testDB.NewRaw(`SELECT COUNT(*) FROM owned_extras`).
 			Scan(context.Background(), &count); err != nil {
 			t.Fatalf("count: %v", err)
 		}
 		if count != 0 {
-			t.Errorf("epic_metadata_cache count = %d, want 0 (admin rows must be cleared explicitly)", count)
+			t.Errorf("owned_extras count = %d, want 0 (admin rows must be cleared explicitly)", count)
 		}
 	})
 

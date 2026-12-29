@@ -59,7 +59,7 @@ func TestDispatchSync_SteamPartialOwnedGames_FailsWithoutRemovingGames(t *testin
 	defer srv.Close()
 	client := newSteamTestClient(srv.Client(), srv.URL, srv.URL)
 	factory := func(_ context.Context, _ string, _ models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
-		return client.Adapter("key", "76561198000000001"), nil
+		return client.Adapter("key", "76561198000000001", ""), nil
 	}
 
 	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: factory, LC: newTestLC(t)}
@@ -165,7 +165,7 @@ func TestDispatchSync_FailureNotifiesOncePerOutage(t *testing.T) {
 				if tc.credentials {
 					return nil, tasks.ErrCredentials
 				}
-				return client.Adapter("key", "76561198000000001"), nil
+				return client.Adapter("key", "76561198000000001", ""), nil
 			}, LC: newTestLC(t)}
 			job := syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})
 			if err := w.Work(ctx, job); err != nil {
@@ -254,7 +254,7 @@ func TestDispatchSync_RecoveryNotifiesOncePerOutage(t *testing.T) {
 				if tc.outcome == credentials {
 					return nil, tasks.ErrCredentials
 				}
-				return client.Adapter("key", "76561198000000001"), nil
+				return client.Adapter("key", "76561198000000001", ""), nil
 			}, LC: newTestLC(t)}
 			job := syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})
 			if err := w.Work(ctx, job); err != nil {
@@ -344,7 +344,7 @@ func TestDispatchSync_RecoveredNotSentWhenFetchRollsBack(t *testing.T) {
 	defer srv.Close()
 	client := newSteamTestClient(srv.Client(), srv.URL, srv.URL)
 	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: func(_ context.Context, _ string, _ models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
-		return client.Adapter("key", "76561198000000001"), nil
+		return client.Adapter("key", "76561198000000001", ""), nil
 	}, LC: newTestLC(t)}
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err == nil {
 		t.Fatal("work: no error, want the refused completion")

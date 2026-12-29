@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { IGDBGameCandidate } from '@/types';
+import { localStorageMock } from '@/test/setup';
 import { AddGamePage } from './add.index';
 
 const mockUseHealthStatus = vi.fn();
@@ -15,11 +16,13 @@ vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => () => ({}),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   useNavigate: () => mockNavigate,
+  useSearch: () => ({}),
 }));
 
 // Mock IGDBSearch to expose its onSelect callback and the showLibraryStatus prop
 // so the page's selection branching can be exercised directly.
 let lastShowLibraryStatus: boolean | undefined;
+let lastInitialShow: string | undefined;
 const ownedGame: IGDBGameCandidate = {
   igdb_id: 90101 as IGDBGameCandidate['igdb_id'],
   title: 'Owned Game',
@@ -36,13 +39,16 @@ vi.mock('@/components/games/igdb-search', () => ({
   IGDBSearch: ({
     disabled,
     showLibraryStatus,
+    initialShow,
     onSelect,
   }: {
     disabled?: boolean;
     showLibraryStatus?: boolean;
+    initialShow?: string;
     onSelect: (game: IGDBGameCandidate) => void;
   }) => {
     lastShowLibraryStatus = showLibraryStatus;
+    lastInitialShow = initialShow;
     return (
       <div data-testid="igdb-search" data-disabled={String(disabled ?? false)}>
         <button onClick={() => onSelect(ownedGame)}>select-owned</button>
@@ -108,5 +114,25 @@ describe('AddGamePage selection routing (#856)', () => {
       search: { igdb_id: '90202' },
     });
     expect(sessionStorage.getItem('nexorious_selected_game')).toContain('90202');
+  });
+});
+
+describe('AddGamePage Games · DLC · All choice (#2161)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    lastInitialShow = undefined;
+    mockUseHealthStatus.mockReturnValue({ data: { igdb_status: 'ok' } });
+  });
+
+  afterEach(() => {
+    localStorageMock.getItem.mockReset();
+  });
+
+  it('starts on Games even when an earlier version stored another choice', () => {
+    localStorageMock.getItem.mockImplementation((key: string) =>
+      key === 'nexorious:add-game-show:v1' ? 'dlc' : null,
+    );
+    render(<AddGamePage />);
+    expect(lastInitialShow).toBe('games');
   });
 });

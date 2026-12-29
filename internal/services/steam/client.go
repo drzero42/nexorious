@@ -31,8 +31,9 @@ type Client struct {
 	http                *http.Client
 	limiter             ratelimit.Limiter
 	achievementsLimiter ratelimit.Limiter
-	ownedGamesBase      string
-	appDetailsBase      string
+	webAPIBase          string
+	storeBase           string
+	loginBase           string
 	retryWait           time.Duration // how long an Adapter waits after a 429
 }
 
@@ -46,9 +47,10 @@ type Options struct {
 	Limiter, AchievementsLimiter ratelimit.Limiter
 	// HTTPClient sends the requests. Nil: one on the instrumented transport.
 	HTTPClient *http.Client
-	// WebAPIBase replaces https://api.steampowered.com and StoreBase
-	// https://store.steampowered.com.
-	WebAPIBase, StoreBase string
+	// WebAPIBase replaces https://api.steampowered.com, StoreBase
+	// https://store.steampowered.com and LoginBase
+	// https://login.steampowered.com.
+	WebAPIBase, StoreBase, LoginBase string
 	// RateLimitRetryWait is how long the client's Adapters wait before
 	// retrying a game Steam answered 429 for. Zero: 10 seconds.
 	RateLimitRetryWait time.Duration
@@ -60,8 +62,9 @@ func NewClient(opts Options) *Client {
 		http:                opts.HTTPClient,
 		limiter:             opts.Limiter,
 		achievementsLimiter: opts.AchievementsLimiter,
-		ownedGamesBase:      cmp.Or(opts.WebAPIBase, "https://api.steampowered.com"),
-		appDetailsBase:      cmp.Or(opts.StoreBase, "https://store.steampowered.com"),
+		webAPIBase:          cmp.Or(opts.WebAPIBase, "https://api.steampowered.com"),
+		storeBase:           cmp.Or(opts.StoreBase, "https://store.steampowered.com"),
+		loginBase:           cmp.Or(opts.LoginBase, "https://login.steampowered.com"),
 		retryWait:           cmp.Or(opts.RateLimitRetryWait, defaultRateLimitRetryWait),
 	}
 	if c.http == nil {
@@ -96,13 +99,32 @@ type Platforms struct {
 	Linux   bool
 }
 
+// slugs returns the platforms' slugs (platforms.name): pc-windows when Steam
+// names none, as for a delisted app.
+func (p Platforms) slugs() []string {
+	var slugs []string
+	if p.Windows {
+		slugs = append(slugs, "pc-windows")
+	}
+	if p.Mac {
+		slugs = append(slugs, "mac")
+	}
+	if p.Linux {
+		slugs = append(slugs, "pc-linux")
+	}
+	if len(slugs) == 0 {
+		return []string{"pc-windows"}
+	}
+	return slugs
+}
+
 // GetPlayerSummaries fetches the player summary for the given steamID.
 // Returns nil, nil if no player was found for that steamID, ErrRateLimited on
 // HTTP 429, and ErrAPIKeyRejected on HTTP 401 or 403.
 func (c *Client) GetPlayerSummaries(ctx context.Context, apiKey, steamID string) (*SteamPlayerSummary, error) {
 	url := fmt.Sprintf(
 		"%s/ISteamUser/GetPlayerSummaries/v0002/?key=%s&steamids=%s&format=json",
-		c.ownedGamesBase, apiKey, steamID,
+		c.webAPIBase, apiKey, steamID,
 	)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -154,7 +176,7 @@ const steamVanityNoMatch = 42
 func (c *Client) ResolveVanityURL(ctx context.Context, apiKey, name string) (string, error) {
 	query := url.Values{"key": {apiKey}, "vanityurl": {name}, "format": {"json"}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		c.ownedGamesBase+"/ISteamUser/ResolveVanityURL/v0001/?"+query.Encode(), nil)
+		c.webAPIBase+"/ISteamUser/ResolveVanityURL/v0001/?"+query.Encode(), nil)
 	if err != nil {
 		return "", fmt.Errorf("steam: failed to create request: %w", err)
 	}
@@ -196,7 +218,7 @@ func (c *Client) ResolveVanityURL(ctx context.Context, apiKey, name string) (str
 func (c *Client) GetOwnedGames(ctx context.Context, apiKey, steamID string) ([]OwnedGame, error) {
 	url := fmt.Sprintf(
 		"%s/IPlayerService/GetOwnedGames/v0001/?key=%s&steamid=%s&include_appinfo=true&format=json",
-		c.ownedGamesBase, apiKey, steamID,
+		c.webAPIBase, apiKey, steamID,
 	)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -275,7 +297,7 @@ func (c *Client) GetAppDetailsPlatforms(ctx context.Context, appID int) (Platfor
 	if err := c.limiter.Wait(ctx); err != nil {
 		return Platforms{}, err
 	}
-	url := fmt.Sprintf("%s/api/appdetails?appids=%d&filters=platforms", c.appDetailsBase, appID)
+	url := fmt.Sprintf("%s/api/appdetails?appids=%d&filters=platforms", c.storeBase, appID)
 
 	for attempt := 0; attempt <= 1; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -385,7 +407,7 @@ func (c *Client) GetPlayerAchievements(ctx context.Context, apiKey, steamID stri
 	}
 	url := fmt.Sprintf(
 		"%s/ISteamUserStats/GetPlayerAchievements/v0001/?appid=%d&key=%s&steamid=%s&format=json",
-		c.ownedGamesBase, appID, apiKey, steamID,
+		c.webAPIBase, appID, apiKey, steamID,
 	)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

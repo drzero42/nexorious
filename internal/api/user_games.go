@@ -19,24 +19,30 @@ import (
 
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
+	"github.com/drzero42/nexorious/internal/gameversion"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/pricetracking"
 	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/usergame"
 )
 
 // UserGamesHandler handles /api/user-games endpoints.
 type UserGamesHandler struct {
-	db *bun.DB
-	lc *joblifecycle.Module
+	db     *bun.DB
+	lc     *joblifecycle.Module
+	prices *pricetracking.Module
+	// storagePath is STORAGE_PATH, where Custom covers are.
+	storagePath string
 }
 
 // NewUserGamesHandler creates a UserGamesHandler.
-func NewUserGamesHandler(db *bun.DB, lc *joblifecycle.Module) *UserGamesHandler {
-	return &UserGamesHandler{db: db, lc: lc}
+func NewUserGamesHandler(db *bun.DB, lc *joblifecycle.Module, prices *pricetracking.Module, storagePath string) *UserGamesHandler {
+	return &UserGamesHandler{db: db, lc: lc, prices: prices, storagePath: storagePath}
 }
 
 // createUserGameRequest is the body for POST /api/user-games.
@@ -69,6 +75,9 @@ type userGamePlatformResponse struct {
 	PlatformDetails      *platformResponse     `json:"platform_details,omitempty"`
 	StorefrontDetails    *storefrontResponse   `json:"storefront_details,omitempty"`
 	StoreURL             *string               `json:"store_url,omitempty"`
+	// StoreSearchURL is the Store search link, only when StoreURL is absent
+	// (#2009).
+	StoreSearchURL *string `json:"store_search_url,omitempty"`
 }
 
 func toUserGamePlatformResponse(ugp models.UserGamePlatform) userGamePlatformResponse {
@@ -96,10 +105,8 @@ func toUserGamePlatformResponse(ugp models.UserGamePlatform) userGamePlatformRes
 		sr := toStorefrontResponse(*ugp.StorefrontRecord)
 		resp.StorefrontDetails = &sr
 	}
-	if ugp.ExternalGame != nil && ugp.ExternalGame.StoreLink != nil {
-		if url, ok := storefront.StoreURL(ugp.ExternalGame.Storefront, *ugp.ExternalGame.StoreLink); ok {
-			resp.StoreURL = &url
-		}
+	if eg := ugp.ExternalGame; eg != nil {
+		resp.StoreURL, resp.StoreSearchURL = storefront.Links(eg.Storefront, eg.StoreLink, eg.Title)
 	}
 	return resp
 }
@@ -108,22 +115,57 @@ func toUserGamePlatformResponse(ugp models.UserGamePlatform) userGamePlatformRes
 // nested details and exposes a calculated game-level HoursPlayed (sum of platform hours).
 type userGameWithPlatformsResponse struct {
 	models.UserGame
-	HoursPlayed    float64                    `json:"hours_played"`
-	Platforms      []userGamePlatformResponse `json:"platforms"`
-	Tags           []tagResponse              `json:"tags"`
-	PoolMembership *string                    `json:"pool_membership,omitempty"`
+	HoursPlayed float64 `json:"hours_played"`
+	// CoverSource says where the cover in game.cover_art_url comes from: it is
+	// the user's Custom cover when they have one.
+	CoverSource customcover.Source `json:"cover_source"`
+	// AchievementProgress is the game's Achievement progress, null when it
+	// has none (filter.BestAchievementProgress).
+	AchievementProgress *filter.AchievementProgress `json:"achievement_progress"`
+	Platforms           []userGamePlatformResponse  `json:"platforms"`
+	Tags                []tagResponse               `json:"tags"`
+	PoolMembership      *string                     `json:"pool_membership,omitempty"`
+	// Pools are the game's pool memberships in the owner's pool order. Only
+	// the list sets them, an empty list for a game in no pool.
+	Pools *[]gamePoolResponse `json:"pools,omitempty"`
+	// VersionsOwned is how many versions of the game the user has
+	// (internal/gameversion). Only the list sets it, with one_per_game.
+	VersionsOwned *int `json:"versions_owned,omitempty"`
+	// PriceSummary is the game's tracked prices. Only the list sets it, with
+	// wishlist=true, for a tracked game while price tracking is switched on.
+	PriceSummary *priceSummaryJSON `json:"price_summary,omitempty"`
+}
+
+// gamePoolResponse is one pool a listed game is in. QueuePosition is the
+// game's place in the pool's Queue, counting from 1 (Play Next) in the order
+// the pool shows it, whatever gaps the stored positions have; nil for a
+// Candidate.
+type gamePoolResponse struct {
+	ID            string  `json:"id" bun:"id"`
+	Name          string  `json:"name" bun:"name"`
+	Color         *string `json:"color" bun:"color"`
+	QueuePosition *int    `json:"queue_position" bun:"queue_position"`
 }
 
 func toUserGameWithPlatformsResponse(ug models.UserGame) userGameWithPlatformsResponse {
-	resp := userGameWithPlatformsResponse{UserGame: ug}
+	coverURL, coverSource := customcover.Pick(&ug)
+	if ug.Game != nil {
+		game := *ug.Game
+		game.CoverArtUrl = coverURL
+		ug.Game = &game
+	}
+	resp := userGameWithPlatformsResponse{UserGame: ug, CoverSource: coverSource}
 	var totalHours float64
+	counts := make([]filter.AchievementCounts, 0, len(ug.Platforms))
 	for _, p := range ug.Platforms {
 		if p.HoursPlayed != nil {
 			totalHours += *p.HoursPlayed
 		}
+		counts = append(counts, filter.AchievementCounts{Unlocked: p.AchievementsUnlocked, Total: p.AchievementsTotal})
 		resp.Platforms = append(resp.Platforms, toUserGamePlatformResponse(p))
 	}
 	resp.HoursPlayed = totalHours
+	resp.AchievementProgress = filter.BestAchievementProgress(counts)
 	if resp.Platforms == nil {
 		resp.Platforms = []userGamePlatformResponse{}
 	}
@@ -182,8 +224,12 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 				Total:     0, Page: page, PerPage: perPage, Pages: 1,
 			})
 		}
-	} else {
-		applyUserGameFacetFilters(fb, c)
+	} else if err := applyUserGameFacetFilters(fb, c); err != nil {
+		return err
+	}
+	onePerGame := poolID == "" && c.QueryParam("one_per_game") == "true"
+	if onePerGame {
+		gameversion.ApplyOnePerGame(h.db, fb, userID)
 	}
 
 	order.AddJoins(fb)
@@ -266,6 +312,33 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		dtos[i] = toUserGameWithPlatformsResponse(ug)
 	}
 
+	if err := h.attachPools(ctx, dtos); err != nil {
+		return dbError(ctx, "list user games: query pool memberships", err)
+	}
+
+	if c.QueryParam("wishlist") == "true" {
+		summaries, err := h.prices.Summaries(ctx, ids)
+		if err != nil {
+			return dbError(ctx, "list user games: query prices", err)
+		}
+		for i := range dtos {
+			if s, ok := summaries[dtos[i].ID]; ok {
+				dtos[i].PriceSummary = toPriceSummaryJSON(s)
+			}
+		}
+	}
+
+	if onePerGame {
+		counts, err := gameversion.CountVersions(ctx, h.db, ids)
+		if err != nil {
+			return dbError(ctx, "list user games: count versions", err)
+		}
+		for i := range dtos {
+			n := counts[dtos[i].ID]
+			dtos[i].VersionsOwned = &n
+		}
+	}
+
 	if poolID != "" && len(dtos) > 0 {
 		pageIDs := make([]string, len(dtos))
 		for i := range dtos {
@@ -301,6 +374,56 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		PerPage:   perPage,
 		Pages:     pages,
 	})
+}
+
+// attachPools sets each listed game's pool memberships with one query for the
+// page, in the owner's pool order. A pool joins only when it is the game
+// owner's.
+func (h *UserGamesHandler) attachPools(ctx context.Context, dtos []userGameWithPlatformsResponse) error {
+	if len(dtos) == 0 {
+		return nil
+	}
+	ids := make([]string, len(dtos))
+	for i := range dtos {
+		ids[i] = dtos[i].ID
+	}
+	var rows []struct {
+		UserGameID string `bun:"user_game_id"`
+		gamePoolResponse
+	}
+	if err := h.db.NewRaw(
+		`WITH page AS (
+			SELECT pg.id, pg.pool_id, pg.user_game_id
+			FROM pool_games AS pg
+			JOIN pools AS p ON p.id = pg.pool_id
+			JOIN user_games AS ug ON ug.id = pg.user_game_id AND ug.user_id = p.user_id
+			WHERE pg.user_game_id IN (?)
+		), queue AS (
+			SELECT q.id, ROW_NUMBER() OVER (PARTITION BY q.pool_id ORDER BY q.position, q.created_at) AS place
+			FROM pool_games AS q
+			WHERE q.position IS NOT NULL AND q.pool_id IN (SELECT pool_id FROM page)
+		)
+		SELECT page.user_game_id, p.id, p.name, p.color, queue.place AS queue_position
+		FROM page
+		JOIN pools AS p ON p.id = page.pool_id
+		LEFT JOIN queue ON queue.id = page.id
+		ORDER BY p.position, p.name, p.id`,
+		bun.List(ids),
+	).Scan(ctx, &rows); err != nil {
+		return err
+	}
+	byGame := make(map[string][]gamePoolResponse, len(dtos))
+	for _, r := range rows {
+		byGame[r.UserGameID] = append(byGame[r.UserGameID], r.gamePoolResponse)
+	}
+	for i := range dtos {
+		pools := byGame[dtos[i].ID]
+		if pools == nil {
+			pools = []gamePoolResponse{}
+		}
+		dtos[i].Pools = &pools
+	}
+	return nil
 }
 
 // httpError maps a usergame operation error to an HTTP error, preserving
@@ -1092,12 +1215,21 @@ func validPlayStatusParams(c *echo.Context) []string {
 // request onto fb. It is the single source of truth for the user-game list
 // facets, shared by HandleListUserGames (non-pool branch) and
 // HandleListUserGameIDs so the list view and "select all matching filter"
-// can never drift on a facet again (issue #969).
-func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) {
+// can never drift on a facet again (issue #969). It returns the coded error
+// of an invalid achievement filter, the only facet that refuses bad input.
+func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) error {
+	achievements, err := filter.ParseAchievementFilter(c.QueryParam)
+	if err != nil {
+		return err
+	}
+	filter.ApplyAchievements(fb, achievements)
 	filter.ApplyPlayStatus(fb, validPlayStatusParams(c))
 	filter.ApplyOwnershipStatus(fb, c.QueryParam("ownership_status"))
 	filter.ApplySearch(fb, c.QueryParam("q"))
 	filter.ApplyWishlist(fb, c.QueryParam("wishlist") == "true")
+	if c.QueryParam("on_target") == "true" {
+		pricetracking.ApplyOnTarget(fb)
+	}
 
 	if str := c.QueryParam("is_loved"); str != "" {
 		v := str == "true"
@@ -1136,6 +1268,9 @@ func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) {
 	filter.ApplyTheme(fb, c.QueryParams()["theme"])
 	filter.ApplyPlayerPerspective(fb, c.QueryParams()["player_perspective"])
 	filter.ApplyTag(fb, c.QueryParams()["tag"])
+	filter.ApplyPool(fb, c.QueryParams()["in_pool"], c.QueryParam("no_pool") == "true")
+	filter.ApplyKind(fb, c.QueryParam("kind"))
+	return nil
 }
 
 // applyPoolFilter loads pool poolID's saved filter (owned by userID) and applies
@@ -1196,7 +1331,13 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 			return c.JSON(http.StatusOK, UserGameIDsResponse{IDs: []string{}})
 		}
 	} else {
-		applyUserGameFacetFilters(fb, c)
+		if err := applyUserGameFacetFilters(fb, c); err != nil {
+			return err
+		}
+		// Select-all reaches only the entries the list shows (#2018).
+		if c.QueryParam("one_per_game") == "true" {
+			gameversion.ApplyOnePerGame(h.db, fb, userID)
+		}
 	}
 
 	q := h.db.NewSelect().
@@ -1375,13 +1516,14 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 	// pile_of_shame
 	resp.PileOfShame = resp.CompletionStats[string(enum.PlayStatusNotStarted)]
 
-	// completion_rate
-	if total > 0 {
+	// completion_rate: Not Interested games are left out of what it divides
+	// by, so games the user never means to play don't drag it down (#2020).
+	if counted := resp.TotalGames - resp.CompletionStats[string(enum.PlayStatusNotInterested)]; counted > 0 {
 		beaten := 0
 		for _, s := range enum.BeatenPlayStatuses {
 			beaten += resp.CompletionStats[string(s)]
 		}
-		resp.CompletionRate = math.Round(float64(beaten)/float64(total)*10000) / 100
+		resp.CompletionRate = math.Round(float64(beaten)/float64(counted)*10000) / 100
 	}
 
 	// average_rating

@@ -10,7 +10,11 @@
     "passwordPlaceholder": "Enter your password",
     "submit": "Sign in",
     "submitting": "Signing in...",
-    "failed": "Login failed"
+    "failed": "Login failed",
+    "codeDescription": "Two-factor sign-in is on for your account",
+    "code": "Authenticator code",
+    "codeHint": "The 6-digit code from your authenticator app, or one of your Recovery codes.",
+    "back": "Back"
   },
   "routeGuard": {
     "loading": "Loading"
@@ -18,8 +22,7 @@
   "banners": {
     "igdbNotConfigured": "<strong>IGDB is not configured</strong> — game search and scheduled metadata refresh are unavailable. An administrator needs to set <code>IGDB_CLIENT_ID</code> and <code>IGDB_CLIENT_SECRET</code>.",
     "igdbInvalidCredentials": "<strong>IGDB credentials are invalid</strong> — game search and scheduled metadata refresh are unavailable. An administrator needs to verify <code>IGDB_CLIENT_ID</code> and <code>IGDB_CLIENT_SECRET</code> are correct.",
-    "dbRolePrivileged": "<strong>The database role is a superuser</strong> — Nexorious connects to PostgreSQL as <code>{{role}}</code>, which can run programs on the database host, so restoring a crafted backup file could run commands there. <fix>How to fix this</fix>",
-    "pgClientUnavailable": "<strong>Backups will fail</strong> — the database server runs PostgreSQL {{server}}, and there are no usable client tools for it: backup and restore need pg_dump and psql {{needed}}. Found: {{found}}. <fix>How to fix this</fix>"
+    "dbRolePrivileged": "<strong>The database role is a superuser</strong> — Nexorious connects to PostgreSQL as <code>{{role}}</code>, which can run programs on the database host, so a flaw in Nexorious could let someone run commands there. <fix>How to fix this</fix>"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -48,10 +51,102 @@
   "navDrawer": {
     "open": "Open menu"
   },
+  "commandMenu": {
+    "open": "Search or go to…",
+    "openMobile": "Find a game",
+    "title": "Command menu",
+    "mobileTitle": "Find a game",
+    "mobileDescription": "Do I already own this, and on what?",
+    "placeholder": "Find a game or pool, or go to a page…",
+    "goTo": "Go to",
+    "do": "Do",
+    "games": "Games",
+    "pools": "Pools",
+    "storefrontPage": "{{storefront}} sync page",
+    "syncStorefront": "Sync {{storefront}}",
+    "exportAs": "Export as {{format}}",
+    "addQuery": "Add '{{query}}'…",
+    "searching": "Searching…",
+    "noGames": "No game in your library or wishlist matches.",
+    "searchFailed": "The search failed.",
+    "moreGames_one": "Only the first game is shown. Type more of the title to narrow it down.",
+    "moreGames_other": "Only the first {{count}} games are shown. Type more of the title to narrow it down.",
+    "game": {
+      "back": "Back to the menu",
+      "setStatus": "Set play status…",
+      "love": "Love",
+      "unlove": "Unlove",
+      "poolsStep": "Pools…",
+      "tagsStep": "Tags…",
+      "statusTitle": "Set play status",
+      "tagsTitle": "Tags",
+      "statusPlaceholder": "Find a play status…",
+      "poolsPlaceholder": "Find a pool, or type a new one…",
+      "tagsPlaceholder": "Find a tag, or type a new one…",
+      "create": "Create '{{name}}'",
+      "noMatch": "Nothing matches.",
+      "noPools": "No pools yet. Type a name to create one.",
+      "noTags": "No tags yet. Type a name to create one.",
+      "stepFailed": "Loading failed. Go back and try again.",
+      "backStep": "Back one step",
+      "setRating": "Set rating…",
+      "ratingTitle": "Set rating",
+      "ratingPlaceholder": "Find a rating…",
+      "noRating": "No rating",
+      "addCopy": "Add platform…",
+      "addCopyTitle": "Add platform",
+      "platformPlaceholder": "Find a platform…",
+      "storefrontPlaceholder": "Find a storefront…",
+      "setOwnership": "Set ownership…",
+      "ownershipTitle": "Set ownership",
+      "ownershipPlaceholder": "Find an ownership status…",
+      "setHours": "Set hours played…",
+      "hoursTitle": "Set hours played",
+      "setAcquired": "Set acquired date…",
+      "acquiredTitle": "Set acquired date",
+      "set": "Set",
+      "removeCopy": "Remove platform…",
+      "removeCopyTitle": "Remove platform",
+      "removeCopyConfirm": "Remove platform?",
+      "removeCopyDescription": "This removes {{copy}} from “{{title}}”, with its hours and acquired date. The game stays in your library.",
+      "copyPlaceholder": "Which copy?",
+      "noCopies": "Nothing to choose from.",
+      "ofCopy": "{{title}} · {{copy}}",
+      "editNotes": "Edit notes"
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "on": "The single keys don't work while you type or while a dialog is open. Turn them off in your <profile>profile</profile>.",
+    "off": "The single keys are turned off, except Enter and Space. Turn them on in your <profile>profile</profile>.",
+    "then": "then",
+    "or": "or",
+    "lists": "In the library, the wishlist, planning and a pool",
+    "next": "Next game or pool",
+    "previous": "Previous game or pool",
+    "move": "Move by row and column",
+    "open": "Open the focused game or pool",
+    "dropFocus": "Drop the focus",
+    "currentGame": "With the open or focused game",
+    "love": "Love or unlove",
+    "review": "With the Unmatched games on a storefront's page",
+    "nextUnmatched": "Next Unmatched game",
+    "previousUnmatched": "Previous Unmatched game",
+    "general": "Anywhere",
+    "search": "Go to the page's search box",
+    "save": "Save or submit",
+    "drag": "Pick up or drop, on a drag handle",
+    "space": "Space"
+  },
+  "supportLinks": {
+    "helpAndFeedback": "Help & feedback",
+    "reportProblem": "Report a problem",
+    "github": "GitHub"
+  },
   "versionFooter": {
     "version": "Version: {{version}}",
-    "github": "GitHub",
-    "updateAvailable": "A newer version is available"
+    "updateAvailable": "A newer version is available",
+    "igdbCredit": "Game data from <anchor>IGDB.com</anchor>"
   },
   "whatsNew": {
     "title": "What's new",
@@ -63,13 +158,6 @@
   },
   "docs": {
     "onThisPage": "On this page"
-  },
-  "help": {
-    "forbidden": "You are not authorized to view this guide.",
-    "notFound": "That guide could not be found.",
-    "loadFailed": "Something went wrong loading this guide.",
-    "pageTitle": "Help | Nexorious",
-    "pageTitleNamed": "{{title}} | Nexorious"
   },
   "starRating": {
     "rated": "Rated {{value}} out of 5 stars",
@@ -101,11 +189,13 @@
     "selectPlatform": "Select platform...",
     "searchPlatforms": "Search platforms...",
     "noPlatformsFound": "No platforms found",
-    "platforms": "Platforms",
+    "availableOn": "Available on these platforms",
+    "otherPlatforms": "Other platforms",
     "addPlatform": "Add platform",
     "noPlatformsAvailable": "No platforms available",
     "storefrontLabel": "Storefront:",
-    "addStorefront": "Add another storefront"
+    "addStorefront": "Add another storefront",
+    "choosePlatforms": "Choose which platforms you see"
   },
   "tagSelector": {
     "removeTag": "Remove tag {{name}}",

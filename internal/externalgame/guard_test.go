@@ -74,6 +74,7 @@ func TestWriteGuardMatcher(t *testing.T) {
 		{"truncate", "TRUNCATE external_games", true},
 		{"truncate table list", "TRUNCATE TABLE jobs, external_game_platforms CASCADE", true},
 		{"merge", "MERGE INTO external_games eg USING src ON eg.id = src.id", true},
+		{"failed state (#2101)", "UPDATE external_games SET failed_at = now() WHERE id = ?", true},
 
 		{"changes insert", "INSERT INTO changes (id, job_id, external_game_id, kind) VALUES (?, ?, ?, ?)", false},
 		{"user game platforms delete", "DELETE FROM user_game_platforms WHERE external_game_id = ?", false},

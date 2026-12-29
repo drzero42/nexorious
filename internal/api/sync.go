@@ -21,6 +21,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/decision"
+	"github.com/drzero42/nexorious/internal/dlcimport"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -87,6 +88,9 @@ type externalGameResponse struct {
 	Platforms                  []string `bun:"-"                              json:"platforms"`
 	StoreLink                  *string  `bun:"store_link"                     json:"-"`
 	StoreURL                   *string  `bun:"-"                              json:"store_url"`
+	// StoreSearchURL is the Store search link, only when StoreURL is absent
+	// (#2009). Editions never get one: they share the title.
+	StoreSearchURL *string `bun:"-" json:"store_search_url,omitempty"`
 	// EditionsJSON is the entry's editions as the list query aggregates them;
 	// Editions is what the client gets, with store_url built (#1452).
 	EditionsJSON []byte                      `bun:"editions_json" json:"-"`
@@ -118,6 +122,10 @@ type connectionResponse struct {
 	Account string `json:"account"`
 	// Disabled: this server cannot sign in to or sync the storefront.
 	Disabled bool `json:"disabled"`
+	// StoreSignIn is Steam's optional store sign-in: "stored", or "refused"
+	// when CredentialsError is about it and not the Web API key. Absent when
+	// none is stored, and for every other storefront.
+	StoreSignIn storefront.StoreSignIn `json:"store_sign_in,omitempty"`
 }
 
 // connectedResponse is the answer to a successful connect.
@@ -166,11 +174,13 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/steam/connection", h.HandleSteamConnect)
 	g.GET("/steam/connection", h.getConnection("steam"))
 	g.DELETE("/steam/connection", h.disconnect("steam"))
+	g.PUT("/steam/connection/store-sign-in", h.HandleSteamStoreSignInAdd)
+	g.DELETE("/steam/connection/store-sign-in", h.HandleSteamStoreSignInRemove)
 	g.PUT("/playstation-store/connection", h.HandlePlaystationStoreConnect)
 	g.GET("/playstation-store/connection", h.getConnection("playstation-store"))
 	g.DELETE("/playstation-store/connection", h.disconnect("playstation-store"))
 	g.PUT("/epic-games-store/connection", h.HandleEpicGamesStoreConnect)
-	g.DELETE("/epic-games-store/connection", h.HandleEpicGamesStoreDisconnect)
+	g.DELETE("/epic-games-store/connection", h.disconnect("epic-games-store"))
 	g.GET("/epic-games-store/connection", h.getConnection("epic-games-store"))
 	g.PUT("/gog/connection", h.HandleGOGConnect)
 	g.GET("/gog/connection", h.getConnection("gog"))
@@ -182,7 +192,21 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/amazon-games/connection", h.HandleAmazonGamesConnect)
 	g.GET("/amazon-games/connection", h.getConnection("amazon-games"))
 	g.DELETE("/amazon-games/connection", h.HandleAmazonGamesDisconnect)
+	g.POST("/itch-io/connection/login", h.HandleItchIOLoginStart)
+	g.PUT("/itch-io/connection", h.HandleItchIOConnect)
+	g.GET("/itch-io/connection", h.getConnection("itch-io"))
+	g.DELETE("/itch-io/connection", h.disconnect("itch-io"))
+	g.POST("/microsoft-store/connection/login", h.HandleMicrosoftStoreLoginStart)
+	g.PUT("/microsoft-store/connection", h.HandleMicrosoftStoreConnect)
+	g.GET("/microsoft-store/connection", h.getConnection("microsoft-store"))
+	g.DELETE("/microsoft-store/connection", h.disconnect("microsoft-store"))
+	g.POST("/nintendo-eshop/connection/login", h.HandleNintendoEShopLoginStart)
+	g.PUT("/nintendo-eshop/connection", h.HandleNintendoEShopConnect)
+	g.GET("/nintendo-eshop/connection", h.getConnection("nintendo-eshop"))
+	g.DELETE("/nintendo-eshop/connection", h.disconnect("nintendo-eshop"))
 	g.GET("/ignored", h.HandleListIgnored)
+	g.POST("/ignored", h.HandleSkipGames)
+	g.DELETE("/ignored", h.HandleUnskipGames)
 	g.POST("/ignored/:id", h.HandleSkipGame)
 	g.DELETE("/ignored/:id", h.HandleUnskipGame)
 	g.POST("/external-games/:id/match", h.HandleMatchExternalGame)
@@ -200,8 +224,8 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 
 // disconnect is DELETE /sync/<sf>/connection for a storefront whose
 // disconnect only forgets the stored sign-in, and answers 204. Storefronts
-// that need extra teardown (Epic's legendary cleanup, Amazon's device
-// sign-out) have their own disconnect instead.
+// that need extra teardown (Amazon's device sign-out) have their own
+// disconnect instead.
 func (h *SyncHandler) disconnect(sf string) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		userID := auth.UserIDFromContext(c)
@@ -244,6 +268,7 @@ func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
 			CredentialsError: st.CredentialsError,
 			Account:          st.Account,
 			Disabled:         st.Disabled,
+			StoreSignIn:      st.StoreSignIn,
 		})
 	}
 }
@@ -375,8 +400,6 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	// A disconnect between this check and the Job fails the sync as a
 	// credentials failure, as before the check.
 	switch err := h.connections.CanSync(c.Request().Context(), userID, sf); {
-	case errors.Is(err, storefront.ErrEpicGamesStoreNotConfigured):
-		return apierror.New(apierror.EpicNotConfigured)
 	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
 		return apierror.New(apierror.AmazonNotInstalled)
 	case errors.Is(err, storefront.ErrNotConnected):
@@ -498,6 +521,49 @@ func (h *SyncHandler) HandleSteamConnect(c *echo.Context) error {
 	return c.JSON(http.StatusOK, connectedResponse(name))
 }
 
+// HandleSteamStoreSignInAdd is PUT /sync/steam/connection/store-sign-in: it
+// verifies the store sign-in with Steam and adds it to the connected Steam,
+// replacing the one stored, and answers 204.
+func (h *SyncHandler) HandleSteamStoreSignInAdd(c *echo.Context) error {
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return apierror.New(apierror.InvalidBody)
+	}
+	ctx := c.Request().Context()
+	err := h.connections.AddSteamStoreSignIn(ctx, auth.UserIDFromContext(c), req.RefreshToken)
+	switch {
+	case errors.Is(err, storefront.ErrNotConnected):
+		return apierror.New(apierror.StorefrontNotConnected)
+	case errors.Is(err, storefront.ErrInvalidSteamStoreSignIn):
+		return apierror.New(apierror.InvalidSteamStoreSignIn)
+	case errors.Is(err, storefront.ErrSteamStoreSignInOtherAccount):
+		return apierror.New(apierror.SteamStoreSignInOtherAccount)
+	case errors.Is(err, storefront.ErrSteamRateLimited):
+		return apierror.New(apierror.SteamRateLimited)
+	case errors.Is(err, storefront.ErrSteamUnavailable):
+		slog.WarnContext(ctx, "steam: verify store sign-in failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.SteamUnreachable)
+	case err != nil:
+		slog.ErrorContext(ctx, "sync: persist steam store sign-in failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist the Steam store sign-in")
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+// HandleSteamStoreSignInRemove is DELETE /sync/steam/connection/store-sign-in:
+// it forgets the store sign-in, keeps the rest of the Connection, and answers
+// 204, also when there was none.
+func (h *SyncHandler) HandleSteamStoreSignInRemove(c *echo.Context) error {
+	ctx := c.Request().Context()
+	if err := h.connections.RemoveSteamStoreSignIn(context.WithoutCancel(ctx), auth.UserIDFromContext(c)); err != nil {
+		slog.ErrorContext(ctx, "sync: remove steam store sign-in failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to remove the Steam store sign-in")
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
 func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 
@@ -554,15 +620,10 @@ func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 	return c.JSON(http.StatusOK, connectedResponse(""))
 }
 
-// HandleEpicGamesStoreConnect exchanges an Epic auth code via legendary and stores the
-// resulting legendary sign-in in the DB.
+// HandleEpicGamesStoreConnect exchanges an Epic auth code for Epic's sign-in
+// and stores it in the DB.
 func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	// Checked before the body, so an unconfigured server answers 503 to any
-	// request.
-	if !h.connections.EpicGamesStoreConfigured() {
-		return apierror.New(apierror.EpicNotConfigured)
-	}
 
 	var body struct {
 		AuthCode string `json:"auth_code"`
@@ -573,17 +634,15 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 
 	displayName, err := h.connections.ConnectEpicGamesStore(c.Request().Context(), userID, body.AuthCode)
 	switch {
-	case errors.Is(err, storefront.ErrEpicGamesStoreNotConfigured):
-		return apierror.New(apierror.EpicNotConfigured)
 	case errors.Is(err, storefront.ErrEpicGamesStoreAuthCodeMissing):
 		return apierror.New(apierror.AuthCodeRequired)
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInFailed):
-		// legendary's reason is logged, not echoed (#1528).
+		// Epic's reason is logged, not echoed (#1528).
 		slog.WarnContext(c.Request().Context(), "epic: sign-in failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
 		return apierror.New(apierror.EpicSignInFailed)
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken) && c.Request().Context().Err() != nil:
-		// The client went away mid-sign-in and legendary was stopped with it;
-		// nobody reads the answer, which is a 4xx so it never counts as a fault.
+		// The client went away mid-sign-in and the request to Epic ended with
+		// it; nobody reads the answer, which is a 4xx so it never counts as a fault.
 		slog.InfoContext(c.Request().Context(), "epic: sign-in abandoned", logging.KeyErr, err, logging.KeySource, "epic-games-store")
 		return echo.NewHTTPError(http.StatusRequestTimeout, "Epic sign-in was cancelled")
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken):
@@ -595,18 +654,6 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, connectedResponse(displayName))
-}
-
-// HandleEpicGamesStoreDisconnect clears the user's Epic credentials and metadata cache, and
-// removes any legendary files older versions left on disk. A failure to remove
-// those is logged but still answers 204.
-func (h *SyncHandler) HandleEpicGamesStoreDisconnect(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if err := h.connections.DisconnectEpicGamesStore(c.Request().Context(), userID); err != nil {
-		slog.ErrorContext(c.Request().Context(), "sync: epic disconnect failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect Epic")
-	}
-	return c.NoContent(http.StatusNoContent)
 }
 
 // HandleAmazonGamesLoginStart is POST /sync/amazon-games/connection/login: it
@@ -683,6 +730,165 @@ func (h *SyncHandler) HandleAmazonGamesDisconnect(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+// HandleItchIOLoginStart is POST /sync/itch-io/connection/login: it starts
+// an itch.io sign-in and returns the itch.io page to open and the attempt id
+// to finish it with. It calls nothing at itch.io.
+func (h *SyncHandler) HandleItchIOLoginStart(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	signIn, err := h.connections.StartItchIOSignIn(userID)
+	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "itch.io: start sign-in failed", logging.KeyErr, err, logging.KeySource, "itch-io", logging.Cat(logging.CategoryAuth))
+		return apierror.New(apierror.ItchIOStartBroken)
+	}
+	return c.JSON(http.StatusOK, map[string]string{
+		"attempt_id": signIn.AttemptID,
+		"login_url":  signIn.LoginURL,
+	})
+}
+
+// HandleItchIOConnect is PUT /sync/itch-io/connection: it finishes the
+// sign-in with the code itch.io showed the user and stores the token.
+func (h *SyncHandler) HandleItchIOConnect(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	var body struct {
+		AttemptID string `json:"attempt_id"`
+		AuthCode  string `json:"auth_code"`
+	}
+	if err := c.Bind(&body); err != nil {
+		return apierror.New(apierror.AuthCodeRequired)
+	}
+	username, err := h.connections.ConnectItchIO(c.Request().Context(), userID, body.AttemptID, body.AuthCode)
+	switch {
+	case errors.Is(err, storefront.ErrItchIOAttemptIDMissing):
+		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
+	case errors.Is(err, storefront.ErrItchIOCodeMissing):
+		return apierror.New(apierror.AuthCodeRequired)
+	case errors.Is(err, storefront.ErrItchIOAttemptUnusable):
+		return apierror.New(apierror.ItchIOAttemptUnusable)
+	case errors.Is(err, storefront.ErrItchIOCodeRejected):
+		// itch.io's answer is logged, not echoed (#1528).
+		slog.WarnContext(c.Request().Context(), "itch.io: code exchange refused", logging.KeyErr, err, logging.KeySource, "itch-io", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.ItchIOCodeRejected)
+	case errors.Is(err, storefront.ErrItchIOSignInFailed):
+		slog.WarnContext(c.Request().Context(), "itch.io: sign-in failed", logging.KeyErr, err, logging.KeySource, "itch-io", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.ItchIOUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "itch.io: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "itch-io", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist itch.io connection")
+	}
+	return c.JSON(http.StatusOK, connectedResponse(username))
+}
+
+// HandleMicrosoftStoreLoginStart is POST
+// /sync/microsoft-store/connection/login: it asks Microsoft for a sign-in
+// code and returns the code, the address to enter it at, the attempt id to
+// finish with, and how often and for how long to ask.
+func (h *SyncHandler) HandleMicrosoftStoreLoginStart(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	signIn, err := h.connections.StartMicrosoftStoreSignIn(c.Request().Context(), userID)
+	switch {
+	case errors.Is(err, storefront.ErrMicrosoftStoreSignInFailed):
+		slog.WarnContext(c.Request().Context(), "microsoft store: start sign-in failed", logging.KeyErr, err, logging.KeySource, "microsoft-store", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.MicrosoftStoreUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "microsoft store: seal sign-in attempt failed", logging.KeyErr, err, logging.KeySource, "microsoft-store", logging.Cat(logging.CategoryAuth))
+		return apierror.New(apierror.MicrosoftStoreStartBroken)
+	}
+	return c.JSON(http.StatusOK, map[string]any{
+		"attempt_id":       signIn.AttemptID,
+		"user_code":        signIn.UserCode,
+		"verification_uri": signIn.VerificationURI,
+		"expires_in":       int(signIn.ExpiresIn.Seconds()),
+		"interval":         int(signIn.Interval.Seconds()),
+	})
+}
+
+// HandleMicrosoftStoreConnect is PUT /sync/microsoft-store/connection: it
+// asks Microsoft whether the user has entered the code. It answers 202 while
+// they have not, and stores the sign-in and answers 200 once they have.
+func (h *SyncHandler) HandleMicrosoftStoreConnect(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	var body struct {
+		AttemptID string `json:"attempt_id"`
+	}
+	if err := c.Bind(&body); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
+	}
+	gamertag, err := h.connections.ConnectMicrosoftStore(c.Request().Context(), userID, body.AttemptID)
+	switch {
+	case errors.Is(err, storefront.ErrMicrosoftStoreAttemptIDMissing):
+		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
+	case errors.Is(err, storefront.ErrMicrosoftStorePending):
+		return c.JSON(http.StatusAccepted, map[string]bool{"pending": true})
+	case errors.Is(err, storefront.ErrMicrosoftStoreAttemptUnusable):
+		return apierror.New(apierror.MicrosoftStoreAttemptUnusable)
+	case errors.Is(err, storefront.ErrMicrosoftStoreDeclined):
+		return apierror.New(apierror.MicrosoftStoreDeclined)
+	case errors.Is(err, storefront.ErrMicrosoftStoreNoXboxProfile):
+		return apierror.New(apierror.MicrosoftStoreNoXboxProfile)
+	case errors.Is(err, storefront.ErrMicrosoftStoreSignInFailed):
+		slog.WarnContext(c.Request().Context(), "microsoft store: sign-in failed", logging.KeyErr, err, logging.KeySource, "microsoft-store", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.MicrosoftStoreUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "microsoft store: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "microsoft-store", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Microsoft Store connection")
+	}
+	return c.JSON(http.StatusOK, connectedResponse(gamertag))
+}
+
+// HandleNintendoEShopLoginStart is POST
+// /sync/nintendo-eshop/connection/login: it starts a Nintendo sign-in and
+// returns Nintendo's page to open and the attempt id to finish it with. It
+// calls nothing at Nintendo.
+func (h *SyncHandler) HandleNintendoEShopLoginStart(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	signIn, err := h.connections.StartNintendoEShopSignIn(userID)
+	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "nintendo eshop: start sign-in failed", logging.KeyErr, err, logging.KeySource, "nintendo-eshop", logging.Cat(logging.CategoryAuth))
+		return apierror.New(apierror.NintendoEShopStartBroken)
+	}
+	return c.JSON(http.StatusOK, map[string]string{
+		"attempt_id": signIn.AttemptID,
+		"login_url":  signIn.LoginURL,
+	})
+}
+
+// HandleNintendoEShopConnect is PUT /sync/nintendo-eshop/connection: it
+// finishes the sign-in with the link the user copied from Nintendo's "Select
+// this person" button and stores the session token.
+func (h *SyncHandler) HandleNintendoEShopConnect(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	var body struct {
+		AttemptID string `json:"attempt_id"`
+		Link      string `json:"link"`
+	}
+	if err := c.Bind(&body); err != nil {
+		return apierror.New(apierror.NintendoEShopLinkRequired)
+	}
+	err := h.connections.ConnectNintendoEShop(c.Request().Context(), userID, body.AttemptID, body.Link)
+	switch {
+	case errors.Is(err, storefront.ErrNintendoEShopAttemptIDMissing):
+		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
+	case errors.Is(err, storefront.ErrNintendoEShopLinkMissing):
+		return apierror.New(apierror.NintendoEShopLinkRequired)
+	case errors.Is(err, storefront.ErrNintendoEShopNotASignInLink):
+		return apierror.New(apierror.NintendoEShopNotASignInLink)
+	case errors.Is(err, storefront.ErrNintendoEShopAttemptUnusable):
+		return apierror.New(apierror.NintendoEShopAttemptUnusable)
+	case errors.Is(err, storefront.ErrNintendoEShopCodeRejected):
+		// Nintendo's answer is logged, not echoed (#1528).
+		slog.WarnContext(c.Request().Context(), "nintendo eshop: code exchange refused", logging.KeyErr, err, logging.KeySource, "nintendo-eshop", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.NintendoEShopLinkRejected)
+	case errors.Is(err, storefront.ErrNintendoEShopSignInFailed):
+		slog.WarnContext(c.Request().Context(), "nintendo eshop: sign-in failed", logging.KeyErr, err, logging.KeySource, "nintendo-eshop", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.NintendoEShopUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "nintendo eshop: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "nintendo-eshop", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Nintendo eShop connection")
+	}
+	return c.JSON(http.StatusOK, connectedResponse(""))
+}
+
 func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 
@@ -732,11 +938,7 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 		} else {
 			games[i].Platforms = []string{}
 		}
-		if games[i].StoreLink != nil {
-			if url, ok := storefront.StoreURL(games[i].Storefront, *games[i].StoreLink); ok {
-				games[i].StoreURL = &url
-			}
-		}
+		games[i].StoreURL, games[i].StoreSearchURL = storefront.Links(games[i].Storefront, games[i].StoreLink, games[i].Title)
 		if err := json.Unmarshal(games[i].EditionsJSON, &games[i].Editions); err != nil {
 			slog.ErrorContext(ctx, "sync: list external games: decode editions", logging.KeyErr, err, logging.KeyExternalGameID, games[i].ID, logging.Cat(logging.CategoryDB))
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to list external games")
@@ -778,13 +980,11 @@ var externalGameListQuery = syncEditionSets(`eg.user_id = ? AND eg.storefront = 
 	       g.title AS igdb_title,
 	       COALESCE(fl.other_count, 0) AS user_game_other_platform_count,
 	       CASE
-	           WHEN s.needs_review THEN 'needs_review'
 	           WHEN r.is_skipped THEN 'skipped'
 	           WHEN s.failed THEN 'failed'
-	           WHEN r.resolved_igdb_id IS NOT NULL THEN 'matched'
-	           ELSE 'unmatched'
+	           ELSE r.state
 	       END AS sync_status,
-	       CASE WHEN NOT s.needs_review AND NOT r.is_skipped THEN s.retry_item_id END AS failed_job_item_id,
+	       CASE WHEN NOT r.is_skipped THEN s.retry_item_id END AS failed_job_item_id,
 	       COALESCE(
 	           (SELECT string_agg(DISTINCT egp.platform, ',' ORDER BY egp.platform)
 	            FROM external_game_platforms egp
@@ -865,6 +1065,9 @@ func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 			return err
 		}
 		if err := externalgame.DeleteForStorefront(ctx, tx, userID, sf); err != nil {
+			return err
+		}
+		if err := dlcimport.DeleteForStorefront(ctx, tx, userID, sf); err != nil {
 			return err
 		}
 		_, err := tx.NewRaw(

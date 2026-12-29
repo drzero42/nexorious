@@ -39,30 +39,12 @@ describe('VersionFooter', () => {
       },
     });
     render(<VersionFooter />);
-    expect(screen.getByText('Version: 0.9.0')).toBeInTheDocument();
+    expect(screen.getByText('0.9.0')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /a newer version is available/i });
     expect(link).toHaveAttribute(
       'href',
       'https://github.com/drzero42/nexorious/releases/tag/v0.10.0',
     );
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  });
-
-  it('always renders the GitHub repository link', () => {
-    mockUseVersion.mockReturnValue({
-      data: {
-        version: '0.9.0',
-        commit: 'abc1234',
-        update_check_enabled: true,
-        update_available: false,
-        latest_version: '',
-        release_url: '',
-      },
-    });
-    render(<VersionFooter />);
-    const link = screen.getByRole('link', { name: /github/i });
-    expect(link).toHaveAttribute('href', 'https://github.com/drzero42/nexorious');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
@@ -79,7 +61,7 @@ describe('VersionFooter', () => {
       },
     });
     render(<VersionFooter />);
-    expect(screen.getByText('Version: 0.9.0')).toBeInTheDocument();
+    expect(screen.getByText('0.9.0')).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /a newer version is available/i }),
     ).not.toBeInTheDocument();
@@ -97,15 +79,19 @@ describe('VersionFooter', () => {
       },
     });
     render(<VersionFooter />);
-    expect(screen.getByText('Version: 0.9.0')).toBeInTheDocument();
+    expect(screen.getByText('0.9.0')).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /a newer version is available/i }),
     ).not.toBeInTheDocument();
   });
 
-  it('renders nothing while version data is missing', () => {
+  it('credits IGDB, and shows no version lines, while version data is missing', () => {
     mockUseVersion.mockReturnValue({ data: undefined });
-    const { container } = render(<VersionFooter />);
-    expect(container).toBeEmptyDOMElement();
+    render(<VersionFooter />);
+    expect(screen.getByRole('link', { name: /IGDB\.com/ })).toHaveAttribute(
+      'href',
+      'https://www.igdb.com/',
+    );
+    expect(screen.queryByTitle(/^Version:/)).not.toBeInTheDocument();
   });
 });

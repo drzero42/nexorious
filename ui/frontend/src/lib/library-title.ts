@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next';
 import { OWNERSHIP_STATUSES, PLAY_STATUSES } from '@/lib/play-status';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
+import { achievementFilterLabel, type AchievementFacets } from '@/lib/achievements';
+import type { LibraryKind } from '@/types';
 
 /** Translates the title's text: `games` keys, plus status and sort labels from `common`. */
 export type LibraryTitleT = TFunction<['games', 'common']>;
@@ -26,9 +28,12 @@ const MAX_LABELS = 4;
 
 /** Fields read from the library route's filter state. */
 export interface LibraryTitleFilters {
+  achievements?: AchievementFacets;
   status?: string[];
   ownershipStatus?: string;
   isLoved?: boolean;
+  kind?: LibraryKind;
+  onePerGame?: boolean;
   platforms?: string[];
   storefronts?: string[];
   genres?: string[];
@@ -86,6 +91,9 @@ export function buildLibraryTitle(
   }
   if (filters.isLoved === true) labels.push(t('library.title.loved'));
   else if (filters.isLoved === false) labels.push(t('library.title.notLoved'));
+  if (filters.kind === 'dlc') labels.push(t('library.title.dlcOnly'));
+  else if (filters.kind === 'all') labels.push(t('library.title.gamesAndDlc'));
+  if (filters.onePerGame) labels.push(t('library.title.onePerGame'));
   for (const p of filters.platforms ?? []) labels.push(lookups.platformLabels?.[p] ?? humanize(p));
   for (const sf of filters.storefronts ?? [])
     labels.push(lookups.storefrontLabels?.[sf] ?? humanize(sf));
@@ -94,6 +102,8 @@ export function buildLibraryTitle(
   for (const theme of filters.themes ?? []) labels.push(theme);
   for (const pp of filters.playerPerspectives ?? []) labels.push(pp);
   for (const tag of filters.tags ?? []) labels.push(tag);
+  const achievements = achievementFilterLabel(t, filters.achievements ?? {});
+  if (achievements) labels.push(achievements);
 
   let filterSummary = '';
   if (labels.length > 0) {

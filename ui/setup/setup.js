@@ -167,6 +167,42 @@ function formatBytes(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
+// Show/hide toggle on each password field. The labels are fixed English, as
+// the rest of this page; a submit hides the fields again.
+const ICON_ATTRS =
+  'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const EYE_ICON =
+  '<svg class="icon-show" ' + ICON_ATTRS + '>' +
+  '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>' +
+  '<circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_ICON =
+  '<svg class="icon-hide" ' + ICON_ATTRS + '>' +
+  '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"/>' +
+  '<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>' +
+  '<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>' +
+  '<path d="m2 2 20 20"/></svg>';
+
+function setRevealed(input, toggle, revealed) {
+  input.type = revealed ? 'text' : 'password';
+  toggle.setAttribute('aria-pressed', String(revealed));
+  toggle.setAttribute('aria-label', revealed ? 'Hide password' : 'Show password');
+}
+
+document.querySelectorAll('.password-field').forEach((field) => {
+  const input = field.querySelector('input');
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'password-toggle';
+  toggle.innerHTML = EYE_ICON + EYE_OFF_ICON;
+  setRevealed(input, toggle, false);
+  toggle.addEventListener('click', () => {
+    setRevealed(input, toggle, input.type === 'password');
+  });
+  input.form.addEventListener('submit', () => setRevealed(input, toggle, false));
+  field.appendChild(toggle);
+});
+
 // Create admin
 document.getElementById('admin-form').addEventListener('submit', async (e) => {
   e.preventDefault();

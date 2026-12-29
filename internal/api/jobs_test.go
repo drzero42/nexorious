@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/google/uuid"
@@ -494,19 +493,19 @@ func TestPendingReviewCount_AllJobStatuses(t *testing.T) {
 }
 
 func TestPendingReviewCount_Deduplicates(t *testing.T) {
-	// Two editions with a pending_review job_item each are one set and count
+	// Two Unmatched editions a sync left in one Job are one set and count
 	// once.
 	truncateAllTables(t)
 	e := newTestEchoPool(t, testDB, testCfg())
 	userID, token := loginNewUser(t, e, "prc-dedup", false)
 
-	insertJob(t, testDB, "job-prc-dedup", userID, "sync", "playstation-store", "processing")
+	insertJob(t, testDB, "job-prc-dedup", userID, "sync", "playstation-store", "completed")
 
 	// The first edition and its job_item.
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-prc-ed-a", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA12345_00", Title: "Call of Duty"})
 	_, err := testDB.ExecContext(context.Background(),
 		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates, created_at)
-		 VALUES ('ji-prc-dedup-1', 'job-prc-dedup', ?, 'CUSA12345_00', 'Call of Duty', 'eg-prc-ed-a', '{}', 'pending_review', '{}', '[]', now())`,
+		 VALUES ('ji-prc-dedup-1', 'job-prc-dedup', ?, 'CUSA12345_00', 'Call of Duty', 'eg-prc-ed-a', '{}', 'completed', '{"unmatched": true}', '[]', now())`,
 		userID,
 	)
 	if err != nil {
@@ -517,7 +516,7 @@ func TestPendingReviewCount_Deduplicates(t *testing.T) {
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-prc-ed-b", UserID: userID, Storefront: "playstation-store", ExternalID: "PPSA07890_00", Title: "Call of Duty"})
 	_, err = testDB.ExecContext(context.Background(),
 		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates, created_at)
-		 VALUES ('ji-prc-dedup-2', 'job-prc-dedup', ?, 'PPSA07890_00', 'Call of Duty', 'eg-prc-ed-b', '{}', 'pending_review', '{}', '[]', now())`,
+		 VALUES ('ji-prc-dedup-2', 'job-prc-dedup', ?, 'PPSA07890_00', 'Call of Duty', 'eg-prc-ed-b', '{}', 'completed', '{"unmatched": true}', '[]', now())`,
 		userID,
 	)
 	if err != nil {
@@ -538,38 +537,6 @@ func TestPendingReviewCount_Deduplicates(t *testing.T) {
 	bySource := resp["counts_by_source"].(map[string]any)
 	if bySource["playstation-store"].(float64) != 1 {
 		t.Fatalf("expected counts_by_source.psn=1, got %v", bySource["playstation-store"])
-	}
-}
-
-func TestPendingReviewCount_AnyEditionInReview_CountsTheSet(t *testing.T) {
-	// A set of editions counts when any edition is in review, also when the
-	// oldest edition has no pending_review item.
-	truncateAllTables(t)
-	e := newTestEchoPool(t, testDB, testCfg())
-	userID, token := loginNewUser(t, e, "prc-any-edition", false)
-
-	insertJob(t, testDB, "job-prc-ed", userID, "sync", "playstation-store", "processing")
-
-	// The oldest edition: no pending_review item.
-	egtest.Insert(t, testDB, egtest.Game{ID: "eg-prc-ed-1", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA999", Title: "Ratchet", CreatedAt: time.Now().Add(-time.Hour)})
-	// A younger edition with a pending_review item: the set counts.
-	egtest.Insert(t, testDB, egtest.Game{ID: "eg-prc-ed-2", UserID: userID, Storefront: "playstation-store", ExternalID: "PPSA999", Title: "Ratchet"})
-	_, _ = testDB.ExecContext(context.Background(),
-		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates, created_at)
-		 VALUES ('ji-prc-ed-2', 'job-prc-ed', ?, 'PPSA999', 'Ratchet', 'eg-prc-ed-2', '{}', 'pending_review', '{}', '[]', now())`,
-		userID,
-	)
-
-	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/pending-review-count", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if resp["pending_review_count"].(float64) != 1 {
-		t.Fatalf("expected pending_review_count=1 (the set), got %v", resp["pending_review_count"])
 	}
 }
 

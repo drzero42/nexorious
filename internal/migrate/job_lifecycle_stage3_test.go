@@ -70,7 +70,7 @@ func TestJobLifecycleStage3Migration(t *testing.T) {
 	// Another kind: untouched.
 	job("import", "import", "pending", "2 days", true, false)
 
-	if _, err := migrations.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
+	if _, err := migrations.NewMigrator(db, migrationsThrough(stage3Migration)).Migrate(ctx); err != nil {
 		t.Fatalf("migrate stage 3: %v", err)
 	}
 

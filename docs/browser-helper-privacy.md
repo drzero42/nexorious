@@ -7,8 +7,8 @@ which you or your admin run.
 ## Who publishes it
 
 The Browser helper is part of the open-source Nexorious project,
-<https://github.com/drzero42/nexorious>. For questions about this policy or the helper, open an
-issue there.
+<https://github.com/drzero42/nexorious>. For questions about this policy or the helper, write to
+<contact@nexorious.org>, or open an issue there.
 
 ## The short version
 
@@ -33,6 +33,8 @@ sign in there. It then reads, from that tab and its cookies only:
 | Epic Games Store | The `authorizationCode` in the body of Epic's sign-in redirect page. |
 | GOG | The address of the page GOG's sign-in lands on (embed.gog.com), which carries a sign-in code. |
 | Amazon Games | The address of the amazon.com page Amazon's sign-in lands on, which carries a sign-in code. |
+| Nintendo eShop | The link of the **Select this person** button you click on accounts.nintendo.com, which carries a sign-in code. The helper keeps the browser from trying to open the link, which it cannot. |
+| Steam | The `steamRefresh_steam` sign-in cookie on login.steampowered.com, which keeps you signed in to Steam. It is close to full access to your Steam account. |
 
 Once it has the sign-in, it closes the tab and the Handoff ends. Closing the tab or the helper's
 window, or choosing **Cancel** in Nexorious, ends it without a sign-in.
@@ -81,18 +83,19 @@ the internet unencrypted. `https://` is recommended everywhere.
 - A storefront's site permission, granted at its first Handoff, stays until you remove it in the
   browser's add-on settings.
 - Uninstalling the helper removes its Pairings and permissions.
-- A sign-in already handed to Nexorious is removed by disconnecting that storefront in Nexorious.
+- A sign-in already handed to Nexorious is removed by disconnecting that storefront in
+  Nexorious. Steam's can also be removed on its own there.
 
 ## Permissions, and why it needs each
 
 | Permission | Browser | Why |
 |---|---|---|
 | `activeTab` | both | When you click the toolbar button, to check whether the open tab is a Nexorious. |
-| `scripting` | both | To check the open tab for the Nexorious marker; to run the helper's script on a paired Nexorious, which passes messages between the page and the helper; and, in Chrome, to read Epic's sign-in page in the Handoff's tab. |
-| `cookies` | both | To read the Humble Bundle and PlayStation sign-in cookies, and to notice when you have signed in. |
+| `scripting` | both | To check the open tab for the Nexorious marker; to run the helper's script on a paired Nexorious, which passes messages between the page and the helper; in Chrome, to read Epic's sign-in page in the Handoff's tab; and to take the Nintendo sign-in link you click in the Handoff's tab. |
+| `cookies` | both | To read the Humble Bundle, PlayStation and Steam sign-in cookies, and to notice when you have signed in. |
 | `storage` | both | To keep your Pairings. |
 | `webRequest`, `webRequestBlocking`, `webRequestFilterResponse` | Firefox | To read Epic's sign-in page as it loads, only in the Handoff's own tab, passing it through unchanged. Firefox shows that page in a viewer the helper cannot read otherwise. |
-| Optional access to `http://*/*` and `https://*/*` | both | Your Nexorious can live at any address, so the store listing shows the widest range. The helper never asks for it all: it asks for the host of each Nexorious you pair, and for each storefront's site the first time you do a Handoff for it (`*.humblebundle.com`, `ca.account.sony.com`, `www.epicgames.com`, `embed.gog.com`, `www.amazon.com`). |
+| Optional access to `http://*/*` and `https://*/*` | both | Your Nexorious can live at any address, so the store listing shows the widest range. The helper never asks for it all: it asks for the host of each Nexorious you pair, and for each storefront's site the first time you do a Handoff for it (`*.humblebundle.com`, `ca.account.sony.com`, `www.epicgames.com`, `embed.gog.com`, `www.amazon.com`, `accounts.nintendo.com`, `login.steampowered.com`). |
 
 The helper does not run in private windows.
 

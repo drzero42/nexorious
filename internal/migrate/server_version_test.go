@@ -213,8 +213,10 @@ func TestStartDBProbe_LogsRefusalWhenServerComesBackTooOld(t *testing.T) {
 	defer cancel()
 	m.StartDBProbe(ctx, db, func(context.Context) error { return m.DetermineState() })
 
+	// Wait for the refusal, not the state: the probe stores the state before
+	// it logs, so the state can change while the log is still empty (#2063).
 	deadline := time.Now().Add(2 * time.Second)
-	for m.State() == migrate.AppStateDBUnavailable && time.Now().Before(deadline) {
+	for !strings.Contains(logs.String(), "PostgreSQL 14.25") && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if m.State() != migrate.AppStateDBVersionUnsupported {

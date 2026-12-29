@@ -15,6 +15,7 @@ function mapBackendUserToFrontend(backendUser: AdminUserBackend): AdminUser {
     username: backendUser.username,
     isActive: backendUser.is_active,
     isAdmin: backendUser.is_admin,
+    twoFactorEnabled: backendUser.two_factor_enabled,
     createdAt: backendUser.created_at,
     updatedAt: backendUser.updated_at,
   };
@@ -62,6 +63,13 @@ export async function resetUserPassword(
 ): Promise<void> {
   const data: ResetPasswordRequest = { new_password: newPassword, revoke_api_keys: revokeApiKeys };
   await api.put(`/auth/admin/users/${userId}/password`, data);
+}
+
+/**
+ * Turn another user's Two-factor sign-in off (admin only); signs them out everywhere.
+ */
+export async function resetUserTwoFactor(userId: string): Promise<void> {
+  await api.delete(`/auth/admin/users/${userId}/two-factor`);
 }
 
 /**
@@ -159,13 +167,9 @@ export async function resetDatabase(): Promise<{ deleted: number }> {
 }
 
 export interface AdminHealthWarning {
-  code: 'db_role_privileged' | 'pg_client_unavailable' | (string & {});
+  code: 'db_role_privileged' | (string & {});
   /** db_role_privileged: the role the app connects as. */
   role?: string;
-  /** pg_client_unavailable: the database server's version, the client it needs and the clients found. */
-  server_version?: string;
-  needed?: string;
-  found?: string;
 }
 
 /**

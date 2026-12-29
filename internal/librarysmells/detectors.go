@@ -5,7 +5,9 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/filter"
 )
 
 var orphanGameCheck = Check{
@@ -21,7 +23,7 @@ var orphanGameCheck = Check{
 func detectOrphanGame(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -46,7 +48,7 @@ var storefrontLessCheck = Check{
 func detectStorefrontLess(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -71,7 +73,7 @@ var missingOwnershipCheck = Check{
 func detectMissingOwnership(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -98,7 +100,7 @@ func detectImpossibleAcquiredDate(ctx context.Context, db *bun.DB, userID string
 	// The SPA translates the two detail strings below by their exact text
 	// (useSmellText in the frontend), so a wording change is made there too.
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
 		        CASE
 		          WHEN EXISTS (SELECT 1 FROM user_game_platforms p
 		                       WHERE p.user_game_id = ug.id AND p.acquired_date > now()::date)
@@ -133,7 +135,7 @@ var wishlistedYetOwnedCheck = Check{
 func detectWishlistedYetOwned(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -158,7 +160,7 @@ var invalidStorefrontCheck = Check{
 func detectInvalidStorefront(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -188,7 +190,7 @@ var playedButNotStartedCheck = Check{
 func detectPlayedButNotStarted(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
 		        ? AS suggested_status
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
@@ -216,7 +218,7 @@ var inProgressUntouchedCheck = Check{
 func detectInProgressUntouched(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
 		        ? AS suggested_status
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
@@ -228,6 +230,49 @@ func detectInProgressUntouched(ctx context.Context, db *bun.DB, userID string) (
 		                   WHERE si.user_id = ug.user_id AND si.user_game_id = ug.id AND si.check_id = ?)
 		 ORDER BY g.title`,
 		string(enum.PlayStatusNotStarted), userID, string(enum.PlayStatusInProgress), "in-progress-untouched",
+	).Scan(ctx, &items)
+	return items, err
+}
+
+// behindAchievementsStatuses are the play statuses that are out of date on a
+// game with every achievement unlocked. Dropped and Not Interested are the
+// user's decisions, and 100% is normal for a Replaying game: never flagged.
+var behindAchievementsStatuses = []string{
+	string(enum.PlayStatusNotStarted),
+	string(enum.PlayStatusInProgress),
+	string(enum.PlayStatusCompleted),
+	string(enum.PlayStatusMastered),
+	string(enum.PlayStatusShelved),
+}
+
+var achievementsCompleteCheck = Check{
+	ID:          "achievements-complete-not-dominated",
+	Title:       "100% achievements but not Dominated",
+	Description: "You've unlocked every achievement, but this game isn't marked as Dominated.",
+	Tier:        TierSmell,
+	Detect:      detectAchievementsComplete,
+	Apply:       applyAchievementsComplete,
+}
+
+// detectAchievementsComplete flags games with no achievements missing, by the
+// Achievement progress rule internal/filter owns. A game without achievement
+// counts is never flagged.
+func detectAchievementsComplete(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
+	var items []FlaggedItem
+	err := db.NewRaw(
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
+		        ? AS suggested_status
+		 FROM user_games ug
+		 JOIN games g ON g.id = ug.game_id
+		 `+filter.JoinAchievementProgress+`
+		 WHERE ug.user_id = ?
+		   AND ug.play_status IN (?)
+		   AND `+filter.AchievementsMissing+` <= 0
+		   AND NOT EXISTS (SELECT 1 FROM smell_ignores si
+		                   WHERE si.user_id = ug.user_id AND si.user_game_id = ug.id AND si.check_id = ?)
+		 ORDER BY g.title`,
+		string(enum.PlayStatusDominated), userID, bun.List(behindAchievementsStatuses),
+		"achievements-complete-not-dominated",
 	).Scan(ctx, &items)
 	return items, err
 }
@@ -246,7 +291,7 @@ var unratedAfterBeatingCheck = Check{
 func detectUnratedAfterBeating(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -256,6 +301,51 @@ func detectUnratedAfterBeating(ctx context.Context, db *bun.DB, userID string) (
 		                   WHERE si.user_id = ug.user_id AND si.user_game_id = ug.id AND si.check_id = ?)
 		 ORDER BY g.title`,
 		userID, bun.List(enum.BeatenPlayStatusStrings()), "unrated-after-finishing",
+	).Scan(ctx, &items)
+	return items, err
+}
+
+// unfinishedDLCStatuses are the play statuses of a DLC the user has not
+// finished and has not decided against: Dropped and Not Interested are
+// decisions, never flagged.
+var unfinishedDLCStatuses = []string{
+	string(enum.PlayStatusNotStarted),
+	string(enum.PlayStatusInProgress),
+	string(enum.PlayStatusShelved),
+	string(enum.PlayStatusReplay),
+}
+
+var unfinishedDLCCheck = Check{
+	ID:          "unfinished-dlc",
+	Title:       "Unfinished DLC",
+	Description: "You beat this game, but DLC of it in your library isn't finished yet.",
+	Tier:        TierSmell,
+	Detect:      detectUnfinishedDLC,
+}
+
+// detectUnfinishedDLC flags a Beaten game (Completed, Mastered, Dominated)
+// with DLC (enum.DLCGameTypes) in the user's library, not the wishlist, whose
+// play status is unfinished (#2017). DLC not in the library is never flagged.
+// The detail names each unfinished DLC by title.
+func detectUnfinishedDLC(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
+	var items []FlaggedItem
+	err := db.NewRaw(
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
+		        string_agg(d.title, ', ' ORDER BY d.title) AS detail
+		 FROM user_games ug
+		 JOIN games g ON g.id = ug.game_id
+		 JOIN games d ON d.igdb_parent_game_id = g.id AND d.igdb_game_type IN (?)
+		 JOIN user_games dug ON dug.game_id = d.id AND dug.user_id = ug.user_id
+		 WHERE ug.user_id = ?
+		   AND ug.play_status IN (?)
+		   AND dug.is_wishlisted = false
+		   AND dug.play_status IN (?)
+		   AND NOT EXISTS (SELECT 1 FROM smell_ignores si
+		                   WHERE si.user_id = ug.user_id AND si.user_game_id = ug.id AND si.check_id = ?)
+		 GROUP BY ug.id, ug.game_id, g.title, g.cover_art_url
+		 ORDER BY g.title`,
+		bun.List(enum.DLCGameTypes), userID, bun.List(enum.BeatenPlayStatusStrings()),
+		bun.List(unfinishedDLCStatuses), "unfinished-dlc",
 	).Scan(ctx, &items)
 	return items, err
 }

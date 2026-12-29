@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { PriceTrackingSwitch } from '@/components/price-tracking/price-tracking-switch';
 import { JobProgressCard, JobItemsDetails, RecentActivity } from '@/components/jobs';
 import { toast } from 'sonner';
 import { RefreshCw, Loader2, RotateCcw, AlertTriangle } from 'lucide-react';
@@ -250,6 +251,8 @@ export function MaintenancePage() {
           excludeJobIds={activeJob ? [activeJob.id] : []}
         />
       )}
+
+      <PriceTrackingSwitch />
 
       {/* Danger Zone */}
       <Card className="border-destructive/40">

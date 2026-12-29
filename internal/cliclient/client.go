@@ -109,35 +109,55 @@ func httpError(resp *http.Response) error {
 	return &HTTPError{Status: resp.StatusCode}
 }
 
-// Login posts credentials and returns the raw session_id cookie value. The value
-// is read straight off the response (not via a cookie jar) so a Secure-flagged
-// cookie issued over http://localhost is still usable for the follow-up calls.
-func (c *Client) Login(ctx context.Context, username, password string) (string, error) {
-	payload, err := json.Marshal(map[string]string{"username": username, "password": password})
+// Login posts credentials and returns the raw session_id cookie value or, for a
+// user with Two-factor sign-in, no session but the pending login that LoginCode
+// finishes.
+func (c *Client) Login(ctx context.Context, username, password string) (sessionID, pendingToken string, err error) {
+	return c.postLogin(ctx, "/api/auth/login", map[string]string{"username": username, "password": password})
+}
+
+// LoginCode finishes a pending login with an Authenticator code or a Recovery
+// code and returns the raw session_id cookie value.
+func (c *Client) LoginCode(ctx context.Context, pendingToken, code string) (string, error) {
+	sessionID, _, err := c.postLogin(ctx, "/api/auth/login/code", map[string]string{"pending_token": pendingToken, "code": code})
+	return sessionID, err
+}
+
+// postLogin posts one step of a sign-in. The cookie's value is read straight
+// off the response (not via a cookie jar) so a Secure-flagged cookie issued
+// over http://localhost is still usable for the follow-up calls.
+func (c *Client) postLogin(ctx context.Context, path string, body map[string]string) (sessionID, pendingToken string, err error) {
+	payload, err := json.Marshal(body)
 	if err != nil {
-		return "", fmt.Errorf("marshal login: %w", err)
+		return "", "", fmt.Errorf("marshal login: %w", err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/auth/login", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(payload))
 	if err != nil {
-		return "", fmt.Errorf("build login request: %w", err)
+		return "", "", fmt.Errorf("build login request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.hc.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("login request: %w", err)
+		return "", "", fmt.Errorf("login request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", httpError(resp)
+		return "", "", httpError(resp)
 	}
 	for _, ck := range resp.Cookies() {
 		if ck.Name == sessionCookieName {
-			return ck.Value, nil
+			return ck.Value, "", nil
 		}
 	}
-	return "", fmt.Errorf("login succeeded but no %s cookie was returned", sessionCookieName)
+	var pending struct {
+		PendingToken string `json:"pending_token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&pending); err == nil && pending.PendingToken != "" {
+		return "", pending.PendingToken, nil
+	}
+	return "", "", fmt.Errorf("login succeeded but no %s cookie was returned", sessionCookieName)
 }
 
 type createAPIKeyResp struct {
@@ -539,21 +559,34 @@ type UserGamePlatform struct {
 	Storefront      *string  `json:"storefront"`
 	HoursPlayed     *float64 `json:"hours_played"`
 	OwnershipStatus *string  `json:"ownership_status"`
+	// AchievementsUnlocked / AchievementsTotal are the Copy's achievement
+	// counts, nil when its Storefront gave none.
+	AchievementsUnlocked *int `json:"achievements_unlocked"`
+	AchievementsTotal    *int `json:"achievements_total"`
+}
+
+// AchievementProgress is a game's Achievement progress: the counts of its
+// best Copy.
+type AchievementProgress struct {
+	Unlocked int `json:"unlocked"`
+	Total    int `json:"total"`
 }
 
 // UserGame is one collection entry (subset of the API response).
 type UserGame struct {
-	ID             string             `json:"id"`
-	GameID         int                `json:"game_id"`
-	PlayStatus     *string            `json:"play_status"`
-	PersonalRating *int               `json:"personal_rating"`
-	IsLoved        bool               `json:"is_loved"`
-	IsWishlisted   bool               `json:"is_wishlisted"`
-	PersonalNotes  *string            `json:"personal_notes"`
-	Game           *GameRef           `json:"game"`
-	HoursPlayed    float64            `json:"hours_played"`
-	Platforms      []UserGamePlatform `json:"platforms"`
-	Tags           []Tag              `json:"tags"`
+	ID             string   `json:"id"`
+	GameID         int      `json:"game_id"`
+	PlayStatus     *string  `json:"play_status"`
+	PersonalRating *int     `json:"personal_rating"`
+	IsLoved        bool     `json:"is_loved"`
+	IsWishlisted   bool     `json:"is_wishlisted"`
+	PersonalNotes  *string  `json:"personal_notes"`
+	Game           *GameRef `json:"game"`
+	HoursPlayed    float64  `json:"hours_played"`
+	// AchievementProgress is nil when the game has none.
+	AchievementProgress *AchievementProgress `json:"achievement_progress"`
+	Platforms           []UserGamePlatform   `json:"platforms"`
+	Tags                []Tag                `json:"tags"`
 }
 
 // Title returns the game's title, or "" if the relation is absent.
@@ -972,20 +1005,56 @@ func (c *Client) ConnectStorefront(ctx context.Context, key, storefront string, 
 	return out, nil
 }
 
-// AmazonGamesLogin is a started Amazon sign-in: the address to open and the
-// attempt id to finish it with (PUT /api/sync/amazon-games/connection).
-type AmazonGamesLogin struct {
+// SignIn is a started two-step sign-in (Amazon Games, itch.io, Nintendo
+// eShop): the address to open and the attempt id to finish it with (PUT
+// /api/sync/<storefront>/connection).
+type SignIn struct {
 	AttemptID string `json:"attempt_id"`
 	LoginURL  string `json:"login_url"`
 }
 
-// StartAmazonGamesLogin starts an Amazon sign-in.
-func (c *Client) StartAmazonGamesLogin(ctx context.Context, key string) (*AmazonGamesLogin, error) {
-	var out AmazonGamesLogin
-	if err := c.doBearer(ctx, http.MethodPost, "/api/sync/amazon-games/connection/login", key, nil, &out); err != nil {
+// StartSignIn starts a two-step sign-in to storefront.
+func (c *Client) StartSignIn(ctx context.Context, key, storefront string) (*SignIn, error) {
+	var out SignIn
+	if err := c.doBearer(ctx, http.MethodPost, "/api/sync/"+url.PathEscape(storefront)+"/connection/login", key, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
+}
+
+// MicrosoftStoreSignIn is a started Microsoft Store sign-in: the code the user
+// enters at VerificationURI, the attempt id to finish it with, and how often
+// (Interval, in seconds) and for how long (ExpiresIn, in seconds) to ask
+// whether they have.
+type MicrosoftStoreSignIn struct {
+	AttemptID       string `json:"attempt_id"`
+	UserCode        string `json:"user_code"`
+	VerificationURI string `json:"verification_uri"`
+	ExpiresIn       int    `json:"expires_in"`
+	Interval        int    `json:"interval"`
+}
+
+// StartMicrosoftStoreSignIn starts a Microsoft Store sign-in.
+func (c *Client) StartMicrosoftStoreSignIn(ctx context.Context, key string) (*MicrosoftStoreSignIn, error) {
+	var out MicrosoftStoreSignIn
+	if err := c.doBearer(ctx, http.MethodPost, "/api/sync/microsoft-store/connection/login", key, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ConnectMicrosoftStore finishes the sign-in attemptID names. Until the user
+// has entered the code the server answers that it is pending, and the
+// Connection is empty.
+func (c *Client) ConnectMicrosoftStore(ctx context.Context, key, attemptID string) (conn Connection, pending bool, err error) {
+	var out struct {
+		Connection
+		Pending bool `json:"pending"`
+	}
+	if err := c.doBearer(ctx, http.MethodPut, "/api/sync/microsoft-store/connection", key, map[string]string{"attempt_id": attemptID}, &out); err != nil {
+		return Connection{}, false, err
+	}
+	return out.Connection, out.Pending, nil
 }
 
 // DisconnectStorefront removes the connection credentials for a storefront.

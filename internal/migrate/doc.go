@@ -5,9 +5,9 @@
 //
 // plus MigrationFailed (a run failed; it can be retried), NeedsAdopt and
 // MigrationRefused, which stop at the /migrate page, and RestoreFailed and
-// DBVersionUnsupported, which like DBUnavailable stop at /db-error. The request gates in internal/api let
-// the rest of the API through only in Ready, and River workers and the
-// scheduler start only once it is reached (cmd/nexorious).
+// DBVersionUnsupported, which like DBUnavailable stop at /db-error. The request
+// gates in internal/api let the rest of the API through only in Ready, and River
+// workers and the scheduler start only once it is reached (cmd/nexorious).
 //
 // DetermineState is the one place the state is worked out from the database;
 // a migration run, a failure and the database probe only move it along. It
@@ -47,6 +47,17 @@
 // server and the migrate command set, so this package does not import
 // internal/backup. A failed backup fails the run with nothing migrated; a
 // later failure names the backup. ReinitAfterRestore's catch-up takes none.
+// The migrate command and `serve --migrate` also check, through the same hook
+// and on every run, that the backup could be written
+// (CheckPreMigrationBackup).
+//
+// A server holds a second advisory lock, the ready lock, for as long as it is
+// Ready, shared with every other Ready server (HoldReadyLock, readylock.go).
+// `nexorious restore` takes it exclusively along with the migration lock
+// (AcquireRestoreLock), so it is refused while a server is Ready, and no
+// server becomes Ready and no migration runs while it works.
+//
 // A backup can only be restored within the migration versions this binary can
-// bring up to date.
+// bring up to date. BuildSchemaAt builds the schema at a backup's version for
+// internal/backup to load the rows into.
 package migrate

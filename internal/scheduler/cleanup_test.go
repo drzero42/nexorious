@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/uptrace/bun/driver/pgdriver"
 
+	"github.com/drzero42/nexorious/internal/backup"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/loginlimit"
@@ -112,6 +114,26 @@ func TestCleanupExpiredSessions_DeletesExpiredLoginFailures(t *testing.T) {
 	}
 	if len(keys) != 1 || keys[0] != "203.0.113.2" {
 		t.Errorf("address counts left = %v, want only the one still in its window", keys)
+	}
+}
+
+func TestCleanupExpiredSessions_DeletesExpiredPendingLogins(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := insertUser(t, ctx, nil)
+	if _, err := testDB.NewRaw(`INSERT INTO pending_logins (token_hash, user_id, expires_at)
+		VALUES ('old', ?, now() - interval '1 second'), ('live', ?, now() + interval '5 minutes')`, userID, userID).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	scheduler.CleanupExpiredSessions(ctx, testDB)
+
+	var left []string
+	if err := testDB.NewRaw(`SELECT token_hash FROM pending_logins`).Scan(ctx, &left); err != nil {
+		t.Fatal(err)
+	}
+	if len(left) != 1 || left[0] != "live" {
+		t.Errorf("pending logins left = %v, want only the live one", left)
 	}
 }
 
@@ -263,6 +285,70 @@ func TestCleanupExports_SweepsUnreferencedFiles(t *testing.T) {
 		if _, err := os.Stat(p); err != nil {
 			t.Errorf("%s removed: %v", filepath.Base(p), err)
 		}
+	}
+}
+
+// A Custom cover is removed once no game refers to it, unless it is less than
+// a day old.
+func TestCleanupCustomCovers(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := insertUser(t, ctx, nil)
+	if _, err := testDB.NewRaw(`INSERT INTO games (id, title, last_updated, created_at) VALUES (99811, 'G', now(), now())`).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testDB.NewRaw(
+		`INSERT INTO user_games (id, user_id, game_id, custom_cover) VALUES ('ug-cover', ?, 99811, 'used.jpg')`, userID).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	storage := t.TempDir()
+	dir := filepath.Join(storage, "custom_covers")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for name, age := range map[string]time.Duration{"used.jpg": 48 * time.Hour, "replaced.jpg": 48 * time.Hour, "uploading.jpg": 23 * time.Hour} {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		at := time.Now().Add(-age)
+		if err := os.Chtimes(p, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left := func() []string {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+
+	// Never during a backup, which may still have to copy a replaced cover.
+	svc := backup.NewService(testDB, "", t.TempDir(), storage, "test")
+	w := &scheduler.CleanupCustomCoversWorker{DB: testDB, BackupSvc: svc, StoragePath: storage}
+	if err := svc.Exclusive(func() error {
+		var snooze *river.JobSnoozeError
+		if err := w.Work(ctx, nil); !errors.As(err, &snooze) {
+			t.Errorf("Work during a backup = %v, want a snooze", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := left(); len(got) != 3 {
+		t.Fatalf("files after a refused cleanup = %v, want all three", got)
+	}
+
+	if err := w.Work(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := left(); !slices.Equal(got, []string{"uploading.jpg", "used.jpg"}) {
+		t.Errorf("files left = %v, want the one in use and the recent one", got)
 	}
 }
 
@@ -568,8 +654,8 @@ func TestCheckPendingSyncs_ManualFrequency_Skipped(t *testing.T) {
 }
 
 // TestCheckPendingSyncs_SkipsStoresThatCannotSync checks that a due store
-// with no stored sign-in, or one this server cannot reach (Epic Games Store
-// with no legendary), gets no Job and keeps its frequency (#1488).
+// with no stored sign-in, or one this server cannot reach (Amazon Games with
+// no nile), gets no Job and keeps its frequency (#1488).
 func TestCheckPendingSyncs_SkipsStoresThatCannotSync(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
@@ -580,7 +666,7 @@ func TestCheckPendingSyncs_SkipsStoresThatCannotSync(t *testing.T) {
 		creds      *string
 	}{
 		{"steam", nil},
-		{"epic-games-store", new("stored")},
+		{"amazon-games", new("stored")},
 	} {
 		if _, err := testDB.NewRaw(
 			`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency)

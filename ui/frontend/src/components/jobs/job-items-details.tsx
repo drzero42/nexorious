@@ -292,6 +292,7 @@ function StatusSection({
           initialQuery={matchItem.title}
           onClose={() => setMatchItem(null)}
           onSelect={(candidate) => handleSelectMatch(matchItem.id, candidate.igdb_id)}
+          initialShow="games"
         />
       )}
     </Collapsible>

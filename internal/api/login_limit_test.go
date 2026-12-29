@@ -3,6 +3,7 @@ package api_test
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -110,21 +111,26 @@ func TestLogin_UnknownUsernameTakesAsLongAsWrongPassword(t *testing.T) {
 	e := newLoginTestEcho(t)
 	insertAuthTestUser(t, testDB, "u-ll-4", "frank", "rightpass1", true, false)
 
-	fastest := func(username string) time.Duration {
-		best := time.Duration(1<<63 - 1)
-		for i := range 3 {
-			start := time.Now()
-			rec := loginFrom(t, e, fmt.Sprintf("192.0.2.%d", 10+i), username, "wrong")
-			if rec.Code != http.StatusUnauthorized {
-				t.Fatalf("%s: status %d, want 401", username, rec.Code)
-			}
-			best = min(best, time.Since(start))
+	attempt := func(addr, username string) time.Duration {
+		start := time.Now()
+		rec := loginFrom(t, e, addr, username, "wrong")
+		took := time.Since(start)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("%s: status %d, want 401", username, rec.Code)
 		}
-		return best
+		return took
 	}
-	wrongPassword := fastest("frank")
-	unknownUser := fastest("no-such-user")
-	if unknownUser < wrongPassword/2 {
+	// The two alternate, so load that comes and goes slows both alike.
+	wrongPassword, unknownUser := time.Duration(math.MaxInt64), time.Duration(math.MaxInt64)
+	for i := range 3 {
+		addr := fmt.Sprintf("192.0.2.%d", 10+i)
+		wrongPassword = min(wrongPassword, attempt(addr, "frank"))
+		unknownUser = min(unknownUser, attempt(addr, "no-such-user"))
+	}
+	// A quarter leaves room for a busy CI runner, which can still slow one
+	// more than the other. Without the password check the unknown username
+	// takes about a fiftieth as long, so the low cutoff still catches that.
+	if unknownUser < wrongPassword/4 {
 		t.Errorf("unknown username took %v, wrong password %v: the difference tells them apart", unknownUser, wrongPassword)
 	}
 }

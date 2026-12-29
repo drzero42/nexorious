@@ -25,9 +25,9 @@ func TestMain(m *testing.M) {
 
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	// CASCADE from users clears user_sync_configs.
-	if _, err := testDB.ExecContext(context.Background(), `TRUNCATE users CASCADE`); err != nil {
-		t.Fatalf("truncate: %v", err)
+	// Emptying users empties user_sync_configs too, which references it.
+	if err := testdb.Empty(context.Background(), testDB, "users"); err != nil {
+		t.Fatalf("empty tables: %v", err)
 	}
 }
 

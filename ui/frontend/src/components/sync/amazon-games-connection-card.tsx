@@ -24,6 +24,7 @@ import {
   HandoffControls,
   helpMarkup,
   UnavailableNotice,
+  UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -164,6 +165,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
                 description={t('cards.amazon.signInAgainDescription')}
               />
             )}
+            {status === 'notConnected' && <UnofficialConnectionNote service={service} />}
             {playtimeNote}
 
             {!login ? (

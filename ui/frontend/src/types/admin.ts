@@ -3,6 +3,7 @@ export interface AdminUser {
   username: string;
   isAdmin: boolean;
   isActive: boolean;
+  twoFactorEnabled: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -12,6 +13,7 @@ export interface AdminUserBackend {
   username: string;
   is_admin: boolean;
   is_active: boolean;
+  two_factor_enabled: boolean;
   created_at: string;
   updated_at: string;
 }

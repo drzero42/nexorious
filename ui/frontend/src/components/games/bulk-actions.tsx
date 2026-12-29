@@ -71,8 +71,8 @@ export function BulkActions({
       });
       onClearSelection();
       onSuccess?.();
-    } catch (error) {
-      console.error('Failed to update games:', error);
+    } catch {
+      toast.error(t('bulk.changeStatusFailed'));
     }
   };
 
@@ -82,8 +82,8 @@ export function BulkActions({
       setIsDeleteDialogOpen(false);
       onClearSelection();
       onSuccess?.();
-    } catch (error) {
-      console.error('Failed to remove games:', error);
+    } catch {
+      toast.error(t('bulk.removeFailed'));
     }
   };
 

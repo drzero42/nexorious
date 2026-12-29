@@ -131,13 +131,13 @@ const issue = (number, { state = 'open', type = null, labels = [], assignees = [
   assignees,
 });
 
-test('a PR gets a note for each linked issue that is not ready, not claimed or claimed by someone else', () => {
+test('a PR gets a note for each linked issue that is unclaimed, untriaged or claimed by someone else', () => {
   const notes = prNotes({
     author: 'Author',
     authorCanWrite: false,
     issues: [
       issue(1, { labels: ['needs-triage'] }),
-      issue(2, { type: 'Bug', labels: ['needs-info'] }),
+      issue(2, { type: 'Bug', labels: ['needs-info'], assignees: ['author'] }),
       issue(3, { type: 'Bug' }),
       issue(4, { labels: ['ready-for-agent'] }),
       issue(5, { labels: ['help wanted'], assignees: ['other'] }),
@@ -148,8 +148,8 @@ test('a PR gets a note for each linked issue that is not ready, not claimed or c
     ],
   });
   assert.deepEqual(notes.claimed.map((i) => i.number), [5, 9]);
-  assert.deepEqual(notes.notReady.map((i) => i.number), [1, 2, 3]);
-  assert.deepEqual(notes.notClaimed.map((i) => i.number), [4]);
+  assert.deepEqual(notes.unclaimed.map((i) => i.number), [1, 3, 4]);
+  assert.deepEqual(notes.untriaged.map((i) => i.number), [1, 2, 3]);
 });
 
 test('an author with write access only gets the claimed-by-someone-else note', () => {
@@ -159,37 +159,65 @@ test('an author with write access only gets the claimed-by-someone-else note', (
     issues: [issue(1, { labels: ['needs-triage'] }), issue(2, { labels: ['ready-for-agent'] }), issue(3, { assignees: ['other'] })],
   });
   assert.deepEqual(notes.claimed.map((i) => i.number), [3]);
-  assert.deepEqual(notes.notReady, []);
-  assert.deepEqual(notes.notClaimed, []);
+  assert.deepEqual(notes.unclaimed, []);
+  assert.deepEqual(notes.untriaged, []);
 });
 
 const MARKER = PR_NOTE_MARKER;
-const none = { claimed: [], notReady: [], notClaimed: [] };
+const none = { claimed: [], unclaimed: [], untriaged: [] };
+const REPO = 'https://github.com/o/r';
+const comment = (notes) => prCommentBody({ author: 'alice', notes: { ...none, ...notes }, hasExisting: false, link: 'https://example.test/claims', repoUrl: REPO });
+const ASSIGN_STEP = /comment `\/assign`, just that word, on/;
+const PLAN_MAY_SHIFT = /plan may still shift/;
 
-test('one PR comment carries a section per note that applies, listing its issues', () => {
-  const body = prCommentBody({
-    author: 'alice',
-    notes: { ...none, notReady: [issue(12, { labels: ['needs-triage'] })], notClaimed: [issue(13), issue(14)] },
-    hasExisting: false,
-    link: 'https://example.test/claims',
-  });
+test('an unclaimed ready issue gets the /assign step with a link to the issue', () => {
+  const body = comment({ unclaimed: [issue(13, { labels: ['ready-for-agent'] })] });
   assert.ok(body.startsWith(`${MARKER}\n@alice`));
-  const notReady = body.indexOf('#12');
-  const notClaimed = body.indexOf('#13');
-  assert.ok(notReady > 0 && notClaimed > notReady, body);
-  assert.match(body, /#13, #14 so they show as yours/);
-  assert.match(body, /\/assign/);
-  assert.doesNotMatch(body, /claimed by @/);
+  assert.match(body, ASSIGN_STEP);
+  assert.match(body, /\[#13\]\(https:\/\/github\.com\/o\/r\/issues\/13\)/);
+  assert.match(body, /not this PR/);
+  assert.match(body, /nobody starts the same work/);
+  assert.doesNotMatch(body, PLAN_MAY_SHIFT);
   assert.match(body, /https:\/\/example\.test\/claims/);
+});
 
-  const claimed = prCommentBody({ author: 'alice', notes: { ...none, claimed: [issue(5, { assignees: ['bob', 'carol'] })] }, hasExisting: false, link: 'x' });
-  assert.match(claimed, /#5 is claimed by @bob, @carol/);
-  assert.doesNotMatch(claimed, /triage/);
+test('an unclaimed untriaged issue gets the /assign step and the plan-may-shift line', () => {
+  const body = comment({ unclaimed: [issue(12), issue(14)], untriaged: [issue(12)] });
+  assert.match(body, ASSIGN_STEP);
+  assert.match(body, /\[#12\]\(https:\/\/github\.com\/o\/r\/issues\/12\)/);
+  assert.match(body, /\[#14\]\(https:\/\/github\.com\/o\/r\/issues\/14\)/);
+  assert.match(body, PLAN_MAY_SHIFT);
+  assert.match(body, /maintainer will say so on this PR/);
+  assert.doesNotMatch(body, /wait/i);
+});
+
+test('an untriaged issue the author already claimed gets only the plan-may-shift line', () => {
+  const body = comment({ untriaged: [issue(12, { assignees: ['alice'] })] });
+  assert.match(body, PLAN_MAY_SHIFT);
+  assert.match(body, /#12/);
+  assert.doesNotMatch(body, /\/assign/);
+});
+
+test('an issue claimed by someone else gets the claimed-by-someone-else warning', () => {
+  const body = comment({ claimed: [issue(5, { assignees: ['bob', 'carol'] })] });
+  assert.equal(
+    body,
+    `${MARKER}\n@alice thanks for the PR! A few notes about the issues it links:\n\n` +
+      `**Claimed by someone else.** This PR links an issue someone else has claimed:\n\n` +
+      `- #5 is claimed by @bob, @carol\n\n` +
+      `Please check with them in the issue before going further, so the work isn't done twice.\n\n` +
+      `([how claims work](https://example.test/claims))`,
+  );
+});
+
+test('the note has no bold Not ready yet / Not claimed headings', () => {
+  const body = comment({ claimed: [issue(5, { assignees: ['bob'] })], unclaimed: [issue(12)], untriaged: [issue(12), issue(13)] });
+  assert.doesNotMatch(body, /Not ready yet|Not claimed/);
 });
 
 test('with nothing to flag, an existing comment becomes one neutral line and no new one is posted', () => {
-  assert.equal(prCommentBody({ author: 'alice', notes: none, hasExisting: false, link: 'x' }), null);
-  const neutral = prCommentBody({ author: 'alice', notes: none, hasExisting: true, link: 'x' });
+  assert.equal(prCommentBody({ author: 'alice', notes: none, hasExisting: false, link: 'x', repoUrl: REPO }), null);
+  const neutral = prCommentBody({ author: 'alice', notes: none, hasExisting: true, link: 'x', repoUrl: REPO });
   assert.ok(neutral.startsWith(`${MARKER}\n`));
   assert.equal(neutral.split('\n').length, 2);
 });

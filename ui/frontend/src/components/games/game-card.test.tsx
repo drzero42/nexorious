@@ -56,6 +56,7 @@ const createMockGame = (overrides: Partial<UserGame> = {}): UserGame => ({
     updated_at: '2024-01-01T00:00:00Z',
   },
   personal_rating: 4,
+  cover_source: 'igdb',
   is_loved: false,
   is_wishlisted: false,
   play_status: PlayStatus.IN_PROGRESS,
@@ -260,6 +261,47 @@ describe('GameCard', () => {
     });
   });
 
+  describe('DLC badge (#2017)', () => {
+    it.each([
+      [1, 'DLC'],
+      [2, 'Expansion'],
+    ])('marks IGDB type %i as %s', (type, label) => {
+      const base = createMockGame();
+      render(<GameCard game={{ ...base, game: { ...base.game, igdb_game_type: type } }} />);
+      expect(screen.getByText(label)).toBeInTheDocument();
+    });
+
+    it('marks a wishlisted DLC on the wishlist, where the wishlist badge is hidden', () => {
+      const base = createMockGame({ is_wishlisted: true });
+      render(
+        <GameCard
+          game={{ ...base, game: { ...base.game, igdb_game_type: 1 } }}
+          hideWishlistBadge
+        />,
+      );
+      expect(screen.getByText('DLC')).toBeInTheDocument();
+    });
+
+    it.each([0, 6, null])('does not mark IGDB type %s', (type) => {
+      const base = createMockGame();
+      render(<GameCard game={{ ...base, game: { ...base.game, igdb_game_type: type } }} />);
+      expect(screen.queryByText('DLC')).not.toBeInTheDocument();
+      expect(screen.queryByText('Expansion')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('versions marker (#2018)', () => {
+    it('says how many versions of the game the user owns', () => {
+      render(<GameCard game={{ ...createMockGame(), versions_owned: 3 }} />);
+      expect(screen.getByLabelText('You own 3 versions of this game')).toHaveTextContent('3');
+    });
+
+    it.each([1, undefined])('is not shown for %s version', (count) => {
+      render(<GameCard game={{ ...createMockGame(), versions_owned: count }} />);
+      expect(screen.queryByLabelText(/versions of this game/)).not.toBeInTheDocument();
+    });
+  });
+
   describe('play status badge', () => {
     const statusTestCases: Array<{ status: PlayStatus; label: string }> = [
       { status: PlayStatus.NOT_STARTED, label: 'Not Started' },
@@ -269,7 +311,7 @@ describe('GameCard', () => {
       { status: PlayStatus.DOMINATED, label: 'Dominated' },
       { status: PlayStatus.SHELVED, label: 'Shelved' },
       { status: PlayStatus.DROPPED, label: 'Dropped' },
-      { status: PlayStatus.REPLAY, label: 'Replay' },
+      { status: PlayStatus.REPLAY, label: 'Replaying' },
     ];
 
     it.each(statusTestCases)('renders "$label" badge for $status status', ({ status, label }) => {
@@ -514,8 +556,11 @@ describe('GameCard', () => {
   });
 
   describe('achievement badge', () => {
-    it('shows the achievement badge from the highest-progress platform', () => {
+    it("shows the game's Achievement progress from the server", () => {
+      // The server picks the best Copy; the card shows what it says, not
+      // what the Copies alone would give.
       const game = createMockGame({
+        achievement_progress: { unlocked: 5, total: 10 },
         platforms: [
           {
             id: 'ugp-1',
@@ -524,40 +569,41 @@ describe('GameCard', () => {
             hours_played: 0,
             ownership_status: OwnershipStatus.OWNED,
             created_at: '2024-01-01T00:00:00Z',
-            achievements_unlocked: 9,
-            achievements_total: 10,
-          },
-          {
-            id: 'ugp-2',
-            platform: 'ps5',
-            is_available: true,
-            hours_played: 0,
-            ownership_status: OwnershipStatus.OWNED,
-            created_at: '2024-01-01T00:00:00Z',
-            achievements_unlocked: 1,
-            achievements_total: 10,
+            achievements_unlocked: 25,
+            achievements_total: 50,
           },
         ],
       });
       render(<GameCard game={game} />);
-      expect(screen.getByText('9/10')).toBeInTheDocument();
+      expect(screen.getByText('5/10')).toBeInTheDocument();
+      expect(screen.queryByText('25/50')).not.toBeInTheDocument();
     });
 
-    it('hides the achievement badge when no platform has achievements', () => {
-      const game = createMockGame({
-        platforms: [
-          {
-            id: 'ugp-1',
-            platform: 'pc',
-            is_available: true,
-            hours_played: 0,
-            ownership_status: OwnershipStatus.OWNED,
-            created_at: '2024-01-01T00:00:00Z',
-          },
-        ],
-      });
+    it('makes 100% stand out, and nothing below it', () => {
+      const { rerender } = render(
+        <GameCard game={createMockGame({ achievement_progress: { unlocked: 200, total: 200 } })} />,
+      );
+      expect(screen.getByText('200/200').parentElement).toHaveClass('text-success', 'font-medium');
+
+      rerender(
+        <GameCard game={createMockGame({ achievement_progress: { unlocked: 199, total: 200 } })} />,
+      );
+      expect(screen.getByText('199/200').parentElement).not.toHaveClass('text-success');
+      expect(screen.getByText('199/200').parentElement).not.toHaveClass('font-medium');
+    });
+
+    it('tells screen readers the count is achievements', () => {
+      render(
+        <GameCard game={createMockGame({ achievement_progress: { unlocked: 5, total: 10 } })} />,
+      );
+      expect(screen.getByText('5/10')).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByText('5 of 10 achievements')).toHaveClass('sr-only');
+    });
+
+    it('hides the achievement badge when the game has no Achievement progress', () => {
+      const game = createMockGame({ achievement_progress: null });
       render(<GameCard game={game} />);
-      expect(screen.queryByText('9/10')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^\d+\/\d+$/)).not.toBeInTheDocument();
     });
   });
 
@@ -602,6 +648,61 @@ describe('GameCard', () => {
       render(<GameCard game={game} />);
 
       expect(screen.queryByText(/h \//)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('pools', () => {
+    const inPools = createMockGame({
+      pools: [
+        { id: 'pool-1', name: 'Backlog', color: null, queue_position: 1 },
+        { id: 'pool-2', name: 'Co-op', color: '#ff0000', queue_position: 3 },
+        { id: 'pool-3', name: 'RPGs', color: null, queue_position: null },
+      ],
+    });
+
+    it('shows no pool icon for a game in no pool', () => {
+      render(<GameCard game={createMockGame({ pools: [] })} />);
+      expect(screen.queryByRole('button', { name: /pools?/i })).not.toBeInTheDocument();
+    });
+
+    it("opens the game's pools, in order, with its place in each, without opening the game", async () => {
+      const user = userEvent.setup();
+      clearGameReturn();
+      render(
+        <GameCard
+          game={inPools}
+          gameReturn={{ to: '/games', search: { q: 'opened' }, label: 'games' }}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'In 3 pools' }));
+
+      const items = screen.getAllByRole('listitem');
+      expect(items.map((li) => li.textContent)).toEqual([
+        'BacklogPlay Next',
+        'Co-opQueue #3',
+        'RPGsCandidate',
+      ]);
+      expect(screen.getByRole('link', { name: 'Co-op' })).toHaveAttribute('href', '/pools/pool-2');
+      // The click opened the popover, not the game.
+      expect(getGameReturn().search).not.toEqual({ q: 'opened' });
+    });
+
+    it('shows the same list when the pointer hovers the icon', async () => {
+      const user = userEvent.setup();
+      render(<GameCard game={inPools} />);
+
+      await user.hover(screen.getByRole('button', { name: 'In 3 pools' }));
+
+      expect(await screen.findByRole('link', { name: 'Backlog' })).toHaveAttribute(
+        'href',
+        '/pools/pool-1',
+      );
+    });
+
+    it('hides the pool icon when asked (the pool page and the dashboard)', () => {
+      render(<GameCard game={inPools} hidePools />);
+      expect(screen.queryByRole('button', { name: 'In 3 pools' })).not.toBeInTheDocument();
     });
   });
 });

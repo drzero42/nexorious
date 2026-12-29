@@ -1,5 +1,6 @@
-import { api } from './client';
+import { api, apiUploadFile } from './client';
 import type {
+  AchievementFacets,
   UserGame,
   Game,
   GameId,
@@ -7,6 +8,10 @@ import type {
   OwnershipStatus,
   UserGamePlatform,
   IGDBGameCandidate,
+  IGDBSearchShow,
+  GameKind,
+  GameDlcInfo,
+  GameVersionsInfo,
 } from '@/types';
 
 // ============================================================================
@@ -47,6 +52,14 @@ export interface GetUserGamesParams {
   theme?: string[];
   playerPerspective?: string[];
   tags?: string[];
+  /** Games in any of these pools (ids). */
+  inPool?: string[];
+  /** Games in none of the user's pools; ORs with inPool. */
+  noPool?: boolean;
+  /** Only games or only DLC; absent shows both. */
+  kind?: GameKind;
+  /** One entry per game, by one of its versions (#2018). */
+  onePerGame?: boolean;
   search?: string;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
@@ -56,9 +69,13 @@ export interface GetUserGamesParams {
   isLoved?: boolean;
   ratingMin?: number;
   ratingMax?: number;
+  /** The achievement facets, sent under their own names. */
+  achievements?: AchievementFacets;
   hasNotes?: boolean;
   fuzzyThreshold?: number;
   wishlist?: boolean;
+  /** Only games with a product on target. */
+  onTarget?: boolean;
 }
 
 export interface UserGameCreateData {
@@ -97,10 +114,15 @@ export interface UserGamePlatformData {
 }
 
 export interface BulkUpdateData {
-  playStatus?: PlayStatus;
-  ownershipStatus?: OwnershipStatus;
-  personalRating?: number;
-  isLoved?: boolean;
+  playStatus: PlayStatus;
+}
+
+export interface BulkUpdateResult {
+  updated: number;
+}
+
+export interface BulkDeleteResult {
+  deleted: number;
 }
 
 // ============================================================================
@@ -156,6 +178,10 @@ function buildUserGamesQueryParams(params?: GetUserGamesParams): string | undefi
   appendParam(searchParams, 'theme', params.theme);
   appendParam(searchParams, 'player_perspective', params.playerPerspective);
   appendParam(searchParams, 'tag', params.tags);
+  appendParam(searchParams, 'in_pool', params.inPool);
+  if (params.noPool) appendParam(searchParams, 'no_pool', true);
+  appendParam(searchParams, 'kind', params.kind);
+  if (params.onePerGame) appendParam(searchParams, 'one_per_game', true);
   appendParam(searchParams, 'q', params.search);
   appendParam(searchParams, 'sort_by', params.sortBy);
   appendParam(searchParams, 'sort_order', params.sortOrder);
@@ -165,9 +191,13 @@ function buildUserGamesQueryParams(params?: GetUserGamesParams): string | undefi
   appendParam(searchParams, 'is_loved', params.isLoved);
   appendParam(searchParams, 'rating_min', params.ratingMin);
   appendParam(searchParams, 'rating_max', params.ratingMax);
+  for (const [key, value] of Object.entries(params.achievements ?? {})) {
+    appendParam(searchParams, key, value);
+  }
   appendParam(searchParams, 'has_notes', params.hasNotes);
   appendParam(searchParams, 'fuzzy_threshold', params.fuzzyThreshold);
   appendParam(searchParams, 'wishlist', params.wishlist);
+  if (params.onTarget) appendParam(searchParams, 'on_target', true);
 
   const queryString = searchParams.toString();
   return queryString || undefined;
@@ -199,6 +229,21 @@ export async function getUserGames(params?: GetUserGamesParams): Promise<UserGam
  */
 export async function getUserGame(id: string): Promise<UserGame> {
   return api.get<UserGame>(`/user-games/${id}`);
+}
+
+/**
+ * Get the DLC of a user game's game and, for a DLC, its parent game.
+ */
+export async function getUserGameDlc(id: string): Promise<GameDlcInfo> {
+  return api.get<GameDlcInfo>(`/user-games/${id}/dlc`);
+}
+
+/**
+ * Get what a user game's page shows about its versions: the user's other
+ * versions of its game, their remakes and remasters, and what a remake remakes.
+ */
+export async function getUserGameVersions(id: string): Promise<GameVersionsInfo> {
+  return api.get<GameVersionsInfo>(`/user-games/${id}/versions`);
 }
 
 /**
@@ -261,8 +306,8 @@ export async function deleteUserGame(id: string): Promise<void> {
 /**
  * Remove all games from the authenticated user's library.
  */
-export async function clearLibrary(): Promise<{ deleted: number }> {
-  return api.delete<{ deleted: number }>('/user-games');
+export async function clearLibrary(): Promise<BulkDeleteResult> {
+  return api.delete<BulkDeleteResult>('/user-games');
 }
 
 /**
@@ -272,13 +317,22 @@ export async function searchIGDB(
   query: string,
   limit?: number,
   externalGameId?: string,
+  show?: IGDBSearchShow,
 ): Promise<IGDBGameCandidate[]> {
-  const body: { query: string; limit: number; external_game_id?: string } = {
+  const body: {
+    query: string;
+    limit: number;
+    external_game_id?: string;
+    show?: IGDBSearchShow;
+  } = {
     query,
     limit: limit ?? 10,
   };
   if (externalGameId) {
     body.external_game_id = externalGameId;
+  }
+  if (show) {
+    body.show = show;
   }
   const response = await api.post<IGDBSearchApiResponse>('/games/search/igdb', body);
 
@@ -295,6 +349,15 @@ export async function getGameByIGDBId(igdbId: number): Promise<IGDBGameCandidate
 }
 
 /**
+ * List a game's DLC on IGDB, each marked when the user has added it. A live
+ * IGDB lookup: only the Add DLC dialog calls it.
+ */
+export async function getIGDBDlc(igdbId: number): Promise<IGDBGameCandidate[]> {
+  const response = await api.get<IGDBSearchApiResponse>(`/games/igdb/${igdbId}/dlc`);
+  return response.games;
+}
+
+/**
  * Import a game from IGDB to the database.
  */
 export async function importFromIGDB(igdbId: GameId): Promise<Game> {
@@ -302,50 +365,25 @@ export async function importFromIGDB(igdbId: GameId): Promise<Game> {
 }
 
 /**
- * Bulk update multiple user games.
+ * Bulk update multiple user games. The API only takes a play status.
  */
 export async function bulkUpdateUserGames(
   ids: string[],
   updates: BulkUpdateData,
-): Promise<{ message: string; updatedCount: number; failedCount: number }> {
-  const requestBody = {
-    user_game_ids: ids,
-    play_status: updates.playStatus,
-    ownership_status: updates.ownershipStatus,
-    personal_rating: updates.personalRating,
-    is_loved: updates.isLoved,
-  };
-
-  const response = await api.put<{
-    message: string;
-    updated_count: number;
-    failed_count: number;
-  }>('/user-games/bulk-update', requestBody);
-
-  return {
-    message: response.message,
-    updatedCount: response.updated_count,
-    failedCount: response.failed_count,
-  };
+): Promise<BulkUpdateResult> {
+  return api.put<BulkUpdateResult>('/user-games/bulk-update', {
+    ids,
+    updates: { play_status: updates.playStatus },
+  });
 }
 
 /**
  * Bulk delete multiple user games.
  */
-export async function bulkDeleteUserGames(
-  ids: string[],
-): Promise<{ message: string; deletedCount: number; failedCount: number }> {
-  const response = await api.delete<{
-    message: string;
-    deleted_count: number;
-    failed_count: number;
-  }>('/user-games/bulk-delete', { body: JSON.stringify({ user_game_ids: ids }) });
-
-  return {
-    message: response.message,
-    deletedCount: response.deleted_count,
-    failedCount: response.failed_count,
-  };
+export async function bulkDeleteUserGames(ids: string[]): Promise<BulkDeleteResult> {
+  return api.delete<BulkDeleteResult>('/user-games/bulk-delete', {
+    body: JSON.stringify({ ids }),
+  });
 }
 
 /**
@@ -436,19 +474,30 @@ export async function moveToLibrary(
   });
 }
 
+/** Make an image the game's custom cover, in place of any it had. */
+export async function setCustomCover(userGameId: string, file: File): Promise<UserGame> {
+  return apiUploadFile<UserGame>(`/user-games/${userGameId}/cover`, file, undefined, 'PUT');
+}
+
+/** Take the game's custom cover away, back to IGDB's cover. */
+export async function removeCustomCover(userGameId: string): Promise<UserGame> {
+  return api.delete<UserGame>(`/user-games/${userGameId}/cover`);
+}
+
 /**
- * Update a platform association on a user game.
+ * Update a platform association on a user game. What `data` leaves out stays
+ * as it is; an empty storefront or acquired date clears it.
  */
 export async function updatePlatformAssociation(
   userGameId: string,
   platformAssociationId: string,
-  data: UserGamePlatformData,
+  data: Partial<UserGamePlatformData>,
 ): Promise<UserGamePlatform> {
   const requestBody = {
     platform: data.platform,
     storefront: data.storefront,
-    is_available: data.isAvailable ?? true,
-    hours_played: data.hoursPlayed ?? 0,
+    is_available: data.isAvailable,
+    hours_played: data.hoursPlayed,
     ownership_status: data.ownershipStatus,
     acquired_date: data.acquiredDate,
   };

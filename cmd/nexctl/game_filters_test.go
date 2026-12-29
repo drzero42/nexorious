@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/enum"
 )
 
 func filtersServer(t *testing.T) *httptest.Server {
@@ -73,7 +76,7 @@ func TestGameFiltersJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &f); err != nil {
 		t.Fatalf("not JSON: %v\n%s", err, out)
 	}
-	if len(f.PlayStatuses) != 8 || f.PlayStatuses[0] != "not_started" {
+	if !slices.Equal(f.PlayStatuses, enum.AllPlayStatuses()) {
 		t.Fatalf("play_statuses = %v", f.PlayStatuses)
 	}
 	if len(f.OwnershipStatuses) != 5 || f.OwnershipStatuses[0] != "owned" {

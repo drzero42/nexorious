@@ -4,9 +4,10 @@
 
 /**
  * What a rule's check found: the sign-in value, a URL to send the Storefront
- * tab to (to a sign-in page when the user is signed out), or nothing yet. The
- * Handoff sends the tab to a URL at most once, so the user is not pulled back
- * while signing in.
+ * tab to (to a sign-in page when the user is signed out, or to the
+ * Storefront's own check of the sign-in), or nothing yet. The Handoff sends
+ * the tab to a URL at most once, so the user is not pulled back while signing
+ * in.
  *
  * @typedef {{ value: string } | { navigate: string } | null} RuleAnswer
  */
@@ -19,8 +20,9 @@
  * @property {string[]} hosts The host permissions (match patterns) the rule
  *   needs; the first Handoff for the Storefront asks for them.
  * @property {(request: { signInUrl?: string }) => string | null} startUrl The
- *   URL the Storefront tab opens, from the page's request (Amazon Games passes
- *   the sign-in URL Nexorious started); null refuses the request.
+ *   URL the Storefront tab opens, from the page's request (Amazon Games and
+ *   Nintendo eShop pass the sign-in URL Nexorious started); null refuses the
+ *   request.
  * @property {string[]} [jsonPages] The JSON pages (match patterns) whose
  *   bodies the check needs. Firefox's JSON viewer refuses scripts, so in
  *   Firefox the Handoff reads these pages' bodies as they load in its tab.
@@ -30,10 +32,11 @@
 
 /**
  * What a rule's check looks at: the Storefront tab, its cookie store
- * (undefined in Chrome, whose profile has one) and, in Firefox, the body of
- * the page the tab is on when the rule names it in `jsonPages`.
+ * (undefined in Chrome, whose profile has one), whether the Handoff has sent
+ * the tab to a URL the rule answered and, in Firefox, the body of the page the
+ * tab is on when the rule names it in `jsonPages`.
  *
- * @typedef {{ tab: chrome.tabs.Tab, cookieStoreId: string | undefined, body?: string }} RuleContext
+ * @typedef {{ tab: chrome.tabs.Tab, cookieStoreId: string | undefined, steered: boolean, body?: string }} RuleContext
  */
 
 /**
@@ -134,7 +137,7 @@ const playStationRule = /** @type {StorefrontRule} */ ({
   },
 });
 
-/** legendary's redirect page, which answers JSON with an `authorizationCode` (EPIC_AUTH_URL in the SPA). */
+/** Epic's redirect page for the launcher's client id, which answers JSON with an `authorizationCode` (EPIC_AUTH_URL in the SPA). */
 const EPIC_REDIRECT_URL =
   "https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code";
 
@@ -177,7 +180,7 @@ function jsonField(text, key) {
 }
 
 /**
- * Epic Games Store: the `authorizationCode` in the body of legendary's
+ * Epic Games Store: the `authorizationCode` in the body of Epic's
  * redirect page, which is in no cookie or URL. Signed out, the page answers
  * a null or empty code; Epic's login page brings the tab back to it.
  */
@@ -254,8 +257,117 @@ const amazonGamesRule = /** @type {StorefrontRule} */ ({
     landingUrlWithParam(tab, (url) => url.origin === "https://www.amazon.com", "openid.oa2.authorization_code"),
 });
 
+/** The start of the Nintendo Switch Online app's sign-in link, which a browser cannot open. */
+const NINTENDO_LINK_PREFIX = "npf5c38e31cd085304b://auth";
+
+/**
+ * The link of the "Select this person" button the user clicked in the
+ * Nintendo tab, from any of its frames, or null before a click or when the
+ * tab cannot be read. Each check runs in every frame; the first one there
+ * starts listening for a click on the button, keeps the clicked button's
+ * link and stops the browser from following it, which it cannot. With
+ * several people on the page, the click says which one.
+ *
+ * @param {number} tabId
+ */
+async function nintendoClickedLink(tabId) {
+  let injections;
+  try {
+    injections = await api.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      args: [NINTENDO_LINK_PREFIX],
+      func: (/** @type {string} */ prefix) => {
+        // Kept in the helper's own script world, which the page cannot see
+        // and which lasts as long as the page does.
+        const world = /** @type {{ nexoriousNintendo?: { clicked: string | null } }} */ (
+          /** @type {unknown} */ (globalThis)
+        );
+        if (!world.nexoriousNintendo) {
+          const state = { clicked: /** @type {string | null} */ (null) };
+          world.nexoriousNintendo = state;
+          window.addEventListener(
+            "click",
+            (event) => {
+              const button = event.composedPath().find((target) => {
+                const element = /** @type {Partial<Element>} */ (target);
+                return typeof element.getAttribute === "function" && (element.getAttribute("href") ?? "").startsWith(prefix);
+              });
+              if (!button) return;
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              state.clicked = /** @type {Element} */ (button).getAttribute("href");
+            },
+            true,
+          );
+        }
+        return world.nexoriousNintendo.clicked;
+      },
+    });
+  } catch {
+    return null;
+  }
+  const clicked = injections.map((injection) => injection.result).find((result) => typeof result === "string");
+  return typeof clicked === "string" ? clicked : null;
+}
+
+/**
+ * Nintendo eShop: the link of the "Select this person" button the user
+ * clicks on accounts.nintendo.com, whose `session_token_code` Nexorious
+ * reads with the attempt it started. The tab opens that attempt's sign-in
+ * URL, from the request, only when it is an https URL on
+ * accounts.nintendo.com.
+ */
+const nintendoEShopRule = /** @type {StorefrontRule} */ ({
+  storefront: "nintendo-eshop",
+  name: "Nintendo eShop",
+  hosts: ["https://accounts.nintendo.com/*"],
+  startUrl({ signInUrl }) {
+    const url = parseUrl(signInUrl);
+    return url && url.protocol === "https:" && url.hostname === "accounts.nintendo.com" ? signInUrl : null;
+  },
+  async check({ tab }) {
+    const url = tabUrl(tab);
+    if (!url || url.hostname !== "accounts.nintendo.com" || tab.status !== "complete" || tab.id === undefined) return null;
+    const link = await nintendoClickedLink(tab.id);
+    return link !== null && link.startsWith(NINTENDO_LINK_PREFIX) ? { value: link } : null;
+  },
+});
+
+/** Steam's sign-in host, the only one the Steam rule may read. */
+const STEAM_LOGIN_ORIGIN = "https://login.steampowered.com";
+
+/**
+ * Steam's own check of the browser's sign-in: it deletes a cookie it no longer
+ * accepts, then sends the tab on to the store, where a signed-out user can
+ * sign in.
+ */
+const STEAM_REFRESH_URL = `${STEAM_LOGIN_ORIGIN}/jwt/refresh?redir=${encodeURIComponent("https://store.steampowered.com/login/")}`;
+
+/**
+ * Steam: the `steamRefresh_steam` cookie's value, once Steam has checked it in
+ * this tab. A cookie Steam has ended can still be in the browser, so finding
+ * one is not enough. The helper cannot read the tab's URL on the store, and
+ * neither on the blank page the tab opens on. So the tab starts on a page of
+ * the sign-in host that sends it nowhere (its icon; its other pages redirect),
+ * and the rule sends it from there to Steam's check: once the URL can no
+ * longer be read, Steam has answered.
+ */
+const steamRule = /** @type {StorefrontRule} */ ({
+  storefront: "steam",
+  name: "Steam",
+  hosts: [`${STEAM_LOGIN_ORIGIN}/*`],
+  startUrl: () => `${STEAM_LOGIN_ORIGIN}/favicon.ico`,
+  async check({ tab, cookieStoreId, steered }) {
+    if (tabUrl(tab)?.origin === STEAM_LOGIN_ORIGIN) return { navigate: STEAM_REFRESH_URL };
+    if (!steered) return null;
+    const cookies = await cookiesInStore(cookieStoreId, { name: "steamRefresh_steam", domain: "login.steampowered.com" });
+    const signIn = cookies.find((cookie) => cookie.value !== "");
+    return signIn ? { value: signIn.value } : null;
+  },
+});
+
 /** @type {StorefrontRule[]} */
-const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule];
+const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule, nintendoEShopRule, steamRule];
 
 /**
  * The rule for a Storefront, if the helper has one.

@@ -26,6 +26,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/crypto"
 	nexdb "github.com/drzero42/nexorious/internal/db"
+	"github.com/drzero42/nexorious/internal/dlcimport"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -33,12 +34,17 @@ import (
 	"github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/observability"
+	"github.com/drzero42/nexorious/internal/pricetracking"
+	"github.com/drzero42/nexorious/internal/pricetracking/seller"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/scheduler"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	itchiosvc "github.com/drzero42/nexorious/internal/services/itchio"
+	microsoftstoresvc "github.com/drzero42/nexorious/internal/services/microsoftstore"
+	nintendoeshopsvc "github.com/drzero42/nexorious/internal/services/nintendoeshop"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
 	"github.com/drzero42/nexorious/internal/storefront"
@@ -127,11 +133,12 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// Counts failed queries into nexorious_db_errors_total — bunotel records
 	// timing but no error signal (#913). No-op when metrics are disabled.
 	db = db.WithQueryHook(observability.NewDBErrorHook())
+	// The push sender shares the notify policy; its VAPID keys live in db.
+	vapidStore := notify.NewVAPIDStore(db, encrypter)
+	pushSender := notify.NewWebPushSender(notifyPolicy, vapidStore)
 	db.SetMaxOpenConns(25)
 	db.SetMaxIdleConns(nexdb.MaxIdleConns)
 	defer func() { _ = db.Close() }()
-
-	logBackupClients(ctx, db)
 
 	// Backup service
 	backupSvc := backup.NewService(db, resolvedDatabaseURL, cfg.BackupPath, cfg.StoragePath, version)
@@ -144,6 +151,19 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// nexctl setup's through it) and serve --migrate's. A restore's catch-up
 	// migrations take none.
 	migrator.SetPreMigrationBackup(preMigrationBackup(backupSvc, cfg.PreMigrationBackupSkipped()))
+
+	// A restore ends by restarting the process (#1341): normal boot is then the
+	// only place that migrates, starts River and hands out the client. A server
+	// that was Ready restarts too when it lost its lock to `nexorious restore`,
+	// which must not run next to its background work.
+	restartRequested := make(chan struct{}, 1)
+	requestRestart := func() {
+		select {
+		case restartRequested <- struct{}{}:
+		default:
+		}
+	}
+	migrator.HoldReadyLock(requestRestart)
 
 	// initAppState runs determineState + InitNeedsSetup.
 	// Called once at startup (if DB is reachable) and as StartDBProbe's onRecovery.
@@ -250,23 +270,21 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	lifecycle := joblifecycle.New(db, txRiverClient)
 	tasks.RegisterLifecycleKinds(lifecycle)
 
-	epicClient := epicgamesstoresvc.NewClient(cfg.LegendaryWorkDir)
-	// A sign-in or sync interrupted by a crash leaves its session directory,
-	// with the user's Epic credentials, behind (#1387).
-	if n := epicClient.RemoveStaleSessions(ctx, epicgamesstoresvc.StaleSessionAge); n > 0 {
-		slog.InfoContext(ctx, "epic: removed session directories left by an earlier crash", "count", n)
-	}
 	steamClient := newSteamClient(cfg, db, steamsvc.Options{})
 	connections := storefront.NewConnections(db, encrypter, storefront.Clients{
-		Steam:  steamClient,
-		Epic:   epicClient,
-		Amazon: amazongamessvc.NewClient(),
-		GOG:    gogsvc.NewClient(),
+		Steam:          steamClient,
+		Epic:           epicgamesstoresvc.NewClient(),
+		Amazon:         amazongamessvc.NewClient(),
+		GOG:            gogsvc.NewClient(),
+		ItchIO:         itchiosvc.NewClient(),
+		MicrosoftStore: microsoftstoresvc.NewClient(),
+		NintendoEShop:  nintendoeshopsvc.NewClient(),
 	})
 	dispatchSyncWorker := &tasks.DispatchSyncWorker{
-		DB:      db,
-		LC:      lifecycle,
-		Adapter: connections.AdapterFactory(),
+		DB:         db,
+		LC:         lifecycle,
+		Adapter:    connections.AdapterFactory(),
+		IGDBClient: igdbClient,
 	}
 	metaDispatchWorker := &tasks.MetadataRefreshDispatchWorker{
 		DB:         db,
@@ -279,6 +297,10 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	importMatchWorker := &tasks.ImportMatchWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient}
 	storeLinkDispatchWorker := &tasks.StoreLinkRefreshDispatchWorker{DB: db, LC: lifecycle, Storefronts: storefront.StoreLinkStorefronts()}
 	storeLinkItemWorker := &tasks.StoreLinkRefreshItemWorker{DB: db, LC: lifecycle, ResolverFor: connections.StoreLinkResolverFactory()}
+
+	prices := pricetracking.New(db, igdbClient, seller.All(), func(key string, rps float64, burst int) ratelimit.Limiter {
+		return newLimiter(cfg, db, key, rps, burst)
+	})
 
 	updateState := updatecheck.NewState()
 	updateClient := updatecheck.NewClient()
@@ -293,21 +315,27 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, igdbMatchWorker)
 	river.AddWorker(workers, userGameWorker)
 	river.AddWorker(workers, importMatchWorker)
-	importFinalizeWorker := &tasks.ImportFinalizeWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath}
+	importFinalizeWorker := &tasks.ImportFinalizeWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath, Prices: prices}
 	river.AddWorker(workers, importFinalizeWorker)
 	river.AddWorker(workers, metaDispatchWorker)
 	river.AddWorker(workers, storeLinkDispatchWorker)
 	river.AddWorker(workers, storeLinkItemWorker)
+	river.AddWorker(workers, &tasks.PriceCheckItemWorker{DB: db, LC: lifecycle, Prices: prices})
+	river.AddWorker(workers, &tasks.TrackAllItemWorker{DB: db, LC: lifecycle, Prices: prices})
 	river.AddWorker(workers, &tasks.MetadataRefreshItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
+	dlcCheckWorker := &dlcimport.CheckWorker{DB: db, IGDB: igdbClient}
+	river.AddWorker(workers, dlcCheckWorker)
 	river.AddWorker(workers, &igdbgame.FetchWorker{DB: db, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &scheduler.CleanupOldJobsWorker{LC: lifecycle})
 	river.AddWorker(workers, &scheduler.CleanupExportsWorker{DB: db, StoragePath: cfg.StoragePath})
+	river.AddWorker(workers, &scheduler.CleanupCustomCoversWorker{DB: db, BackupSvc: backupSvc, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &scheduler.CleanupUnreferencedGamesWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CleanupExpiredSessionsWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CleanupDiffWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckPendingSyncsWorker{DB: db, LC: lifecycle, Connections: connections})
+	river.AddWorker(workers, &scheduler.CheckPendingPriceChecksWorker{DB: db, LC: lifecycle})
 	river.AddWorker(workers, &scheduler.CheckScheduledBackupWorker{DB: db, BackupSvc: backupSvc})
-	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notifySender})
+	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notifySender, PushSender: pushSender})
 	river.AddWorker(workers, &notify.PruneEventsWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckForUpdatesWorker{
 		DB:             db,
@@ -334,6 +362,8 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// The write stage and the Import finalize worker insert the immediate
 	// metadata fetch, which is not Job work, through the working client.
 	userGameWorker.RiverClient = riverClient
+	igdbMatchWorker.RiverClient = riverClient
+	dlcCheckWorker.RiverClient = riverClient
 	importFinalizeWorker.RiverClient = riverClient
 
 	// -------------------------------------------------------------------------
@@ -360,7 +390,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	backupSvc.SetMigrationWindow(migrate.LatestMigration(), migrate.MinRestorableMigration)
 
 	e := api.New(encrypter, cfg, migrator, db, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState,
-		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender), api.WithSteamClient(steamClient))
+		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender), api.WithPushSender(pushSender), api.WithVAPIDStore(vapidStore), api.WithSteamClient(steamClient), api.WithPriceTracking(prices))
 
 	// StartDBProbe — polls every 5s, calls initAppState on recovery.
 	stopProbe := migrator.StartDBProbe(shutdownCtx, db, initAppState)
@@ -385,9 +415,6 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		gate.run(gateCtx)
 	}()
 
-	// A restore ends by restarting the process (#1341): normal boot is then the
-	// only place that migrates, starts River and hands out the client.
-	restartRequested := make(chan struct{}, 1)
 	backupSvc.SetRestoreHooks(backup.RestoreHooks{
 		SetMaintenance: func() { maint.SetMaintenanceMode(true) },
 		StopBackground: func(ctx context.Context) error {
@@ -403,12 +430,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		// un-adoptable backup can't reach here — the restore floor gate
 		// rejects it before applying.
 		ReinitMigrator: func(ctx context.Context) error { return migrator.ReinitAfterRestore(ctx, db) },
-		Restart: func() {
-			select {
-			case restartRequested <- struct{}{}:
-			default:
-			}
-		},
+		Restart:        requestRestart,
 	})
 
 	if cfg.PprofEnabled {
@@ -432,7 +454,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		select {
 		case <-restartRequested:
 			restarting.Store(true)
-			slog.Info("restore finished — restarting the server")
+			slog.Info("restarting the server because of a restore")
 			stopServing()
 		case <-serveCtx.Done():
 		}
@@ -498,8 +520,11 @@ func newRiverConfig(cfg *config.Config, obs *observability.Providers, workers *r
 		Logger:  logging.RiverLogger(),
 		Workers: workers,
 		Queues: map[string]river.QueueConfig{
-			river.QueueDefault:         {MaxWorkers: cfg.WorkerCount},
-			tasks.QueueMetadataRefresh: {MaxWorkers: cfg.MetadataRefreshWorkers},
+			river.QueueDefault:          {MaxWorkers: cfg.WorkerCount},
+			tasks.QueueMetadataRefresh:  {MaxWorkers: cfg.MetadataRefreshWorkers},
+			tasks.QueueStoreLinkRefresh: {MaxWorkers: 1},
+			tasks.QueuePriceCheck:       {MaxWorkers: priceCheckWorkers},
+			tasks.QueueTrackAll:         {MaxWorkers: trackAllWorkers},
 		},
 		PeriodicJobs: scheduler.BuildPeriodicJobs(cfg),
 		Plugins: []rivertype.Plugin{
@@ -519,6 +544,14 @@ func newRiverConfig(cfg *config.Config, obs *observability.Providers, workers *r
 		RescueStuckJobsAfter: riverRescueStuckJobsAfter,
 	}
 }
+
+// priceCheckWorkers lets some checks wait for one Seller's rate limit while
+// others go on.
+const priceCheckWorkers = 4
+
+// trackAllWorkers are few: every game asks the same Sellers, and a user who
+// waits on screen shares their rate limits.
+const trackAllWorkers = 2
 
 // riverRescueStuckJobsAfter is how long a River job may run before River's
 // rescuer retries or discards it.
@@ -563,11 +596,15 @@ func recoverLifecycleAtStartup(ctx context.Context, lc *joblifecycle.Module) {
 }
 
 // runStartupMigrations implements the `serve --migrate` startup path: wait for
-// the database (retrying like the `migrate` subcommand), then apply any
-// pending application and River migrations. A non-nil error means startup must
-// abort — serving with pending or half-applied migrations is never safe.
+// the database (retrying like the `migrate` subcommand), check the
+// pre-migration backup's destination, then apply any pending application and
+// River migrations. A non-nil error means startup must abort — serving with
+// pending or half-applied migrations is never safe.
 func runStartupMigrations(ctx context.Context, db *bun.DB, migrator *migrate.Migrator, waitTimeout time.Duration) error {
 	if err := waitForDB(ctx, db, waitTimeout); err != nil {
+		return fmt.Errorf("serve --migrate: %w", err)
+	}
+	if err := migrator.CheckPreMigrationBackup(); err != nil {
 		return fmt.Errorf("serve --migrate: %w", err)
 	}
 	if err := migrator.DetermineState(); err != nil {
@@ -633,34 +670,6 @@ func parseSlogLevel(s string) slog.Level {
 	default:
 		return slog.LevelInfo
 	}
-}
-
-// logBackupClients discovers the PostgreSQL client tools backup and restore
-// run, logs them, and warns when none matches the database server. The server
-// may not be reachable yet; then its version is left out.
-func logBackupClients(ctx context.Context, db *bun.DB) {
-	clients := backup.DiscoverClients(ctx)
-	if len(clients) == 0 {
-		slog.Warn("no PostgreSQL client tools (pg_dump and psql) found; backup and restore are unavailable",
-			"search_env", backup.ClientPathEnv, logging.Cat(logging.CategoryConfig))
-	}
-	for _, c := range clients {
-		slog.Info("PostgreSQL client tools found", "version", c.Version.String(), "dir", c.Dir)
-	}
-	vctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	server, err := nexdb.ReadServerVersion(vctx, db)
-	if err != nil {
-		slog.Info("database server version not readable yet; the client tools are matched to it at each backup and restore", logging.KeyErr, err)
-		return
-	}
-	c, err := backup.ResolveClient(ctx, server)
-	if err != nil {
-		slog.Warn("backup and restore will fail until a matching client is installed", logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
-		return
-	}
-	slog.Info("backup and restore use the client tools matching the database server",
-		"server_version", server.String(), "client_version", c.Version.String(), "dir", c.Dir)
 }
 
 // newLimiter builds the rate limiter for one outbound API, keyed key in the

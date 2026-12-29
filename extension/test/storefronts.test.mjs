@@ -24,13 +24,14 @@ function setUp(storefront) {
    * Checks the rule with the Storefront tab on a URL; the answer is copied
    * out of the scripts' realm, so it compares with plain objects.
    *
-   * @param {string} url
-   * @param {{ status?: string, cookieStoreId?: string, body?: string }} [options] `body` is the
-   *   page's body as the Handoff reads it in Firefox
+   * @param {string | undefined} url undefined on a page the helper may not read
+   * @param {{ status?: string, cookieStoreId?: string, body?: string, steered?: boolean }} [options]
+   *   `body` is the page's body as the Handoff reads it in Firefox; `steered` whether the
+   *   Handoff has sent the tab to a URL of the rule's
    */
-  const check = async (url, { status = "complete", cookieStoreId, body } = {}) => {
+  const check = async (url, { status = "complete", cookieStoreId, body, steered = false } = {}) => {
     const tab = /** @type {chrome.tabs.Tab} */ (/** @type {unknown} */ ({ id: 100, url, status }));
-    const answer = await rule.check({ tab, cookieStoreId, ...(body !== undefined ? { body } : {}) });
+    const answer = await rule.check({ tab, cookieStoreId, steered, ...(body !== undefined ? { body } : {}) });
     return answer === null ? null : JSON.parse(JSON.stringify(answer));
   };
   return { browser, rule, check, logged };
@@ -140,7 +141,7 @@ function epicBody(authorizationCode) {
   return JSON.stringify({ warning: "Do not share this code with any 3rd party service.", redirectUrl: "https://localhost/launcher/authorized", authorizationCode, exchangeCode: null, sid: null });
 }
 
-test("Epic opens legendary's redirect page, names it as a JSON page, and asks for www.epicgames.com", () => {
+test("Epic opens its redirect page, names it as a JSON page, and asks for www.epicgames.com", () => {
   const { rule } = setUp("epic-games-store");
   assert.equal(rule.startUrl({}), EPIC_REDIRECT);
   assert.deepEqual([...(rule.jsonPages ?? [])], ["https://www.epicgames.com/id/api/redirect*"]);
@@ -234,8 +235,49 @@ test("Amazon Games hands over the whole landing URL once it carries an authoriza
   assert.deepEqual(browser.cookies.queried, []);
 });
 
+const NINTENDO_SIGN_IN = "https://accounts.nintendo.com/connect/1.0.0/authorize?state=x&session_token_code_challenge=y";
+const NINTENDO_LINK = "npf5c38e31cd085304b://auth#session_token_code=c0de&state=x&session_state=z";
+
+test("Nintendo eShop opens the request's sign-in URL only when it is https on accounts.nintendo.com", () => {
+  const { rule } = setUp("nintendo-eshop");
+  assert.deepEqual([...rule.hosts], ["https://accounts.nintendo.com/*"]);
+  assert.equal(rule.startUrl({ signInUrl: NINTENDO_SIGN_IN }), NINTENDO_SIGN_IN);
+  assert.equal(rule.startUrl({}), null, "no sign-in URL");
+  assert.equal(rule.startUrl({ signInUrl: "http://accounts.nintendo.com/connect" }), null, "http");
+  assert.equal(rule.startUrl({ signInUrl: "https://nintendo.com/connect" }), null, "another host on nintendo.com");
+  assert.equal(rule.startUrl({ signInUrl: "https://accounts.nintendo.com.example.org/connect" }), null, "a lookalike host");
+});
+
+test("Nintendo eShop hands over the link of the Select this person button the user clicks, and stops the browser opening it", async () => {
+  const { browser, check } = setUp("nintendo-eshop");
+  browser.scripting.pages.set(100, {});
+  assert.equal(await check(NINTENDO_SIGN_IN), null, "nothing before a click");
+  assert.equal(browser.scripting.click(100, "https://www.nintendo.com/"), false, "another link is left alone");
+  assert.equal(await check(NINTENDO_SIGN_IN), null);
+  assert.equal(browser.scripting.click(100, NINTENDO_LINK), true, "the browser does not try to open the link");
+  assert.deepEqual(await check(NINTENDO_SIGN_IN), { value: NINTENDO_LINK });
+});
+
+test("Nintendo eShop listens for the click once per page, however often it checks", async () => {
+  const { browser, check } = setUp("nintendo-eshop");
+  browser.scripting.pages.set(100, {});
+  await check(NINTENDO_SIGN_IN);
+  await check(NINTENDO_SIGN_IN);
+  assert.equal(browser.scripting.pages.get(100)?.listeners?.length, 1);
+});
+
+test("Nintendo eShop waits while the page loads, on another host, or when the page cannot be read", async () => {
+  const { browser, check } = setUp("nintendo-eshop");
+  browser.scripting.pages.set(100, {});
+  assert.equal(await check(NINTENDO_SIGN_IN, { status: "loading" }), null, "loading");
+  assert.equal(await check("https://accounts.nintendo.com.example.org/connect"), null, "another host");
+  assert.equal(browser.scripting.pages.get(100)?.listeners, undefined, "no listener on a page it does not read");
+  browser.scripting.pages.delete(100);
+  assert.equal(await check(NINTENDO_SIGN_IN), null, "unreadable");
+});
+
 test("no rule logs a sign-in value", async () => {
-  for (const storefront of ["humble-bundle", "playstation-store", "epic-games-store", "gog", "amazon-games"]) {
+  for (const storefront of ["humble-bundle", "playstation-store", "epic-games-store", "gog", "amazon-games", "nintendo-eshop"]) {
     const { browser, check, logged } = setUp(storefront);
     browser.cookies.jar.push(
       { name: "ory_session_abc", value: "s3cret", domain: ".humblebundle.com" },
@@ -248,6 +290,48 @@ test("no rule logs a sign-in value", async () => {
     await check(EPIC_REDIRECT, { body: epicBody("s3cret") });
     await check("https://embed.gog.com/on_login_success?origin=client&code=s3cret");
     await check("https://www.amazon.com/?openid.oa2.authorization_code=s3cret");
+    browser.scripting.pages.set(100, {});
+    await check(NINTENDO_SIGN_IN);
+    browser.scripting.click(100, "npf5c38e31cd085304b://auth#session_token_code=s3cret");
+    await check(NINTENDO_SIGN_IN);
     assert.ok(!JSON.stringify(logged).includes("s3cret"), storefront);
   }
+});
+
+const STEAM_START = "https://login.steampowered.com/favicon.ico";
+const STEAM_REFRESH = "https://login.steampowered.com/jwt/refresh?redir=https%3A%2F%2Fstore.steampowered.com%2Flogin%2F";
+const STEAM_COOKIE = { name: "steamRefresh_steam", value: "76561198012345678%7C%7Ca.b.c", domain: "login.steampowered.com" };
+
+test("Steam asks for login.steampowered.com only, and sends the tab from its start page to Steam's own check", async () => {
+  const { browser, rule, check } = setUp("steam");
+  assert.deepEqual([...rule.hosts], ["https://login.steampowered.com/*"]);
+  assert.equal(rule.startUrl({}), STEAM_START);
+  browser.cookies.jar.push(STEAM_COOKIE);
+
+  assert.equal(await check(undefined), null, "the blank page the tab opens on");
+  assert.deepEqual(await check(STEAM_START), { navigate: STEAM_REFRESH });
+});
+
+test("Steam hands over the cookie as the browser holds it, only once the check has sent the tab off the sign-in host", async () => {
+  const { browser, check } = setUp("steam");
+  browser.cookies.jar.push(STEAM_COOKIE);
+
+  for (const url of [STEAM_START, STEAM_REFRESH]) {
+    const answer = await check(url, { steered: true });
+    assert.ok(!answer || !("value" in answer), `not on ${url}`);
+  }
+  assert.deepEqual(await check(undefined, { steered: true }), { value: STEAM_COOKIE.value });
+});
+
+test("Steam waits when the user is signed out or did not stay signed in, and looks only in the Handoff's cookie store", async () => {
+  const { browser, check } = setUp("steam");
+  const signedOut = { steered: true, cookieStoreId: "firefox-container-2" };
+  browser.cookies.jar.push({ ...STEAM_COOKIE, storeId: "firefox-default" });
+  assert.equal(await check(undefined, signedOut), null);
+
+  browser.cookies.jar.push({ ...STEAM_COOKIE, value: "", storeId: "firefox-container-2" });
+  assert.equal(await check(undefined, signedOut), null, "an empty cookie is no sign-in");
+
+  browser.cookies.jar.push({ ...STEAM_COOKIE, value: "new", storeId: "firefox-container-2" });
+  assert.deepEqual(await check(undefined, signedOut), { value: "new" });
 });

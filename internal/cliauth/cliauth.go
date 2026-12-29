@@ -20,9 +20,18 @@ const DefaultServerURL = "http://localhost:8000"
 // LoginAndStoreKey logs in with the given credentials, rotates out any key
 // already stored under profileName, mints a fresh CLI key with the given scope
 // ("read" or "write"), drops the throwaway session, and saves the key to the
-// named profile. The current profile only changes when there was none.
-func LoginAndStoreKey(ctx context.Context, out io.Writer, client *cliclient.Client, cfg *clicfg.Config, profileName, url, username, password, scope string) error {
-	sessionID, err := client.Login(ctx, username, password)
+// named profile. The current profile only changes when there was none. askCode
+// asks for the Authenticator code or Recovery code; it is called only when the
+// server wants one.
+func LoginAndStoreKey(ctx context.Context, out io.Writer, client *cliclient.Client, cfg *clicfg.Config, profileName, url, username, password, scope string, askCode func() (string, error)) error {
+	sessionID, pendingToken, err := client.Login(ctx, username, password)
+	if err == nil && pendingToken != "" {
+		var code string
+		if code, err = askCode(); err != nil {
+			return err
+		}
+		sessionID, err = client.LoginCode(ctx, pendingToken, code)
+	}
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
 	}

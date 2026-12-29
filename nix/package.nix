@@ -2,14 +2,8 @@
 #
 # The Go vendorHash is supplied by flake.nix (goVendorHash) and shared with
 # nix/nexctl.nix — see that definition for how to refresh it.
-#
-# Backup and restore run the pg_dump and psql of the database server's major
-# version. The package ships one client, postgresqlClient (19 by default); a
-# server of another version needs `.override { postgresqlClient = pkgs.postgresql_18; }`.
-# The name is not a nixpkgs attribute, so callPackage leaves the default alone.
-{ buildGoModule, makeWrapper, installShellFiles, stdenv, postgresql_19, legendary-gl, nile, lib
-, src, version, commit, nexorious-frontend, vendorHash, overrideModAttrs
-, postgresqlClient ? postgresql_19 }:
+{ buildGoModule, makeWrapper, installShellFiles, stdenv, nile, lib
+, src, version, commit, nexorious-frontend, nexorious-guides, vendorHash, overrideModAttrs }:
 
 let
   nilePatched = import ./nile-patched.nix { inherit nile; };
@@ -35,6 +29,8 @@ buildGoModule {
     # Populate the embed directory with built frontend assets.
     # go:embed in ui/ui.go expects ui/frontend/dist/ to contain real files.
     cp -r ${nexorious-frontend}/. ui/frontend/dist/
+    # Populate the help served at /help/ (go:embed all:dist in docs/embed.go).
+    cp -r ${nexorious-guides}/. docs/dist/
     # Populate the embedded changelog (go:embed all:data in internal/changelog).
     cp CHANGELOG.md internal/changelog/data/CHANGELOG.md
   '';
@@ -43,7 +39,7 @@ buildGoModule {
 
   postInstall = ''
     wrapProgram $out/bin/nexorious \
-      --prefix PATH : ${lib.makeBinPath [ postgresqlClient legendary-gl nilePatched ]}
+      --prefix PATH : ${lib.makeBinPath [ nilePatched ]}
   '' + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
     installShellCompletion --cmd nexorious \
       --bash <($out/bin/nexorious completion bash) \

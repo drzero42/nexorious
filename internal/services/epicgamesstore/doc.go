@@ -1,43 +1,51 @@
-// Package epicgamesstore is the Epic Games Store storefront, driven through
-// the legendary CLI as a subprocess (LEGENDARY_WORK_DIR; without it the
-// client is not Configured).
+// Package epicgamesstore is the Epic Games Store storefront, read through
+// go-epicgames, a client for Epic's own services. It needs nothing installed
+// and nothing configured.
 //
-// legendary keeps its sign-in in files. A sign-in and a sync each run
-// legendary in a fresh private session directory that is removed afterwards,
-// so credential files never outlive the operation. This package decides which
-// of legendary's files are kept between operations (cache.go, SplitSnapshot):
-// the sign-in (user.json), which the caller stores encrypted, and legendary's
-// per-game metadata cache (metadata/), which the caller stores apart, since
-// it is public catalog data and on a large library tens of megabytes. Every
-// other file is dropped. A sign-in starts empty and returns the new sign-in; a
-// sync restores the stored sign-in and cache, captures the session again,
-// since legendary may refresh the sign-in, and hands back the sign-in and the
-// cache files that changed (CacheChanges). A sync whose sign-in has no refresh
-// token is a credentials failure, and such a sign-in captured by a sync is
-// never stored, since storing it would lose the sign-in for good. The package
-// has no database access.
+// The sign-in is Epic's own (SignIn), which the caller stores encrypted. A
+// connect exchanges an authorization code for one. A sync renews it when its
+// access token is about to run out, or when Epic refuses the token early, and
+// hands the renewed one to the caller to store before it goes on. A stored
+// sign-in without a refresh token, or one Epic no longer renews, is a
+// credentials failure. The package has no database access.
 //
-// legendary fetches every game whose metadata it finds out of date in one
-// burst that Epic rate-limits, and has no option to bound it. So a sync lists
-// the library in runs of at most metadataBatchSize fetches, giving every
-// other game placeholder metadata for the run (batch.go). A placeholder lives
-// only in the session directory: it is removed before the session is
-// captured, and a capture it could not be removed from is never stored,
-// neither its sign-in nor its cache. This
-// relies on how legendary decides what to fetch; a run that fetches more than
-// its batch logs a warning.
+// The library is what the account can install on Windows, as Epic's launcher
+// lists it, without Unreal Engine content (the namespace `ue`). The store's
+// library list says what each of those is, in a handful of requests: its
+// title, its categories, the game it belongs to when it is DLC, and how many
+// achievements it has. Whatever that list leaves out, or all of it when the
+// store fails, is asked of the catalog, a request per namespace, and a thing
+// the catalog has no item for is left out. A sync that could not learn what
+// every thing is fails, and never hands on a partial library.
 //
-// Epic keeps a player's achievements per namespace and answers for one
-// namespace at a time, so after the library is listed a sync runs `legendary
-// achievements` once per namespace with achievements, in a shuffled order
-// (achievements.go), emitting each run's games as it finishes. Only the
-// namespace's key in legendary's achievements.json says Epic answered. The
-// runs have no time limit of their own: they end early, and the sync still
-// succeeds, on a lasting rate limit, a run of failures or the sync's deadline
-// drawing near, while a sign-in Epic refuses ends the sync as a credentials
-// failure.
+// A thing with a main game is an Owned extra of that game (the adapter's
+// GetOwnedExtras), and dropped when the game is not in the library. A mod is
+// left out. The library also leaves out the entries Epic's catalog categories
+// mark as not a game: `software` (apps) and `digitalextras` (extras such as
+// soundtracks), even beside `games`; their DLC is still read as Owned extras.
+// Epic tags some extras only as games, so every entry kept is handed on
+// marked NotAGame when its name says it is not a game
+// (storefrontadapter.NotAGameByName), for the sync to skip when IGDB has no
+// match for it. When the library fetch did not complete, GetOwnedExtras
+// returns an error, never a partial list.
 //
-// Every run reads a config file outside legendary's config directory, which
-// turns its update check off. A sync may run for almost the whole sync
-// dispatch timeout, so StaleSessionAge is longer than that.
+// Epic keeps a player's achievements per namespace. A sync asks for the
+// player's unlocked count in every namespace with a game that has
+// achievements, some fifty namespaces a request. A game whose namespace Epic
+// did not answer for, or has no record for, is handed on without counts, so
+// it keeps those last stored. These requests never fail the sync.
+//
+// IGDB records an Epic game under its base-game offer, and an offer's items
+// do not name the game's catalog item. So a sync asks Epic's catalog for each
+// namespace's offers, and gives a game the namespace's one active base-game
+// offer when the game is the namespace's one game in the library, otherwise
+// the one whose title is the game's (store_ids.go). A beta, soundtrack or
+// other season sharing a game's namespace so gets none. The lookups never
+// fail the sync: a game they find no offer for keeps the one an earlier sync
+// stored, or is matched by title.
+//
+// go-epicgames paces the requests and waits out a rate limit for a while; one
+// it could not wait out fails the sync with storefrontadapter.ErrRateLimited
+// when the library itself could not be read, and a failed name lookup there
+// with storefrontadapter.ErrNameLookup.
 package epicgamesstore

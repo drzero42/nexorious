@@ -132,3 +132,30 @@ func TestCompleteItemsInReviewAndOwned(t *testing.T) {
 		t.Errorf("job observer = %v", rec.jobCalls)
 	}
 }
+
+// InActiveJob runs the caller's code in the module's transaction for an
+// active Job, with the Job row locked, and refuses a Job that ended before the
+// code runs.
+func TestInActiveJob(t *testing.T) {
+	m, _ := newTestModule(t)
+	ctx := context.Background()
+	jobID, its := mustCreateWithItems(t, m, insertUser(t), 1)
+
+	var got string
+	if err := m.InActiveJob(ctx, jobID, func(_ context.Context, _ bun.Tx, job *models.Job) error {
+		got = job.ID
+		return nil
+	}); err != nil || got != jobID {
+		t.Fatalf("active job: ran for %q, err %v", got, err)
+	}
+
+	end(t, m, its[0], models.JobItemStatusCompleted)
+	ran := false
+	err := m.InActiveJob(ctx, jobID, func(context.Context, bun.Tx, *models.Job) error {
+		ran = true
+		return nil
+	})
+	if !errors.Is(err, ErrJobNotActive) || ran {
+		t.Errorf("ended job: err = %v, ran = %v; want ErrJobNotActive, not run", err, ran)
+	}
+}

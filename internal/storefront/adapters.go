@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"maps"
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -13,13 +12,15 @@ import (
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
+	"github.com/drzero42/nexorious/internal/services/igdb"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
+	"github.com/drzero42/nexorious/internal/services/storelink"
 )
 
 // Clients are the storefront service clients Connections reaches the
 // storefronts through. They are passed in so tests can stand fakes in for the
-// third parties; Epic's also needs LEGENDARY_WORK_DIR.
+// third parties.
 type Clients struct {
 	Steam            SteamClient
 	PlayStationStore PlayStationStoreClient
@@ -27,6 +28,9 @@ type Clients struct {
 	GOG              *gogsvc.Client
 	HumbleBundle     HumbleBundleClient
 	Amazon           AmazonGamesClient
+	ItchIO           ItchIOClient
+	MicrosoftStore   MicrosoftStoreClient
+	NintendoEShop    NintendoEShopClient
 }
 
 // AdapterFactory is the sync worker's adapter factory: it builds the
@@ -51,6 +55,16 @@ type definition struct {
 	// unreachable is the error a sign-in or a sync of the storefront meets
 	// when reachable reports false.
 	unreachable error
+	// igdbSource is the IGDB external game source of the storefront's IGDB
+	// store IDs (ExternalGameEntry.IGDBStoreID); 0 for a storefront IGDB
+	// keeps no store records of.
+	igdbSource int
+	// looseStoreIDs marks a storefront whose Store IDs name products
+	// loosely, so the one game an ID names counts only for a game the store's
+	// names for the copy name (#2122, #2131, externalgame.RecordStoreIDLookup).
+	// Only the PlayStation Store's concepts are loose: one concept can hold a
+	// game, its remaster and its bundles.
+	looseStoreIDs bool
 }
 
 // reachableBy reports whether c can sign in to and sync the storefront.
@@ -61,12 +75,15 @@ func (d definition) reachableBy(c *Connections) bool {
 // definitions is the registry: one definition per storefront, in the order
 // the sync API lists them (GET /sync/config).
 var definitions = []definition{
-	{slug: "steam", adapter: steamAdapter, account: steamAccount, storeLinks: &storeLinks{url: steamStoreURL, resolver: steamResolver}},
-	{slug: "playstation-store", adapter: playStationStoreAdapter, account: playStationStoreAccount, storeLinks: &storeLinks{url: playStationStoreURL, resolver: playStationStoreResolver}},
-	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured, unreachable: ErrEpicGamesStoreNotConfigured},
-	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}},
+	{slug: "steam", adapter: steamAdapter, account: steamAccount, storeLinks: &storeLinks{url: steamStoreURL, resolver: steamResolver}, igdbSource: igdb.SourceSteam},
+	{slug: "playstation-store", adapter: playStationStoreAdapter, account: playStationStoreAccount, storeLinks: &storeLinks{url: playStationStoreURL, resolver: playStationStoreResolver}, igdbSource: igdb.SourcePlayStationStoreUS, looseStoreIDs: true},
+	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, igdbSource: igdb.SourceEpicGamesStore},
+	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}, igdbSource: igdb.SourceGOG},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
 	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},
+	{slug: "itch-io", adapter: itchIOAdapter, account: itchIOAccount, storeLinks: &storeLinks{url: itchIOStoreURL}, igdbSource: igdb.SourceItchIO},
+	{slug: "microsoft-store", adapter: microsoftStoreAdapter, account: microsoftStoreAccount, storeLinks: &storeLinks{url: microsoftStoreURL}, igdbSource: igdb.SourceMicrosoftStore},
+	{slug: "nintendo-eshop", adapter: nintendoEShopAdapter},
 }
 
 func lookup(storefront string) (definition, bool) {
@@ -91,6 +108,22 @@ func Slugs() []string {
 func Known(slug string) bool {
 	_, ok := lookup(slug)
 	return ok
+}
+
+// IGDBSource returns the IGDB external game source of the storefront's IGDB
+// store IDs (igdb.SourceSteam, …), and false for a storefront
+// IGDB keeps no store records of: a sync of it looks nothing up (#2121).
+func IGDBSource(slug string) (int, bool) {
+	d, _ := lookup(slug)
+	return d.igdbSource, d.igdbSource != 0
+}
+
+// LooseStoreIDs reports whether the storefront's Store IDs name products
+// loosely (the PlayStation Store): the one game an ID names counts only for a
+// game the store's names for the copy name (#2122, #2131).
+func LooseStoreIDs(slug string) bool {
+	d, _ := lookup(slug)
+	return d.looseStoreIDs
 }
 
 // signIn is a stored Connection as a sync loaded it.
@@ -149,7 +182,11 @@ func steamAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.clients.Steam.Adapter(creds.WebAPIKey, creds.SteamID), nil
+	return &steamLibrary{
+		inner: s.clients.Steam.Adapter(creds.WebAPIKey, creds.SteamID, creds.StoreRefreshToken),
+		creds: creds,
+		save:  s.save,
+	}, nil
 }
 
 func playStationStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {
@@ -157,7 +194,12 @@ func playStationStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return playstationstoresvc.NewAdapter(playstationstoresvc.NewClient(), creds.NPSSOToken), nil
+	return &playStationStoreLibrary{
+		inner:    playstationstoresvc.NewAdapter(playstationstoresvc.NewClient(), creds.NPSSOToken),
+		db:       s.stored.conns.db,
+		userID:   s.userID,
+		concepts: storelink.NewPSNResolver(newPSNConceptClient(), creds.NPSSOToken),
+	}, nil
 }
 
 func gogAdapter(s *signIn) (storefrontadapter.Adapter, error) {
@@ -187,63 +229,18 @@ func humbleBundleAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 }
 
 func epicGamesStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {
-	stored, err := decode[map[string]string](s.plaintext)
+	stored, err := decode[epicgamesstoresvc.SignIn](s.plaintext)
 	if err != nil {
 		return nil, err
 	}
-	return &epicGamesStoreLibrary{s: s, stored: stored}, nil
-}
-
-// epicGamesStoreLibrary loads the user's Epic metadata cache before each
-// library fetch and hands it, with the stored sign-in, to the Epic adapter.
-type epicGamesStoreLibrary struct {
-	s      *signIn
-	stored map[string]string
-}
-
-// GetLibrary implements storefrontadapter.Adapter. A sign-in stored before
-// #1722 holds legendary's whole snapshot: before legendary runs, its metadata
-// files are written to the cache, replacing rows of the same name, and then
-// the sign-in is stored as user.json alone, under the usual compare-before-
-// write rule.
-func (l *epicGamesStoreLibrary) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
-	db := l.s.stored.conns.db
-	signInFiles, storedCache, legacy := epicgamesstoresvc.SplitSnapshot(l.stored)
-	cache, err := loadEpicMetadataCache(ctx, db, l.s.userID)
-	if err != nil {
-		return err
-	}
-	if legacy {
-		if err := saveEpicMetadataCache(ctx, db, l.s.userID, epicgamesstoresvc.CacheChanges{Written: storedCache}); err != nil {
+	onSignIn := func(renewed epicgamesstoresvc.SignIn) error {
+		plain, err := json.Marshal(renewed) //nolint:gosec // marshaled only to be encrypted before storage; never logged or returned
+		if err != nil {
 			return err
 		}
-		maps.Copy(cache, storedCache)
-		if err := l.s.save(marshalEpicSignIn(signInFiles)); err != nil {
-			return err
-		}
-		l.stored = signInFiles
+		return s.save(plain)
 	}
-	// Cache writes run detached from the sync's cancellation, like the
-	// sign-in's (signIn.save): a capture taken before a cancel is still
-	// worth keeping. They take the factory's context, as signIn.save does.
-	detached := context.WithoutCancel(l.s.ctx)
-	metadata := epicgamesstoresvc.MetadataCache{
-		Files: cache,
-		Save: func(changes epicgamesstoresvc.CacheChanges) error {
-			return saveEpicMetadataCache(detached, db, l.s.userID, changes)
-		},
-	}
-	onSignIn := func(signIn map[string]string) error {
-		return l.s.save(marshalEpicSignIn(signIn))
-	}
-	inner := epicgamesstoresvc.NewAdapter(l.s.clients.Epic, l.s.userID, metadata, signInFiles, onSignIn)
-	return inner.GetLibrary(ctx, batchSize, onBatch)
-}
-
-// marshalEpicSignIn encodes an Epic sign-in for storage.
-func marshalEpicSignIn(signIn map[string]string) []byte {
-	plain, _ := json.Marshal(signIn) //nolint:errcheck,gosec // marshaling a map[string]string cannot fail; encrypted before storage, never logged
-	return plain
+	return epicgamesstoresvc.NewAdapter(s.clients.Epic, s.userID, stored, onSignIn), nil
 }
 
 func amazonGamesAdapter(s *signIn) (storefrontadapter.Adapter, error) {

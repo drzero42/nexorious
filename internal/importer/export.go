@@ -25,9 +25,10 @@ const ExportVersion = "2.1"
 // pools).
 var importableVersions = map[string]bool{"2.0": true, ExportVersion: true}
 
-// ExportFile is a Nexorious export file, what an Export writes. Its fields, and their order, are the
-// file's shape: an export written now must still import into an older
-// release, so they change only with a new ExportVersion.
+// ExportFile is a Nexorious export file, what an Export writes. Its fields, and
+// their order, are the file's shape: an export written now must still import
+// into an older release. A new optional field that older releases can ignore
+// keeps the ExportVersion; any other change needs a new one.
 type ExportFile struct {
 	Format     string       `json:"format"`
 	Version    string       `json:"version"`
@@ -49,6 +50,9 @@ type ExportGame struct {
 	UpdatedAt      string           `json:"updated_at"`
 	Platforms      []ExportPlatform `json:"platforms"`
 	Tags           []ExportTag      `json:"tags"`
+	// PriceTracking is only on a wishlisted game that has any
+	// (NewExportPriceTracking).
+	PriceTracking *importmodel.PriceTracking `json:"price_tracking,omitempty"`
 }
 
 // ExportPlatform is one Copy of an exported game.
@@ -160,10 +164,12 @@ type exportRecord struct {
 		IsAvailable     *bool                 `json:"is_available"`
 	} `json:"platforms"`
 	Tags []ExportTag `json:"tags"`
+	// PriceTracking is read apart (readPriceTracking).
+	PriceTracking json.RawMessage `json:"price_tracking"`
 }
 
 // game returns the record as an imported game. An IGDB id of 0 or less is
-// none, and the game is matched by title.
+// none, and the game is matched by title. Its price tracking is left out.
 func (r exportRecord) game() importmodel.Game {
 	g := importmodel.Game{
 		Title: r.Title, IsLoved: r.IsLoved, IsWishlisted: r.IsWishlisted,
@@ -216,6 +222,7 @@ func ExportGames(ctx context.Context, u ExportUpload) ([]importmodel.Game, int) 
 			continue
 		}
 		g := rec.game()
+		g.PriceTracking = readPriceTracking(ctx, rec.PriceTracking)
 		if g.IGDBID == nil && strings.TrimSpace(g.Title) == "" {
 			slog.WarnContext(ctx, "import: game record has neither igdb_id nor title, skipping", "record_index", i, logging.Cat(logging.CategoryValidation))
 			skipped++

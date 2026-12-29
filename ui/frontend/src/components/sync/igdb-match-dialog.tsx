@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { IGDBSearch } from '@/components/games/igdb-search';
 import { EditionChoice } from './edition-choice';
 import { useTranslation } from 'react-i18next';
-import type { ExternalGameEdition, IGDBGameCandidate } from '@/types';
+import type { ExternalGameEdition, IGDBGameCandidate, IGDBSearchShow } from '@/types';
 
 interface IGDBMatchDialogProps {
   open: boolean;
@@ -25,6 +25,11 @@ interface IGDBMatchDialogProps {
   /** The chosen edition's id, or null for all editions. */
   editionId?: string | null;
   onEditionChange?: (editionId: string | null) => void;
+  /**
+   * The Games · DLC · All choice the search starts on, from what opens the
+   * dialog (#2097). A choice made in the dialog is never remembered.
+   */
+  initialShow: IGDBSearchShow;
 }
 
 export function IGDBMatchDialog({
@@ -37,6 +42,7 @@ export function IGDBMatchDialog({
   editions,
   editionId = null,
   onEditionChange,
+  initialShow,
 }: IGDBMatchDialogProps) {
   const { t } = useTranslation('sync');
   return (
@@ -63,6 +69,7 @@ export function IGDBMatchDialog({
           autoFocus
           initialQuery={initialQuery}
           externalGameId={externalGameId}
+          initialShow={initialShow}
         />
       </DialogContent>
     </Dialog>

@@ -17,6 +17,11 @@ export {
   useUpdatePlatformAssociation,
   useRemovePlatformFromUserGame,
   useMoveToLibrary,
+  useSetCustomCover,
+  useRemoveCustomCover,
+  useUserGameDlc,
+  useUserGameVersions,
+  useIGDBDlc,
 } from './use-games';
 
 // Platform hooks
@@ -24,6 +29,7 @@ export {
   platformKeys,
   storefrontKeys,
   useAllPlatforms,
+  useChoosePlatforms,
   useAllStorefronts,
   useStorefront,
 } from './use-platforms';
@@ -51,12 +57,20 @@ export {
   useTriggerSync,
   useConnection,
   useConnectSteam,
+  useAddSteamStoreSignIn,
+  useRemoveSteamStoreSignIn,
   useConnectPlaystationStore,
   useConnectEpicGamesStore,
   useConnectGOG,
   useConnectHumble,
   useStartAmazonGamesLogin,
   useConnectAmazonGames,
+  useStartItchIOLogin,
+  useConnectItchIO,
+  useStartMicrosoftStoreLogin,
+  useConnectMicrosoftStore,
+  useStartNintendoEShopLogin,
+  useConnectNintendoEShop,
   useDisconnect,
   useResetSyncData,
 } from './use-sync';
@@ -83,6 +97,7 @@ export {
   useCreateAdminUser,
   useUpdateAdminUser,
   useResetUserPassword,
+  useResetUserTwoFactor,
   useDeleteAdminUser,
 } from './use-admin';
 
@@ -119,6 +134,9 @@ export type { VersionInfo } from './use-version';
 // API key hooks
 export { apiKeysKeys, useApiKeys, useCreateApiKey, useRevokeApiKey } from './use-api-keys';
 
+// Two-factor sign-in hooks
+export { useTwoFactorStatus, useConfirmTwoFactor, useDisableTwoFactor } from './use-two-factor';
+
 // Settings hooks
 export { useSettings, useUpdateSettings } from './use-settings';
 
@@ -132,7 +150,6 @@ export { useThemePreference } from './use-theme-preference';
 export { useMediaQuery } from './use-media-query';
 
 // Docs hooks
-export { docKeys, useDoc } from './use-docs';
 
 // Changelog hooks
 export { useChangelogUnseen, useChangelogContent, changelogKeys } from './use-changelog';
@@ -165,3 +182,5 @@ export {
   useIgnoreSmell,
   useRestoreSmell,
 } from './use-library-health';
+
+export { useHoursSynced } from './use-hours-synced';

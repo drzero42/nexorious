@@ -22,7 +22,8 @@
 //   - import: sources/nexorious/csv/run/review/resolve/skip.
 //   - export.
 //   - backup: list/create/rm/download/restore/schedule [set].
-//   - admin: user list/show/create/enable/disable/set-admin/passwd [--revoke-api-keys]/rm, and reset.
+//   - admin: user list/show/create/enable/disable/set-admin/passwd [--revoke-api-keys]/reset-2fa/rm,
+//     and reset.
 //   - config: get/set, and notify channel/sub/test-url/events.
 //   - mcp: config/serve.
 //   - doctor: library health (summary, --check, apply/ignore/restore/ignored).
@@ -39,6 +40,15 @@
 // (clientops.EditOne). `game stats` is a read-only wrapper over
 // GET /api/user-games/stats (CollectionStats): a sectioned table by default,
 // --json for the raw record, -q for just total_games.
+//
+// `game list` filters on Achievement progress with --has-achievements,
+// --achievements-missing-min/max (whole numbers from 0) and
+// --achievement-pct-min/max (0-100); each bound is inclusive, any of them
+// leaves out games without achievement counts, and the server refuses an
+// invalid one. --sort achievement_pct and --sort achievements_missing order
+// by it, games without it last either way. `game list` and `game show` print
+// each game's Achievement progress as unlocked/total ("-" for none), and
+// `game show` each Copy's counts; --json carries achievement_progress.
 //
 // `game filters` is read-only filter discovery (sectioned table, --json, or -q
 // flat values). Play and ownership statuses come from internal/enum
@@ -60,8 +70,8 @@
 // clientops.ResolveStorefront; there is no hardcoded list. `sync connect` builds a
 // per-storefront credential body, prompting for secrets without echo.
 //
-// `sync review` is the External game match review (match/skip) and runs only
-// on a TTY; off a TTY use `sync resolve` / `sync skip`. With
+// `sync review` walks the storefront's Unmatched games (match/skip) and runs
+// only on a TTY; off a TTY use `sync resolve` / `sync skip`. With
 // --only-this-edition, resolve and skip decide one edition alone (#1452): the
 // request goes to the edition's id (from the list entry's editions), never the
 // entry's. A title naming an entry with several editions, or several entries,
@@ -88,9 +98,9 @@
 //     resolveImportSource, like clientops.ResolveStorefront. nexorious and csv are not
 //     registry sources; they have their own endpoints.
 //   - `import review`/`resolve`/`skip` is the import Job item match review: it
-//     pages through every pending_review item and searches IGDB live, then
-//     calls /api/job-items/:id/resolve or /skip. It is separate from sync
-//     review.
+//     pages through every Unmatched item (status pending_review) and searches
+//     IGDB live, then calls /api/job-items/:id/resolve or /skip. It is
+//     separate from sync review.
 //
 // # export
 //

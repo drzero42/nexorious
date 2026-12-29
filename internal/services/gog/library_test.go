@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/services/gog"
@@ -147,5 +148,33 @@ func TestGetLibrary_MultiPage(t *testing.T) {
 	}
 	if len(entries) != 3 {
 		t.Fatalf("want 3 entries, got %d", len(entries))
+	}
+}
+
+// GOG lists goodies collections in the library as games (isGame true, a game
+// category); only the name tells them apart, so the entry is marked for the
+// sync to skip when IGDB has no match for it.
+func TestGetLibrary_MarksExtrasByName(t *testing.T) {
+	srv := makeProductsServer(t, [][]map[string]any{{
+		product(1001, "Spring Sale Goodies Collection #2", true, true, true),
+		product(1002, "Cyberpunk 2077", true, false, false),
+	}})
+	defer srv.Close()
+
+	var entries []storefrontadapter.ExternalGameEntry
+	err := gog.NewClientWithURLs(srv.URL, srv.URL).GetLibrary(context.Background(), "token", func(batch []storefrontadapter.ExternalGameEntry) error {
+		entries = append(entries, batch...)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	got := map[string]bool{}
+	for _, e := range entries {
+		got[e.Title] = e.NotAGame
+	}
+	want := map[string]bool{"Spring Sale Goodies Collection #2": true, "Cyberpunk 2077": false}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("NotAGame by title = %v, want %v", got, want)
 	}
 }

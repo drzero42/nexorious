@@ -20,6 +20,9 @@ import (
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
+// psnSource is the storefront slug this package logs as its source.
+const psnSource = "playstation-store"
+
 // ErrInvalidNPSSOToken is returned when authentication with the NPSSO token fails.
 var ErrInvalidNPSSOToken = errors.New("invalid npsso token")
 
@@ -37,7 +40,10 @@ type Client struct {
 	// signed-in user.
 	profileURL      string
 	graphqlPageSize int
-	limiter         *rate.Limiter
+	// entitlementPageSize is the page size of the entitlements API (its
+	// maximum is 500).
+	entitlementPageSize int
+	limiter             *rate.Limiter
 	// authFn overrides psnsdk authentication; used in tests only.
 	authFn func(ctx context.Context, npssoToken string) (string, error)
 }
@@ -45,11 +51,12 @@ type Client struct {
 // NewClient creates a new PSN client with production defaults.
 func NewClient() *Client {
 	return &Client{
-		httpClient:      &http.Client{Transport: observability.HTTPTransport()},
-		gamelistURL:     "https://m.np.playstation.com",
-		graphqlURL:      "https://web.np.playstation.com",
-		profileURL:      "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId",
-		graphqlPageSize: 200,
+		httpClient:          &http.Client{Transport: observability.HTTPTransport()},
+		gamelistURL:         "https://m.np.playstation.com",
+		graphqlURL:          "https://web.np.playstation.com",
+		profileURL:          "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId",
+		graphqlPageSize:     200,
+		entitlementPageSize: 500,
 		// 5 req/sec, matching internal/services/steam/client.go.
 		// docs/sync.md § PSN requires a conservative request delay
 		// between pages; PSN has no published rate ceiling.
@@ -70,7 +77,7 @@ func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (string,
 		// Sign-in itself succeeded, so the connect goes ahead without an
 		// online ID. The error never carries either token.
 		slog.WarnContext(ctx, "psn: profile read failed, connecting without an online ID",
-			logging.KeySource, "playstation-store",
+			logging.KeySource, psnSource,
 			logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
 		return "", nil
 	}
@@ -197,10 +204,14 @@ type purchasedGamesResponse struct {
 	Data struct {
 		PurchasedTitlesRetrieve *struct {
 			Games []struct {
-				TitleID             string `json:"titleId"`
-				Name                string `json:"name"`
-				Platform            string `json:"platform"`
-				SubscriptionService string `json:"subscriptionService"`
+				TitleID string `json:"titleId"`
+				// EntitlementID is the game entitlement that gives the
+				// account the title.
+				EntitlementID string `json:"entitlementId"`
+				Name          string `json:"name"`
+				Platform      string `json:"platform"`
+				Membership    string `json:"membership"`
+				IsActive      *bool  `json:"isActive"`
 			} `json:"games"`
 		} `json:"purchasedTitlesRetrieve"`
 	} `json:"data"`
@@ -208,13 +219,17 @@ type purchasedGamesResponse struct {
 
 const graphqlHash = "827a423f6a8ddca4107ac01395af2ec0eafd8396fc7fa204aaf9b7ed2eefa168"
 
-func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (map[string]storefrontadapter.ExternalGameEntry, error) {
+// fetchPurchasedGames reads the account's purchased titles, by title ID, and
+// the entitlement the list names for each. A title the list holds twice keeps
+// its last entry.
+func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (map[string]storefrontadapter.ExternalGameEntry, map[string]string, error) {
 	size := c.graphqlPageSize
 	result := make(map[string]storefrontadapter.ExternalGameEntry)
+	entitlements := make(map[string]string)
 
 	for start := 0; ; start += size {
 		if err := c.limiter.Wait(ctx); err != nil {
-			return nil, fmt.Errorf("psn: rate limiter wait: %w", err)
+			return nil, nil, fmt.Errorf("psn: rate limiter wait: %w", err)
 		}
 		variables := fmt.Sprintf(`{"platform":["ps4","ps5"],"size":%d,"start":%d,"sortBy":"ACTIVE_DATE","sortDirection":"desc"}`, size, start)
 		extensions := fmt.Sprintf(`{"persistedQuery":{"version":1,"sha256Hash":"%s"}}`, graphqlHash)
@@ -227,14 +242,14 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 		)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		if err != nil {
-			return nil, fmt.Errorf("psn: graphql request: %w", err)
+			return nil, nil, fmt.Errorf("psn: graphql request: %w", err)
 		}
 		req.Header.Set("Authorization", "Bearer "+accessToken)
 		req.Header.Set("Apollo-Require-Preflight", "true")
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			return nil, fmt.Errorf("psn: graphql fetch: %w", err)
+			return nil, nil, fmt.Errorf("psn: graphql fetch: %w", err)
 		}
 		defer func() { _ = resp.Body.Close() }()
 
@@ -245,16 +260,16 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 			slog.WarnContext(ctx, "psn: graphql non-200",
 				logging.KeyStatus, resp.StatusCode, "body_snippet", string(snippet),
 				logging.Cat(logging.CategoryExternalAPI))
-			return nil, fmt.Errorf("psn: graphql HTTP %d", resp.StatusCode)
+			return nil, nil, fmt.Errorf("psn: graphql HTTP %d", resp.StatusCode)
 		}
 
 		var body purchasedGamesResponse
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-			return nil, fmt.Errorf("psn: graphql decode: %w", err)
+			return nil, nil, fmt.Errorf("psn: graphql decode: %w", err)
 		}
 
 		if body.Data.PurchasedTitlesRetrieve == nil {
-			return nil, ErrPSNGraphQLSchemaChanged
+			return nil, nil, ErrPSNGraphQLSchemaChanged
 		}
 
 		games := body.Data.PurchasedTitlesRetrieve.Games
@@ -269,9 +284,14 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 				continue
 			}
 
+			// An inactive PS Plus title lapsed; an inactive bought one is a
+			// pre-order. A missing isActive counts as active (ADR 0020).
 			ownership := enum.OwnershipOwned
-			if g.SubscriptionService == "PS_PLUS" {
+			if g.Membership == "PS_PLUS" {
 				ownership = enum.OwnershipSubscription
+				if g.IsActive != nil && !*g.IsActive {
+					ownership = enum.OwnershipNoLongerOwned
+				}
 			}
 
 			result[g.TitleID] = storefrontadapter.ExternalGameEntry{
@@ -281,6 +301,7 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 				PlaytimeHours:   0,
 				OwnershipStatus: ownership,
 			}
+			entitlements[g.TitleID] = g.EntitlementID
 		}
 
 		slog.DebugContext(ctx, "psn: purchased games page fetched",
@@ -291,7 +312,7 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 		}
 	}
 
-	return result, nil
+	return result, entitlements, nil
 }
 
 // applyPlaytimeToOwned returns the user's library using the owned (purchased)
@@ -330,7 +351,7 @@ func (c *Client) Authenticate(ctx context.Context, npssoToken string) (string, e
 	}
 	if err := psnClient.AuthWithNPSSO(ctx, npssoToken); err != nil {
 		slog.WarnContext(ctx, "psn: sign-in refused",
-			logging.KeySource, "playstation-store",
+			logging.KeySource, psnSource,
 			logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
 		return "", ErrInvalidNPSSOToken
 	}
@@ -423,15 +444,61 @@ func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize in
 	slog.DebugContext(ctx, "psn: play history fetched", "count", len(played))
 
 	// ── Fetch purchased games ─────────────────────────────────────────────
-	purchased, err := c.fetchPurchasedGames(ctx, accessToken)
+	purchased, entitlementOf, err := c.fetchPurchasedGames(ctx, accessToken)
 	if err != nil {
 		return err // preserve ErrPSNGraphQLSchemaChanged unwrapped
 	}
 	slog.DebugContext(ctx, "psn: purchased games fetched", "count", len(purchased))
 
+	// ── What the game entitlements say of the titles ─────────────────────
+	// A title the store says is not a game is left out (#2100), and each
+	// other one gets the store's other names for the copy (#2131). Best
+	// effort, a platform at a time: without a platform's answer none of its
+	// titles is left out, so a content viewer stays Unmatched as before, and
+	// none of them gets the names.
+	games, err := c.fetchGameEntitlements(ctx, accessToken)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		slog.WarnContext(ctx, "psn: reading the game entitlements failed; that platform's titles are all kept and get no title or product names",
+			logging.KeySource, psnSource, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+	}
+	for id := range games.notGames {
+		delete(purchased, id)
+	}
+	for id, e := range purchased {
+		names, ok := games.names[entitlementOf[id]]
+		if !ok || (names.title == "" && names.product == "") {
+			continue
+		}
+		e.SourceMetadata = map[string]string{
+			storefrontadapter.MetaTitleName:   names.title,
+			storefrontadapter.MetaProductName: names.product,
+		}
+		purchased[id] = e
+	}
+
 	// ── Owned set is authoritative; play history only enriches playtime ───
 	all := applyPlaytimeToOwned(purchased, played)
+	for i := range all {
+		all[i].NotAGame = storefrontadapter.NotAGameByName(all[i].Title)
+	}
 	slog.DebugContext(ctx, "psn: library fetch complete", "total_titles", len(all))
+
+	// ── Trophy progress; a title without it is sent with nil counts ──────
+	titleIDs := make([]string, len(all))
+	for i, e := range all {
+		titleIDs[i] = e.ExternalID
+	}
+	trophies := c.fetchTrophyCounts(ctx, accessToken, titleIDs)
+	for i := range all {
+		if t, ok := trophies[all[i].ExternalID]; ok {
+			all[i].AchievementsUnlocked = &t.earned
+			all[i].AchievementsTotal = &t.defined
+		}
+	}
+	slog.DebugContext(ctx, "psn: trophy progress fetched", "titles_with_trophies", len(trophies))
 
 	// ── Dispatch in batches ───────────────────────────────────────────────
 	for i := 0; i < len(all); i += batchSize {

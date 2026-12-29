@@ -8,12 +8,38 @@ docs, and the source of the projects named below. Nothing was tried against a re
 RetroAchievements, the other source the issue asks for, is independent of this one and has its
 own note: [RetroAchievements](retroachievements.md).
 
+**Corrections, 2026-12-16.** Checks against itch.io with the shared app and a second account
+([#1954](https://github.com/drzero42/nexorious/issues/1954)) settled or corrected the following.
+Where the text below disagrees, these hold:
+
+- **Free games.** A free (pay-what-you-want) game gives a key only when the user pays
+  something; skipping payment gives none. A paid game at 100% off gives a key when claimed.
+- **The empty page** is `"owned_keys": {}`, an empty object, and that is also the answer for
+  an empty library. go-itchio decodes it as an empty list.
+- **A dead token** answers `403 {"errors":["invalid key"]}`, not 401. A missing scope also
+  answers 403.
+- **The credential (Q1)** is an OAuth token from one shared Nexorious OAuth app, with the scopes
+  `profile:owned` and `profile:me`, the PKCE code flow and the out-of-band redirect. A second
+  approval returns the same token with the wider scope; disconnecting does not revoke it
+  ([ADR 0017](../adr/0017-one-shared-itch-io-oauth-app.md)).
+- **The client (Q5)** is go-itchio, on our traced `http.Client`.
+- Bundles (Q2): only claimed games. Non-games (Q3): only `classification` `game`. Platforms
+  (Q4): a game of `type` `html` gets a new Web browser platform; one with no platform gets
+  PC (Windows).
+
+**Store IDs, 2026-12-25.** IGDB's store records for itch.io were read with real credentials
+for [#2126](https://github.com/drzero42/nexorious/issues/2126), and itch.io games are now
+looked up in them. This settles open question 5 and replaces what
+[Matching to IGDB](#matching-to-igdb) said was unknown; the findings are in
+[IGDB's itch.io records](#igdbs-itchio-records-2026-12-25).
+
 Markers used below:
 
 - **[doc]**: stated in itch.io's or IGDB's own documentation or terms.
 - **[code]**: verified by reading the source at the linked commit.
 - **[reported]**: stated by another project or a search result, not checked here.
 - **[inferred]**: my conclusion, not stated in any source.
+- **[measured]**: read from IGDB's API on the date given.
 
 Pinned commits: itchio/go-itchio `e8e075062c41`, itchio/butler `92d7dd6bad8d`, lutris/lutris
 `6269f65b95f1`, JosefNemec/PlayniteExtensions `886468f65724`.
@@ -122,7 +148,8 @@ Claims in the issue that turned out wrong or partly wrong:
 - **Lutris** notes in a comment that the last page can come back as `{}` rather than an empty
   list **[code]**
   ([itchio.py](https://github.com/lutris/lutris/blob/6269f65b95f169d0ca6df1cbabca447267fcba7d/lutris/services/itchio.py#L293-L313)).
-  A decoder should accept both **[inferred]**.
+  A decoder should accept both **[inferred]**. *Corrected:* the empty page is
+  `"owned_keys": {}` (checked 2026-12-16).
 
 ## What owned-keys misses
 
@@ -146,7 +173,8 @@ Claims in the issue that turned out wrong or partly wrong:
   will not own a game just by downloading it for free" **[doc]**
   ([Download keys](https://itch.io/docs/creators/download-keys)).
   - A free game the user paid $0 or more for through the purchase dialog does get a key
-    **[doc]**.
+    **[doc]**. *Corrected:* only when the user pays something; skipping payment gives none.
+    A paid game at 100% off gives a key when claimed.
   - Lutris also reads the user's collections for this reason, and uses only a collection named
     "lutris" when one exists **[code]**
     ([itchio.py](https://github.com/lutris/lutris/blob/6269f65b95f169d0ca6df1cbabca447267fcba7d/lutris/services/itchio.py#L419-L440)).
@@ -178,18 +206,38 @@ Claims in the issue that turned out wrong or partly wrong:
 - IGDB's `external_games` has `external_game_source`, `uid`, `url` and `game`. The deprecated
   `category` enum lists `itch_io = 30` **[doc]**
   ([IGDB external game](https://api-docs.igdb.com/#external-game)).
-- What IGDB stores as the `uid` for itch.io (the numeric game id, a URL or a slug) is not
-  documented. Without IGDB credentials it could not be checked. Coverage is likely thin,
-  since most itch.io games are small and absent from IGDB **[inferred]**.
-- Nexorious matches a sync's External games by title only. `SearchGames` with the game's IGDB
-  platform ids, then the shared `matching.Decide` gate **[code]**
-  ([internal/worker/tasks/sync.go:517-523](../../internal/worker/tasks/sync.go)).
-  The IGDB client has no `external_games` lookup today **[code]**
-  ([internal/services/igdb/igdb.go](../../internal/services/igdb/igdb.go)).
-  - So the issue's "matched to IGDB the same way other storefronts are" holds: title search
-    works unchanged.
-  - Matching by itch.io id would be new work, useful only once the `uid` format is known
-    **[inferred]**.
+- What IGDB stores as the `uid` for itch.io was not documented and could not be checked
+  without IGDB credentials when this was written. It is itch.io's numeric game id: see
+  [IGDB's itch.io records](#igdbs-itchio-records-2026-12-25).
+- When this was written Nexorious matched a sync's External games by title only, and the IGDB
+  client had no `external_games` lookup. Both changed with
+  [#2121](https://github.com/drzero42/nexorious/issues/2121); since #2126 an itch.io game is
+  looked up by its id before the title search.
+
+### IGDB's itch.io records (2026-12-25)
+
+All of IGDB's source 30 ("Itchio") records were read
+(`fields uid,url,game,game.game_type; where external_game_source = 30`) **[measured]**:
+
+- **Count:** 25,021 records.
+- **`uid`:** itch.io's numeric game id in every record, the id `owned-keys` gives a game and
+  the adapter stores as the External id **[code]**
+  ([internal/services/itchio/client.go](../../internal/services/itchio/client.go)).
+- **`url`:** every record has one, the game's page (`https://<developer>.itch.io/<game>`).
+- **One game each:** every record names a game, the 25,021 uids are distinct, and no uid names
+  two games. So a uid found here always names exactly one IGDB game.
+- **Game types:** 24,658 are main games; the largest of the rest are remakes (62), expanded
+  games (56), bundles (54), ports (41), remasters (39) and mods (37).
+
+So the adapter sends the game id as the Store ID, and a sync matches an undecided game to the
+game its id names before precedent and the title search. itch.io's Store IDs are not loose:
+one id is one game's page.
+
+Not measured: how much of a real library the records cover. 25,021 records is a small part of
+itch.io's catalog, so most games of a library with many small or jam games will still name no
+game and go on to the title search **[inferred]**. With a connected library,
+`SELECT store_id_result, count(*) FROM external_games WHERE storefront = 'itch-io' GROUP BY 1`
+after a sync gives the share.
 
 ## Prior art
 
@@ -268,7 +316,8 @@ wraps them.
   - Title from the game; Ownership status owned.
   - Platforms from the `traits`.
   - No playtime and no achievements.
-  - A 401 maps to `ErrCredentials` **[inferred]**.
+  - A 401 maps to `ErrCredentials` **[inferred]**. *Corrected:* a dead token answers 403, and
+    any 403 maps to `ErrCredentials`.
 - **Defaults to decide.** An entry with no platform trait (an HTML5 game or a ROM) becomes PC
   (Windows) by the sync's default **[code]**
   ([internal/worker/tasks/sync.go:194-201](../../internal/worker/tasks/sync.go)). Whether that
@@ -306,8 +355,9 @@ The issue reporter offered to test against their own accounts. These would answe
    game downloaded without the dialog appear (expected: no)?
 3. What does the last page look like: `{"owned_keys":[]}` or `{}`?
 4. Does any owned game carry a `p_android` trait?
-5. With an IGDB client: `fields uid,url,game,name; where external_game_source = 30; limit 20;`
-   on `external_games`. Is the `uid` itch.io's numeric game id?
+5. ~~With an IGDB client: `fields uid,url,game,name; where external_game_source = 30; limit 20;`
+   on `external_games`. Is the `uid` itch.io's numeric game id?~~ Answered 2026-12-25: yes
+   (see [IGDB's itch.io records](#igdbs-itchio-records-2026-12-25)).
 6. Of their itch.io games, how many does a plain IGDB title search find?
 
 ## Sources

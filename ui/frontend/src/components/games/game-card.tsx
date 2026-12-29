@@ -4,18 +4,17 @@ import type { UserGame } from '@/types';
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Timer, Gamepad2, Trophy, Heart } from 'lucide-react';
+import { Timer, Gamepad2, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  ttbTimes,
-  formatIgdbRating,
-  formatHoursPlayed,
-  getCoverUrl,
-  bestAchievementProgress,
-} from '@/lib/game-utils';
+import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
 import { StatusLabel } from '@/components/games/status-label';
+import { AchievementCount } from '@/components/games/achievement-progress';
 import { statusColor } from '@/lib/play-status';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
+import { PoolIndicator } from '@/components/games/pool-indicator';
+import { DlcBadge } from '@/components/games/dlc-badge';
+import { WishlistPrice } from '@/components/price-tracking/wishlist-price';
+import { VersionsBadge } from '@/components/games/versions-badge';
 
 // Decorative glyphs, not text: kept out of the catalog.
 const FILLED_STAR = '\u2605';
@@ -41,6 +40,11 @@ export interface GameCardProps {
    * wishlisted-unowned members among owned games.
    */
   hideWishlistBadge?: boolean;
+  /**
+   * Suppress the pool icon. Set on a pool's own page, which already shows each
+   * game's place, and on the dashboard.
+   */
+  hidePools?: boolean;
 }
 
 export function GameCard({
@@ -53,19 +57,28 @@ export function GameCard({
   preview,
   className,
   hideWishlistBadge,
+  hidePools,
 }: GameCardProps) {
   const { t } = useTranslation('games');
   const coverUrl = getCoverUrl(game);
-  const achievements = bestAchievementProgress(game.platforms);
+  const achievements = game.achievement_progress;
   const ttb = ttbTimes(game.game);
   const title = game.game?.title ?? t('unknownGame');
   const showWishlisted = game.is_wishlisted && !hideWishlistBadge;
+  const pools = hidePools ? undefined : game.pools;
+  const hasPlatforms = game.platforms && game.platforms.length > 0;
 
   // The title is the tile's link to the game; its ::after stretches over the
   // whole tile so a click anywhere opens the game. The checkbox, the handle and
   // the action row sit above it (z-10) as its siblings, never inside it.
   return (
-    <div className={cn('group relative flex min-w-0 flex-col gap-2 cursor-pointer', className)}>
+    <div
+      data-user-game-id={game.id}
+      className={cn(
+        'group relative flex min-w-0 scroll-m-4 flex-col gap-2 cursor-pointer',
+        className,
+      )}
+    >
       {/* Cover, with the play-status spine on its left edge */}
       <div
         className={cn(
@@ -135,6 +148,7 @@ export function GameCard({
             <Link
               to="/games/$id"
               params={{ id: game.id }}
+              data-list-link
               aria-label={game.is_loved ? t('card.favouriteName', { title }) : undefined}
               onClick={() => {
                 if (gameReturn) setGameReturn(gameReturn);
@@ -145,23 +159,35 @@ export function GameCard({
             </Link>
           )}
         </h3>
-        {game.platforms && game.platforms.length > 0 && (
-          <div className="relative z-10 w-fit">
-            <PlatformIconList platforms={game.platforms} size="sm" showTooltips />
+        {(hasPlatforms || (pools && pools.length > 0)) && (
+          // The row spans the card, so it lets clicks through to the title link
+          // except on its icons; the pool icon sits apart from the platforms.
+          <div className="pointer-events-none relative z-10 flex items-center gap-1">
+            {hasPlatforms && (
+              <PlatformIconList
+                platforms={game.platforms}
+                size="sm"
+                showTooltips
+                className="pointer-events-auto"
+              />
+            )}
+            <PoolIndicator pools={pools} align="end" className="pointer-events-auto ml-auto" />
           </div>
         )}
 
         {/* Meta row 1: status (or the wishlist marker) and hours */}
         <div className="flex items-center justify-between gap-2 text-body-sm text-muted-foreground tabular-nums">
-          {game.is_wishlisted ? (
-            showWishlisted ? (
-              <span className="font-medium text-foreground">{t('card.wishlisted')}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <DlcBadge gameType={game.game?.igdb_game_type} />
+            <VersionsBadge count={game.versions_owned} />
+            {game.is_wishlisted ? (
+              showWishlisted && (
+                <span className="font-medium text-foreground">{t('card.wishlisted')}</span>
+              )
             ) : (
-              <span />
-            )
-          ) : (
-            <StatusLabel status={game.play_status} className="min-w-0 truncate" />
-          )}
+              <StatusLabel status={game.play_status} className="min-w-0 truncate" />
+            )}
+          </span>
           <span className="shrink-0">{formatHoursPlayed(game.hours_played)}</span>
         </div>
 
@@ -194,15 +220,10 @@ export function GameCard({
               <span>{t('ttb', ttb)}</span>
             </span>
           )}
-          {achievements && (
-            <span className="flex items-center gap-1">
-              <Trophy className="h-3 w-3" aria-hidden="true" />
-              <span>
-                {achievements.unlocked}/{achievements.total}
-              </span>
-            </span>
-          )}
+          {achievements && <AchievementCount progress={achievements} />}
         </div>
+
+        {game.price_summary && <WishlistPrice summary={game.price_summary} />}
 
         {/* Actions slot (e.g. promote / remove buttons) */}
         {actionsSlot && <div className="relative z-10 pt-1">{actionsSlot}</div>}

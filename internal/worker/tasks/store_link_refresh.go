@@ -39,10 +39,17 @@ type StoreLinkRefreshDispatchArgs struct {
 	JobID string `json:"job_id,omitempty"`
 }
 
+// QueueStoreLinkRefresh is the River queue of the store-link refresh's dispatch
+// and items, with one worker (registered in cmd/nexorious/serve.go). On the
+// default queue a refresh waited behind every metadata fetch a sync queued,
+// and a PlayStation lookup, one title at a time, held a worker the sync's
+// matching needed.
+const QueueStoreLinkRefresh = "store_link_refresh"
+
 func (StoreLinkRefreshDispatchArgs) Kind() string { return "store_link_refresh_dispatch" }
 
 func (StoreLinkRefreshDispatchArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{MaxAttempts: 5, Priority: 3}
+	return river.InsertOpts{MaxAttempts: 5, Priority: 3, Queue: QueueStoreLinkRefresh}
 }
 
 type StoreLinkRefreshDispatchWorker struct {
@@ -179,7 +186,7 @@ type StoreLinkRefreshItemArgs struct {
 func (StoreLinkRefreshItemArgs) Kind() string { return "store_link_refresh_item" }
 
 func (StoreLinkRefreshItemArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{MaxAttempts: 5, Priority: 3}
+	return river.InsertOpts{MaxAttempts: 5, Priority: 3, Queue: QueueStoreLinkRefresh}
 }
 
 type StoreLinkRefreshItemWorker struct {

@@ -6,7 +6,8 @@
 // River's too with WithRiver. Start gives a bare container for packages that
 // test migrations, connections or roles themselves, and Connect opens a handle
 // on one of its databases. The PostgreSQL image is named here and nowhere else
-// in the Go code.
+// in the Go code. Under the crossversion build tag, StartOldest starts a second
+// image, of the oldest PostgreSQL version Nexorious runs on.
 //
 // A package's TestMain hands its setup to Main, which opens the database,
 // runs the setup, runs the tests, closes the database and exits:
@@ -24,8 +25,8 @@
 // test sends, through the QueryLog it returns.
 //
 // Only test code may import this package; its guard test fails otherwise.
-// Each package keeps its own truncateAllTables, because each truncates the
-// tables it writes.
+// Each package keeps its own truncateAllTables, because each empties the
+// tables it writes; it empties them with Empty.
 package testdb
 
 import (
@@ -52,9 +53,12 @@ import (
 	"github.com/drzero42/nexorious/internal/db/migrations"
 )
 
-// image is the PostgreSQL image every test container runs. CI pulls and caches
-// the same image in .github/actions/go-pg-setup/action.yaml, so a change here
-// belongs there too.
+// image is the PostgreSQL image every test container runs. CI's
+// .github/actions/go-pg-setup/action.yaml reads it from this line, then pulls
+// and caches it. Renovate updates it through the comment below, which must stay
+// right above the line.
+//
+// renovate: datasource=docker depName=postgres
 const image = "postgres:19-alpine"
 
 type containerOptions struct {
@@ -96,6 +100,10 @@ func Start(ctx context.Context, opts ...ContainerOption) (*Container, error) {
 	for _, opt := range opts {
 		opt(&o)
 	}
+	return start(ctx, image, o)
+}
+
+func start(ctx context.Context, image string, o containerOptions) (*Container, error) {
 	ctr, err := tcpostgres.Run(ctx, image,
 		tcpostgres.WithDatabase(o.database),
 		tcpostgres.WithUsername(o.user),

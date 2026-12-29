@@ -16,7 +16,7 @@ let
   # The shared, opt-in observability stack (dev/otel.sh). Its Grafana is on
   # 4000, outside both instance port ranges (8000-8899, 3000-3899).
   # renovate: datasource=docker depName=docker.io/grafana/otel-lgtm
-  otelLgtmImage = "docker.io/grafana/otel-lgtm:0.43.0";
+  otelLgtmImage = "docker.io/grafana/otel-lgtm:0.44.0";
 in
 {
   # https://devenv.sh/basics/
@@ -24,6 +24,10 @@ in
     ENABLE_LSP_TOOL = 0; # Disable LSP for Claude Code
     CGO_ENABLED = 0;
     DB_ENCRYPTION_KEY = "dev-only-insecure-db-key-do-not-use-in-production";
+    # The dev instance serves plain http, and a browser keeps a Secure cookie
+    # over http only on localhost; without this a login from another device on
+    # the LAN (a phone) silently fails.
+    SESSION_COOKIE_SECURE = "false";
     # Bun's pgdriver doesn't read PGHOST/PGUSER like libpq, so the DSN names the
     # socket. The instance connects as the unprivileged app role, as production
     # does; the dev:db-role task makes it the owner of the database.
@@ -34,7 +38,6 @@ in
     # Read by ui/frontend/vite.config.ts: Vite proxies the API to this worktree's server.
     API_TARGET = "http://localhost:${toString config.processes.nexorious.ports.http.value}";
     OTEL_LGTM_IMAGE = otelLgtmImage;
-    LEGENDARY_WORK_DIR = "${root}/.legendary-work";
   };
 
   # https://devenv.sh/packages/
@@ -45,7 +48,6 @@ in
     golangci-lint
     imagemagick
     jq
-    legendary-gl
     librsvg
     (callPackage ./nix/nile-patched.nix { })
     nodejs_26

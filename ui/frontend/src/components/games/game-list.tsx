@@ -13,11 +13,17 @@ import type { UserGame } from '@/types';
 import { Link } from '@tanstack/react-router';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
 import { cn } from '@/lib/utils';
-import { Timer } from 'lucide-react';
+import { ArrowDown, ArrowUp, Timer } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import type { SortField, SortOrder } from '@/lib/sort-options';
+import { AchievementCount } from '@/components/games/achievement-progress';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks';
 import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
 import { StatusLabel } from '@/components/games/status-label';
+import { PoolIndicator } from '@/components/games/pool-indicator';
+import { DlcBadge } from '@/components/games/dlc-badge';
+import { VersionsBadge } from '@/components/games/versions-badge';
 
 // Below this width the data-dense table overflows the viewport, so we render a
 // stacked card layout instead. `lg` (not `md`) because the sidebar reappears at
@@ -27,8 +33,18 @@ const COMPACT_QUERY = '(max-width: 1023px)';
 // Decorative glyphs, not text: kept out of the catalog.
 const FILLED_STAR = '\u2605';
 
+/** The list's sort, for the column headers that sort it. */
+interface GameListSort {
+  sortBy: SortField;
+  sortOrder: SortOrder;
+  onSortByChange: (sortBy: SortField) => void;
+  onSortOrderToggle: () => void;
+}
+
 export interface GameListProps {
   games: UserGame[];
+  /** Without it, no header sorts the list. */
+  sort?: GameListSort;
   isLoading?: boolean;
   selectedIds?: Set<string>;
   onSelectGame?: (id: string) => void;
@@ -55,6 +71,7 @@ function GameTitleLink({
     <Link
       to="/games/$id"
       params={{ id: game.id }}
+      data-list-link
       onClick={() => {
         if (gameReturn) setGameReturn(gameReturn);
       }}
@@ -137,6 +154,9 @@ function TableSkeleton({ withSelection }: { withSelection: boolean }) {
             <Skeleton className="h-4 w-12" />
           </TableCell>
           <TableCell>
+            <Skeleton className="h-4 w-12" />
+          </TableCell>
+          <TableCell>
             <Skeleton className="h-4 w-20" />
           </TableCell>
           <TableCell>
@@ -178,6 +198,7 @@ function GameStatRow({ game }: { game: UserGame }) {
         <Timer className="h-3 w-3" />
         {formatHoursPlayed(game.hours_played)}
       </span>
+      {game.achievement_progress && <AchievementCount progress={game.achievement_progress} />}
       {game.personal_rating ? (
         <span className="flex items-center gap-1">
           <span className="text-star" aria-hidden="true">
@@ -205,8 +226,9 @@ function GameCard({
 }) {
   return (
     <div
+      data-user-game-id={game.id}
       className={cn(
-        'relative flex gap-3 rounded-lg border bg-card p-3 cursor-pointer transition-colors hover:bg-accent has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
+        'relative flex scroll-m-4 gap-3 rounded-lg border bg-card p-3 cursor-pointer transition-colors hover:bg-accent has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
         isSelected && 'border-primary bg-accent',
       )}
     >
@@ -222,8 +244,11 @@ function GameCard({
           {game.is_loved && <LovedMark />}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <DlcBadge gameType={game.game?.igdb_game_type} />
+          <VersionsBadge count={game.versions_owned} />
           <StatusLabel status={game.play_status} variant="chip" />
           <PlatformIconList platforms={game.platforms ?? []} size="sm" showLabels />
+          <PoolIndicator pools={game.pools} />
         </div>
         <GameStatRow game={game} />
       </div>
@@ -247,7 +272,46 @@ function GameCardList({ games, selectedIds, onSelectGame, gameReturn }: GameList
   );
 }
 
-function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: GameListProps) {
+/**
+ * The Achievements column's header. With the list's sort it sorts by
+ * percentage unlocked, nearest 100% first; clicked again, it turns the order.
+ */
+function AchievementsHead({ sort }: { sort?: GameListSort }) {
+  const { t } = useTranslation('games');
+  const label = t('list.column.achievements');
+  if (!sort) return <TableHead className="w-28 text-right">{label}</TableHead>;
+  const active = sort.sortBy === 'achievement_pct';
+  return (
+    <TableHead
+      className="w-28 text-right"
+      aria-sort={active ? (sort.sortOrder === 'asc' ? 'ascending' : 'descending') : undefined}
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-mr-3 gap-1"
+        onClick={() => (active ? sort.onSortOrderToggle() : sort.onSortByChange('achievement_pct'))}
+      >
+        {label}
+        {active &&
+          (sort.sortOrder === 'asc' ? (
+            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+          ))}
+      </Button>
+    </TableHead>
+  );
+}
+
+function GameTable({
+  games,
+  isLoading,
+  selectedIds,
+  onSelectGame,
+  gameReturn,
+  sort,
+}: GameListProps) {
   const { t } = useTranslation('games');
   return (
     <Table>
@@ -259,6 +323,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
           <TableHead className="w-32">{t('list.column.status')}</TableHead>
           <TableHead className="w-36">{t('list.column.platforms')}</TableHead>
           <TableHead className="w-20 text-right">{t('list.column.hours')}</TableHead>
+          <AchievementsHead sort={sort} />
           <TableHead className="w-36 text-right">{t('list.column.timeToBeat')}</TableHead>
           <TableHead className="w-20 text-right">{t('list.column.rating')}</TableHead>
           <TableHead className="w-20 text-right">{t('list.column.igdb')}</TableHead>
@@ -275,8 +340,9 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
             return (
               <TableRow
                 key={game.id}
+                data-user-game-id={game.id}
                 className={cn(
-                  'relative cursor-pointer has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring',
+                  'relative scroll-m-4 cursor-pointer has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring',
                   isSelected && 'bg-accent',
                 )}
               >
@@ -291,7 +357,10 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <GameTitleLink game={game} gameReturn={gameReturn} className="max-w-xs" />
+                    <DlcBadge gameType={game.game?.igdb_game_type} />
+                    <VersionsBadge count={game.versions_owned} />
                     {game.is_loved && <LovedMark />}
+                    <PoolIndicator pools={game.pools} />
                   </div>
                 </TableCell>
                 <TableCell>
@@ -302,6 +371,13 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatHoursPlayed(game.hours_played)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {game.achievement_progress ? (
+                    <AchievementCount progress={game.achievement_progress} showTrophy={false} />
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </TableCell>
                 <TableCell className="text-right tabular-nums whitespace-nowrap text-body-sm text-muted-foreground">
                   {ttb ? t('ttb', ttb) : '—'}
@@ -336,6 +412,7 @@ export function GameList({
   selectedIds,
   onSelectGame,
   gameReturn,
+  sort,
 }: GameListProps) {
   const { t } = useTranslation('games');
   const isCompact = useMediaQuery(COMPACT_QUERY);
@@ -370,6 +447,7 @@ export function GameList({
       selectedIds={selectedIds}
       onSelectGame={onSelectGame}
       gameReturn={gameReturn}
+      sort={sort}
     />
   );
 }

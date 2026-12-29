@@ -129,8 +129,8 @@ function results(/** @type {Record<string, unknown>[]} */ received) {
  * @param {string} [url] the sender's URL, the approval window's by default
  */
 function fromApprovalWindow(browser, message, url) {
-  const window = browser.windows.list.at(-1);
-  const senderUrl = url ?? window?.url ?? "";
+  const surface = browser.windows?.list.at(-1) ?? approvalTab(browser);
+  const senderUrl = url ?? surface?.url ?? "";
   const handoff = Number(new URL(senderUrl).searchParams.get("handoff"));
   return new Promise((resolve) => {
     // The answer is copied out of the scripts' realm, so it compares with plain objects.
@@ -148,7 +148,7 @@ async function approve(browser) {
 
 /** The Storefront tab the Handoff opened. */
 function storefrontTab(/** @type {ReturnType<typeof createFakeBrowser>} */ browser) {
-  return browser.tabs.list.find((tab) => tab.id >= 100);
+  return browser.tabs.list.find((tab) => tab.id >= 100 && !tab.url.startsWith("moz-extension:"));
 }
 
 test("a full Handoff: approval, the Storefront tab, a value after a cookie change, the tab closed and the value handed back", async () => {
@@ -445,7 +445,7 @@ test("a Handoff from a Firefox container tab opens the Storefront tab in that co
 
 test("a Storefront without a rule, or a request the rule refuses, fails without opening anything", async () => {
   const { browser, rule } = await setUp();
-  const unknown = await requestHandoff(browser, { storefront: "steam" });
+  const unknown = await requestHandoff(browser, { storefront: "no-such-store" });
   assert.deepEqual(results(unknown.received), [{ type: "result", error: "failed" }]);
 
   rule.startUrl = () => null;
@@ -484,14 +484,61 @@ test("no sign-in value reaches a log call", async () => {
   assert.ok(JSON.stringify(logged).includes("29 characters"));
 });
 
-test("in a browser without windows (Firefox for Android) the background still loads, and a Handoff fails without opening anything", async () => {
-  const { browser } = await setUp({ windows: false });
+/** The approval tab a Handoff opened in a browser without windows. */
+function approvalTab(/** @type {ReturnType<typeof createFakeBrowser>} */ browser) {
+  return browser.tabs.list.find((tab) => tab.url.startsWith("moz-extension://helper/approval.html"));
+}
+
+test("in a browser without windows (Firefox for Android) the approval page opens as a tab, and Allow completes the Handoff", async () => {
+  const { browser, rule } = await setUp({ windows: false });
   const { received } = await requestHandoff(browser);
 
-  assert.deepEqual(results(received), [{ type: "result", error: "failed" }]);
-  assert.deepEqual(browser.tabs.created, []);
-  const next = await requestHandoff(browser);
-  assert.deepEqual(results(next.received), [{ type: "result", error: "failed" }], "the helper is not left busy");
+  assert.deepEqual(browser.tabs.created, [{ url: "moz-extension://helper/approval.html?handoff=1", active: true }]);
+  assert.deepEqual(
+    await fromApprovalWindow(browser, { type: "approval-details" }),
+    { storefront: "Test Store", origin: NEXORIOUS, hosts: STORE_HOSTS, needsPermission: false },
+  );
+
+  await approve(browser);
+  assert.equal(approvalTab(browser), undefined, "the approval tab closes");
+  assert.deepEqual(browser.tabs.created.at(-1), { url: "about:blank", active: true }, "no window to open the Storefront tab in");
+  assert.deepEqual(received, [{ type: "progress", state: "waiting" }], "closing the approval tab does not decline");
+
+  rule.answer = { value: "session=s3cret" };
+  browser.cookies.onChanged.dispatch({ cookie: { name: "session", domain: "store.example", storeId: "0" }, removed: false });
+  await settle();
+
+  assert.equal(storefrontTab(browser), undefined, "the Storefront tab is closed");
+  assert.deepEqual(browser.tabs.updated.at(-1), { tabId: 1, properties: { active: true } });
+  assert.deepEqual(results(received), [{ type: "result", value: "session=s3cret" }]);
+});
+
+test("without windows, the user declines with Deny or by closing the approval tab, and nothing else opens", async () => {
+  for (const decline of ["button", "close"]) {
+    const { browser } = await setUp({ windows: false });
+    const { received } = await requestHandoff(browser);
+
+    if (decline === "button") await fromApprovalWindow(browser, { type: "approval-answer", allowed: false });
+    else await browser.tabs.remove(/** @type {number} */ (approvalTab(browser)?.id));
+    await settle();
+
+    assert.deepEqual(results(received), [{ type: "result", error: "declined" }], decline);
+    assert.equal(approvalTab(browser), undefined, decline);
+    assert.equal(browser.tabs.created.length, 1, `${decline}: only the approval tab opened`);
+    const next = await requestHandoff(browser);
+    assert.equal(results(next.received).length, 0, `${decline}: the helper is not left busy`);
+  }
+});
+
+test("without windows, the page cancelling while the user decides closes the approval tab and answers cancelled once", async () => {
+  const { browser } = await setUp({ windows: false });
+  const { port, received } = await requestHandoff(browser);
+
+  port.postMessage({ type: "cancel" });
+  await settle();
+
+  assert.deepEqual(results(received), [{ type: "result", error: "cancelled" }]);
+  assert.equal(approvalTab(browser), undefined);
 });
 
 test("a requesting tab moved to another window during approval gets the Storefront tab and the focus there", async () => {
@@ -650,4 +697,53 @@ test("Epic in Firefox, starting signed out: the tab is sent to sign in once, and
   assert.deepEqual(results(received), [{ type: "result", value: "EPIC-SECRET-CODE" }]);
   assert.equal(browser.tabs.updated.filter(({ properties }) => properties.url === login).length, 1, "sent to sign in once");
   assert.ok(!JSON.stringify(logged).includes("EPIC-SECRET-CODE"));
+});
+
+/**
+ * A Steam Handoff whose tab has arrived on the rule's start page, with a
+ * refresh cookie in the browser.
+ */
+async function setUpSteamHandoff() {
+  const context = await setUp();
+  const { browser } = context;
+  browser.permissions.granted.add("https://login.steampowered.com/*");
+  const cookie = { name: "steamRefresh_steam", value: "old-t0ken", domain: "login.steampowered.com" };
+  browser.cookies.jar.push(cookie);
+  const { received } = await requestHandoff(browser, { storefront: "steam" });
+  await approve(browser);
+  const tab = /** @type {NonNullable<ReturnType<typeof storefrontTab>>} */ (storefrontTab(browser));
+  /** The tab arrives on a page; undefined is one the helper may not read. */
+  const arrive = async (/** @type {string | undefined} */ url) => {
+    /** @type {{ url?: string }} */ (tab).url = url;
+    browser.tabs.onUpdated.dispatch(tab.id, { status: "complete" }, tab);
+    await settle();
+  };
+  await arrive("https://login.steampowered.com/favicon.ico");
+  assert.match(String(browser.tabs.updated.at(-1)?.properties.url), /^https:\/\/login\.steampowered\.com\/jwt\/refresh\?/);
+  assert.deepEqual(results(received), [], "nothing before Steam has checked the cookie");
+  return { ...context, received, cookie, arrive };
+}
+
+test("a Steam Handoff hands over the cookie of a user who is signed in, once Steam has kept it", async () => {
+  const { received, arrive, logged } = await setUpSteamHandoff();
+  await arrive(undefined);
+  assert.deepEqual(results(received), [{ type: "result", value: "old-t0ken" }]);
+  assert.ok(!JSON.stringify(logged).includes("old-t0ken"), "the value is never logged");
+});
+
+test("a Steam Handoff never hands over a cookie Steam has ended, and waits for the one a new sign-in sets", async () => {
+  const { browser, clock, received, cookie, arrive } = await setUpSteamHandoff();
+  // Steam deletes the ended cookie as it answers, before the tab leaves.
+  browser.cookies.jar.length = 0;
+  browser.cookies.onChanged.dispatch({ cookie: { ...cookie, storeId: "0" }, removed: true });
+  await settle();
+  await arrive(undefined);
+  clock.tick();
+  await settle();
+  assert.deepEqual(results(received), []);
+
+  browser.cookies.jar.push({ ...cookie, value: "new-t0ken" });
+  browser.cookies.onChanged.dispatch({ cookie: { ...cookie, storeId: "0" }, removed: false });
+  await settle();
+  assert.deepEqual(results(received), [{ type: "result", value: "new-t0ken" }]);
 });

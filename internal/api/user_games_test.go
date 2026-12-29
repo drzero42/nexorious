@@ -539,6 +539,47 @@ func TestHandleGetUserGame_StoreURL(t *testing.T) {
 	}
 }
 
+// An Epic platform row whose external game has no store link gets a Store
+// search link on that game's own title, not the IGDB title (#2009).
+func TestHandleGetUserGame_StoreSearchURL(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEcho(t, testDB, cfg)
+	userID, token := loginNewUser(t, e, "store-search-url", false)
+	gameID := insertTestGame(t, testDB, "Vampire Survivors (IGDB)")
+	insertTestUserGame(t, testDB, "ug-ssurl-1", userID, int(gameID))
+
+	egID := "eg-ssurl-epic"
+	egtest.Insert(t, testDB, egtest.Game{ID: egID, UserID: userID, Storefront: "epic-games-store", ExternalID: "vs", Title: "Vampire Survivors"})
+	_, err := testDB.ExecContext(context.Background(),
+		`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, external_game_id)
+		 VALUES ('ugp-ssurl-1', 'ug-ssurl-1', 'pc-windows', 'epic-games-store', ?)`, egID)
+	if err != nil {
+		t.Fatalf("insert user_game_platform: %v", err)
+	}
+
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games/ug-ssurl-1", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	platforms, ok := resp["platforms"].([]any)
+	if !ok || len(platforms) != 1 {
+		t.Fatalf("expected 1 platform, got: %v", resp["platforms"])
+	}
+	platform := platforms[0].(map[string]any)
+	if got, ok := platform["store_url"]; ok {
+		t.Errorf("store_url = %v, want none", got)
+	}
+	const want = "https://store.epicgames.com/en-US/browse?q=Vampire%20Survivors"
+	if got := platform["store_search_url"]; got != want {
+		t.Errorf("store_search_url = %v, want %q", got, want)
+	}
+}
+
 // TestHandleGetUserGame_TagsFlattened pins the API contract that GET
 // /api/user-games/:id serializes "tags" as a flat array of tag DTOs
 // ({id,name,color}), not as raw user_game_tags join rows. The detail page and
@@ -1683,6 +1724,39 @@ func TestCollectionStats(t *testing.T) {
 		}
 	})
 
+	// Not Interested games count in the total but are left out of the Pile of
+	// Shame and of the completion rate's numerator and denominator (#2020).
+	t.Run("not interested", func(t *testing.T) {
+		userID, token := loginNewUser(t, e, "stats-not-interested", false)
+		for i, status := range []string{"completed", "completed", "not_started", "not_interested"} {
+			id := fmt.Sprintf("ug-stats-ni-%d", i)
+			g := insertTestGame(t, testDB, "Not Interested Stats "+id)
+			insertTestUserGame(t, testDB, id, userID, int(g))
+			if _, err := testDB.ExecContext(context.Background(),
+				`UPDATE user_games SET play_status = ? WHERE id = ?`, status, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		rec := sessionRequest(t, e, http.MethodGet, "/api/user-games/stats", token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var resp struct {
+			TotalGames      int            `json:"total_games"`
+			PileOfShame     int            `json:"pile_of_shame"`
+			CompletionRate  float64        `json:"completion_rate"`
+			CompletionStats map[string]int `json:"completion_stats"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if resp.TotalGames != 4 || resp.PileOfShame != 1 || resp.CompletionRate != 66.67 || resp.CompletionStats["not_interested"] != 1 {
+			t.Fatalf("total=%d pile=%d rate=%v not_interested=%d, want 4, 1, 66.67, 1",
+				resp.TotalGames, resp.PileOfShame, resp.CompletionRate, resp.CompletionStats["not_interested"])
+		}
+	})
+
 	t.Run("hours from platforms", func(t *testing.T) {
 		userID, token := loginNewUser(t, e, "stats-hours", false)
 
@@ -1693,7 +1767,7 @@ func TestCollectionStats(t *testing.T) {
 
 		// Game 1: platform hours = 50.5
 		_, _ = testDB.ExecContext(context.Background(),
-			`INSERT INTO platforms (name, display_name) VALUES ('pc', 'PC') ON CONFLICT DO NOTHING`)
+			`INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc', 'PC', 'pc_mobile') ON CONFLICT DO NOTHING`)
 		pc := "pc"
 		steam := "steam"
 		insertTestUserGamePlatform(t, testDB, "ugp-hours-1", "ug-hours-1", &pc, &steam)
@@ -1856,7 +1930,7 @@ func TestListUserGamesSortByHours(t *testing.T) {
 	userID, token := loginNewUser(t, e, "sorthours", false)
 
 	_, _ = testDB.ExecContext(context.Background(),
-		`INSERT INTO platforms (name, display_name) VALUES ('pc','PC') ON CONFLICT DO NOTHING`)
+		`INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc','PC','pc_mobile') ON CONFLICT DO NOTHING`)
 	pc := "pc"
 
 	gLow := insertTestGame(t, testDB, "Low Hours")
@@ -1994,7 +2068,7 @@ func TestUserGameCalculatedHours(t *testing.T) {
 
 	// Two platforms on one game: 10 + 25.5 = 35.5
 	_, _ = testDB.ExecContext(context.Background(),
-		`INSERT INTO platforms (name, display_name) VALUES ('pc','PC'),('ps5','PS5') ON CONFLICT DO NOTHING`)
+		`INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc','PC','pc_mobile'),('ps5','PS5','playstation') ON CONFLICT DO NOTHING`)
 	g1 := insertTestGame(t, testDB, "Calc Hours Game")
 	insertTestUserGame(t, testDB, "ug-calc-1", userID, int(g1))
 	pc, ps5 := "pc", "ps5"
@@ -2201,7 +2275,7 @@ func TestManualPlatformHoursReflectedInSum(t *testing.T) {
 	userID, token := loginNewUser(t, e, "manualhours", false)
 
 	_, _ = testDB.ExecContext(context.Background(),
-		`INSERT INTO platforms (name, display_name) VALUES ('pc','PC') ON CONFLICT DO NOTHING`)
+		`INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc','PC','pc_mobile') ON CONFLICT DO NOTHING`)
 	g := insertTestGame(t, testDB, "Manual Hours Game")
 	insertTestUserGame(t, testDB, "ug-mh-1", userID, int(g))
 	pc := "pc"

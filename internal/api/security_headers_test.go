@@ -16,7 +16,7 @@ var wantSecurityHeaders = map[string]string{
 	"Referrer-Policy":        "same-origin",
 	"X-Frame-Options":        "DENY",
 	"Content-Security-Policy": "script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' https://images.igdb.com; object-src 'none'; base-uri 'self'; " +
+		"img-src 'self' blob: https://images.igdb.com; object-src 'none'; base-uri 'self'; " +
 		"frame-ancestors 'none'",
 }
 

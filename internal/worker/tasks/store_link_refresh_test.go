@@ -90,6 +90,31 @@ func TestStoreLinkRefreshDispatch_ForceSelectsAllRows(t *testing.T) {
 	}
 }
 
+// itch.io's store links are set by its sync: the refresh never selects them,
+// a forced one or one scoped to itch.io included.
+func TestStoreLinkRefreshDispatch_NeverSelectsItchIO(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := uuid.NewString()
+	insertTestUser(t, testDB, userID)
+	page := "https://dev.itch.io/game"
+	egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "itch-io", ExternalID: "1", Title: "Linked", StoreLink: &page})
+	egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "itch-io", ExternalID: "2", Title: "Unlinked"})
+
+	w := &tasks.StoreLinkRefreshDispatchWorker{DB: testDB, Storefronts: storefront.StoreLinkStorefronts()}
+	for _, args := range []tasks.StoreLinkRefreshDispatchArgs{
+		{}, {Force: true}, {UserID: userID, Storefront: "itch-io"}, {UserID: userID, Storefront: "itch-io", Force: true},
+	} {
+		groups, total, err := w.SelectGroups(ctx, args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(groups) != 0 || total != 0 {
+			t.Errorf("%+v: groups=%v total=%d, want none", args, groups, total)
+		}
+	}
+}
+
 func TestStoreLinkRefreshDispatch_ScopeFiltersStorefront(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()

@@ -80,3 +80,7 @@ func applyPlayedButNotStarted(ctx context.Context, db *bun.DB, userID string, id
 func applyInProgressUntouched(ctx context.Context, db *bun.DB, userID string, ids []string) (int, int, error) {
 	return applyStatus(ctx, db, userID, ids, enum.PlayStatusNotStarted, detectInProgressUntouched)
 }
+
+func applyAchievementsComplete(ctx context.Context, db *bun.DB, userID string, ids []string) (int, int, error) {
+	return applyStatus(ctx, db, userID, ids, enum.PlayStatusDominated, detectAchievementsComplete)
+}

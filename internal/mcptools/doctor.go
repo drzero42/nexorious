@@ -68,7 +68,7 @@ func registerDoctorTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, smellsListOutput{Checks: checks}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "library_smells_detail", Description: "List the flagged games for one check. suggested_status (the status Apply would set, auto-fix checks only) or detail says why each game is flagged."},
+	addTool(s, &mcp.Tool{Name: "library_smells_detail", Description: "List the flagged games for one check. suggested_status (the status Apply would set, auto-fix checks only) or detail says why each game is flagged. A check that flags storefront entries (store-disagrees-with-match) lists one item per entry, with external_game_id, its storefront and the store's game (store_igdb_id, store_igdb_title)."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in smellsDetailInput) (*mcp.CallToolResult, smellsDetailOutput, error) {
 			key := apiKey(ctx)
 			res, err := c.ListSmellItems(ctx, key, in.CheckID, in.Page, in.PerPage)
@@ -109,7 +109,7 @@ func registerDoctorTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 				Message: fmt.Sprintf("applied %d, skipped %d", res.Applied, res.Skipped)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "library_smells_ignore", Description: "Ignore flagged games for a check so they stop appearing. Ambiguous refs return the matching games in `matches` — call again with an id."},
+	addTool(s, &mcp.Tool{Name: "library_smells_ignore", Description: "Ignore flagged games for a check so they stop appearing; for a check that flags storefront entries, a game covers each of its flagged entries. Ambiguous refs return the matching games in `matches` — call again with an id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in smellsRefsInput) (*mcp.CallToolResult, smellsMutateOutput, error) {
 			key := apiKey(ctx)
 			ids, matches, msg, err := resolveGameIDs(ctx, c, key, in.Refs)

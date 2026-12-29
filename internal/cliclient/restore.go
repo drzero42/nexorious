@@ -12,8 +12,8 @@ import (
 )
 
 // backupOpTimeout bounds one backup or restore request. The server answers
-// only once the work has ended: a backup runs pg_dump, whose own deadline
-// grows with the database size; a restore also stops background work (up to
+// only once the work has ended: a backup's own deadline grows
+// with the database size; a restore also stops background work (up to
 // 30 s), takes a pre-restore backup, loads the archive and migrates it. The
 // client's usual 30 s would give up long before the answer.
 const backupOpTimeout = 2 * time.Hour

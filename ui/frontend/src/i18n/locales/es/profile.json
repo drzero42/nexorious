@@ -9,7 +9,7 @@
     },
     "dealRegion": {
       "label": "Región de ofertas",
-      "help": "Se usa para los enlaces de ofertas de PSprices en tu lista de deseos."
+      "help": "El país cuyos precios ves: en los juegos que sigues y en los enlaces de PSprices de tu lista de deseos."
     },
     "dateFormat": {
       "label": "Formato de fecha",
@@ -19,6 +19,31 @@
     "theme": {
       "label": "Tema",
       "help": "Sistema usa el ajuste claro/oscuro de tu sistema operativo."
+    },
+    "keyboardShortcuts": {
+      "label": "Atajos de teclado",
+      "help": "Teclas sueltas para ir a páginas, moverte por las listas y actuar sobre un juego. Pulsa ? para verlas todas. El atajo del menú de comandos funciona siempre."
+    }
+  },
+  "platforms": {
+    "title": "Plataformas",
+    "description": "Qué plataformas se te ofrecen al añadir un juego o filtrar tu biblioteca. Desactivar una no cambia nada en tus juegos.",
+    "all": "Todo {{group}}",
+    "onOfTotal": "{{on}} de {{total}}",
+    "locked": "Tienes juegos en esta plataforma",
+    "saveFailed": "No se pudieron guardar tus plataformas.",
+    "loadFailed": "No se pudieron cargar las plataformas.",
+    "groups": {
+      "pc_mobile": "PC y móvil",
+      "playstation": "PlayStation",
+      "xbox": "Xbox",
+      "nintendo": "Nintendo",
+      "sega": "Sega",
+      "atari": "Atari",
+      "vr": "RV",
+      "home_computers": "Ordenadores domésticos",
+      "other_consoles": "Otras consolas",
+      "other_handhelds": "Otras portátiles"
     }
   },
   "dealRegions": {
@@ -48,7 +73,56 @@
     "ar": "Argentina",
     "za": "Sudáfrica",
     "in": "India",
-    "nz": "Nueva Zelanda"
+    "nz": "Nueva Zelanda",
+    "ae": "Emiratos Árabes Unidos",
+    "at": "Austria",
+    "be": "Bélgica",
+    "bg": "Bulgaria",
+    "bh": "Baréin",
+    "bo": "Bolivia",
+    "ch": "Suiza",
+    "cl": "Chile",
+    "cn": "China",
+    "co": "Colombia",
+    "cr": "Costa Rica",
+    "cy": "Chipre",
+    "cz": "Chequia",
+    "ec": "Ecuador",
+    "ge": "Georgia",
+    "gr": "Grecia",
+    "gt": "Guatemala",
+    "hn": "Honduras",
+    "hr": "Croacia",
+    "hu": "Hungría",
+    "id": "Indonesia",
+    "il": "Israel",
+    "iq": "Irak",
+    "is": "Islandia",
+    "kw": "Kuwait",
+    "kz": "Kazajistán",
+    "lb": "Líbano",
+    "lu": "Luxemburgo",
+    "mt": "Malta",
+    "my": "Malasia",
+    "ni": "Nicaragua",
+    "om": "Omán",
+    "pa": "Panamá",
+    "pe": "Perú",
+    "ph": "Filipinas",
+    "pk": "Pakistán",
+    "py": "Paraguay",
+    "qa": "Catar",
+    "ro": "Rumanía",
+    "ru": "Rusia",
+    "sa": "Arabia Saudí",
+    "si": "Eslovenia",
+    "sk": "Eslovaquia",
+    "sv": "El Salvador",
+    "th": "Tailandia",
+    "tr": "Turquía",
+    "ua": "Ucrania",
+    "uy": "Uruguay",
+    "vn": "Vietnam"
   },
   "library": {
     "cleared_one": "Se quitó {{count}} juego de tu biblioteca",
@@ -131,16 +205,10 @@
     "description": "Cambia tu contraseña",
     "current": "Contraseña actual",
     "currentPlaceholder": "Introduce la contraseña actual",
-    "showCurrent": "Mostrar la contraseña actual",
-    "hideCurrent": "Ocultar la contraseña actual",
     "new": "Nueva contraseña",
     "newPlaceholder": "Introduce la nueva contraseña",
-    "showNew": "Mostrar la nueva contraseña",
-    "hideNew": "Ocultar la nueva contraseña",
     "confirm": "Confirmar nueva contraseña",
     "confirmPlaceholder": "Confirma la nueva contraseña",
-    "showConfirm": "Mostrar la confirmación de contraseña",
-    "hideConfirm": "Ocultar la confirmación de contraseña",
     "mismatch": "Las contraseñas no coinciden",
     "revokeApiKeys": "Revocar también todas mis claves de API",
     "revokeApiKeysHint": "Hazlo si otra persona ha podido acceder a tu cuenta. Los scripts y herramientas que usan una clave dejan de funcionar hasta que les des una nueva.",
@@ -158,6 +226,42 @@
       "tooShort": "La nueva contraseña debe tener al menos {{min}} caracteres",
       "unchanged": "La nueva contraseña debe ser distinta de la actual"
     }
+  },
+  "twoFactor": {
+    "title": "Verificación en dos pasos",
+    "description": "Pide un código de una aplicación de autenticación después de tu contraseña. No afecta a las claves de API.",
+    "on": "Activada",
+    "off": "Desactivada",
+    "turnOn": "Activar",
+    "turnOff": "Desactivar",
+    "loadFailed": "No se pudo cargar la verificación en dos pasos",
+    "failed": "Algo ha fallado. Vuelve a intentarlo.",
+    "password": "Contraseña actual",
+    "code": "Código de autenticación",
+    "codeHint": "El código de 6 dígitos de tu aplicación de autenticación o uno de tus códigos de recuperación.",
+    "setup": {
+      "title": "Activar la verificación en dos pasos",
+      "passwordDescription": "Confirma que eres tú.",
+      "continue": "Continuar",
+      "scanDescription": "Escanea el código QR con tu aplicación de autenticación e introduce el código que muestra. Esto cierra tus otras sesiones.",
+      "qrLabel": "Código QR para tu aplicación de autenticación",
+      "secretHint": "¿No puedes escanearlo? Introduce este secreto en la aplicación:"
+    },
+    "codes": {
+      "title": "Tus códigos de recuperación",
+      "description": "Cada uno sustituye una vez a un código de autenticación, cuando has perdido tu aplicación de autenticación.",
+      "warning": "Guárdalos ahora, en un lugar que no sea tu teléfono. No se volverán a mostrar.",
+      "copy": "Copiar",
+      "copied": "Códigos de recuperación copiados al portapapeles",
+      "copyFailed": "No se pudieron copiar. Selecciona los códigos y cópialos tú.",
+      "done": "Los he guardado"
+    },
+    "newCodes": "Nuevos códigos de recuperación",
+    "newCodesDescription": "Recibes 10 códigos de recuperación nuevos y los anteriores dejan de funcionar.",
+    "newCodesSubmit": "Crear códigos nuevos",
+    "turnOffTitle": "¿Desactivar la verificación en dos pasos?",
+    "turnOffDescription": "A partir de entonces bastará tu contraseña para iniciar sesión, y tus códigos de recuperación dejarán de funcionar.",
+    "turnedOff": "La verificación en dos pasos está desactivada"
   },
   "requirements": {
     "usernameLength": "Entre 3 y 100 caracteres",
@@ -198,7 +302,11 @@
       "editLabel": "Editar {{name}}",
       "deleteLabel": "Eliminar {{name}}",
       "deleted": "Canal eliminado",
-      "deleteFailed": "No se pudo eliminar el canal"
+      "deleteFailed": "No se pudo eliminar el canal",
+      "kindShoutrrr": "Shoutrrr",
+      "kindPush": "Push",
+      "testLabel": "Enviar una prueba a {{name}}",
+      "renameLabel": "Renombrar {{name}}"
     },
     "events": {
       "sectionLabel": "Suscripciones a eventos",
@@ -241,6 +349,36 @@
       "updated": "Canal actualizado",
       "created": "Canal añadido",
       "saveFailed": "No se pudo guardar el canal"
+    },
+    "push": {
+      "enable": "Activar en este navegador",
+      "enabled": "Las notificaciones push están activadas en este navegador",
+      "enableFailed": "No se pudieron activar las notificaciones push",
+      "permissionDismissed": "No se permitieron las notificaciones push. Vuelve a intentarlo y elige Permitir.",
+      "testSent": "Notificación de prueba enviada",
+      "testFailed": "La prueba falló",
+      "renamed": "Navegador renombrado",
+      "renameFailed": "No se pudo renombrar el navegador",
+      "blocked": {
+        "insecure": "Las notificaciones push necesitan que Nexorious se abra por HTTPS.",
+        "denied": "Las notificaciones están bloqueadas para este sitio. Permítelas en la configuración del sitio del navegador (normalmente el icono a la izquierda de la barra de direcciones) y vuelve a cargar la página.",
+        "unsupported": "Este navegador no admite notificaciones push.",
+        "iosNotInstalled": "En iPhone y iPad, las notificaciones push solo funcionan cuando Nexorious está añadido a la pantalla de inicio: toca Compartir, luego Añadir a pantalla de inicio, y ábrelo desde allí."
+      },
+      "renameDialog": {
+        "title": "Renombrar navegador",
+        "name": "Nombre",
+        "save": "Guardar"
+      }
     }
+  },
+  "priceTracking": {
+    "title": "Seguimiento de precios",
+    "description": "Con qué empiezas a seguir un juego de tu lista de deseos y cada cuánto se comprueban los precios. Una tienda, una plataforma o un descuento nuevos no cambian los juegos que ya sigues.",
+    "unconfirmed": "Recibe un aviso cuando un juego de tu lista de deseos esté rebajado en una tienda donde compras.",
+    "frequency": "Comprobar precios",
+    "save": "Guardar",
+    "saved": "Ajustes del seguimiento de precios guardados.",
+    "saveFailed": "No se pudieron guardar los ajustes del seguimiento de precios."
   }
 }

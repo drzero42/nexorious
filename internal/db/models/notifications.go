@@ -31,3 +31,18 @@ type NotificationChannel struct {
 	EncryptedURL string    `bun:"encrypted_url,notnull" json:"-"`
 	CreatedAt    time.Time `bun:"created_at,nullzero,notnull"   json:"created_at"`
 }
+
+// PushChannel mirrors push_channels: one browser's push subscription. The
+// endpoint and keys are never exposed in API responses.
+type PushChannel struct {
+	bun.BaseModel `bun:"table:push_channels"`
+
+	ID        string    `bun:"id,pk"                       json:"id"`
+	UserID    string    `bun:"user_id,notnull"             json:"user_id"`
+	Name      string    `bun:"name,notnull"                json:"name"`
+	Endpoint  string    `bun:"endpoint,notnull"            json:"-"`
+	P256dh    string    `bun:"p256dh,notnull"              json:"-"`
+	Auth      string    `bun:"auth,notnull"                json:"-"`
+	CreatedAt time.Time `bun:"created_at,nullzero,notnull" json:"created_at"`
+	UpdatedAt time.Time `bun:"updated_at,nullzero,notnull" json:"updated_at"`
+}

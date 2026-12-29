@@ -502,27 +502,6 @@ so the loader sees the mutated values.
 {{- end }}
 
 {{/*
-Inject legendary persistence entry and LEGENDARY_WORK_DIR env var when
-nexorious.legendaryWorkDir is set. Call this BEFORE bjw-s.common.loader.all
-so the loader sees the injected values.
-*/}}
-{{- define "nexorious.injectLegendaryIfEnabled" -}}
-{{- if .Values.nexorious.legendaryWorkDir -}}
-  {{- $_ := set .Values.persistence "legendary" (dict
-      "enabled"        true
-      "type"           "emptyDir"
-      "advancedMounts" (dict
-        "nexorious" (dict
-          "main" (list (dict "path" .Values.nexorious.legendaryWorkDir))
-        )
-      )
-  ) -}}
-  {{- $_ = set .Values.controllers.nexorious.containers.main.env
-      "LEGENDARY_WORK_DIR" .Values.nexorious.legendaryWorkDir -}}
-{{- end -}}
-{{- end }}
-
-{{/*
 Annotate the nexorious controller for Stakater Reloader when
 nexorious.reloader is true (the default). Reloader then restarts the pod
 whenever a Secret or ConfigMap referenced by the Deployment changes —
@@ -545,7 +524,7 @@ the injected annotation.
 Inject a writable /tmp emptyDir for the main container and the migrate
 initContainer. Required because both run with readOnlyRootFilesystem: true
 and the app uses os.MkdirTemp("", ...) to stage backup contents
-(pg_dump output + cover-art copy) and to buffer multipart restore uploads
+(the database rows + a cover-art copy) and to buffer multipart restore uploads
 before archiving/extracting; the migrate initContainer stages its
 pre-migration backup there. Call this BEFORE bjw-s.common.loader.all so
 the loader sees the injected entry.
@@ -562,6 +541,66 @@ the loader sees the injected entry.
         )
       )
   ) -}}
+{{- end }}
+
+{{/*
+Give the migrate initContainer every storage mount the main container has
+(#1997). The pre-migration backup reads cover art from STORAGE_PATH and
+writes to BACKUP_PATH, so a volume mounted on main at either path, or under
+one, must be the same volume on migrate: otherwise migrate sees the storage
+PVC's directory underneath it, and the backup fails, lands where main can't
+see it, or leaves the cover art out. A persistence entry whose
+`advancedMounts.nexorious.main` has such a path gets the same mount under
+`advancedMounts.nexorious.migrate`, unless migrate already mounts that path.
+Mounts elsewhere are not copied.
+
+Refuses to render when main and migrate set STORAGE_PATH or BACKUP_PATH
+differently: the backup must use main's paths. Call BEFORE
+bjw-s.common.loader.all, after every helper that adds persistence entries.
+*/}}
+{{- define "nexorious.injectMigrateStorageMounts" -}}
+{{- $ctrl := .Values.controllers.nexorious -}}
+{{- $mainEnv := default dict (dig "containers" "main" "env" dict $ctrl) -}}
+{{- $migrateEnv := default dict (dig "initContainers" "migrate" "env" dict $ctrl) -}}
+{{- $roots := list -}}
+{{- range $var := list "STORAGE_PATH" "BACKUP_PATH" -}}
+  {{- $mainVal := get $mainEnv $var -}}
+  {{- $migrateVal := get $migrateEnv $var -}}
+  {{- if ne (toJson $mainVal) (toJson $migrateVal) -}}
+    {{- fail (printf "controllers.nexorious: %s must be the same on the main container (%s) and the migrate initContainer (%s): the pre-migration backup uses main's storage" $var (toJson $mainVal) (toJson $migrateVal)) -}}
+  {{- end -}}
+  {{- if and $mainVal (kindIs "string" $mainVal) -}}
+    {{- $roots = append $roots (trimSuffix "/" $mainVal) -}}
+  {{- end -}}
+{{- end -}}
+{{- /* The nexorious mounts of each enabled entry, a mount without a path at
+       /<name>: migrate's (with the global ones) and main's. */ -}}
+{{- $migratePaths := list -}}
+{{- $mainMounts := list -}}
+{{- range $name, $p := .Values.persistence -}}
+  {{- if and $p (kindIs "map" $p) (dig "enabled" true $p) -}}
+    {{- range $m := concat (default list (dig "advancedMounts" "nexorious" "migrate" list $p)) (default list (get $p "globalMounts")) -}}
+      {{- $migratePaths = append $migratePaths (trimSuffix "/" (default (printf "/%s" $name) $m.path)) -}}
+    {{- end -}}
+    {{- range $m := default list (dig "advancedMounts" "nexorious" "main" list $p) -}}
+      {{- $mainMounts = append $mainMounts (dict "entry" $p "mount" $m "path" (trimSuffix "/" (default (printf "/%s" $name) $m.path))) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $mainMounts -}}
+  {{- $path := .path -}}
+  {{- $underRoot := false -}}
+  {{- range $root := $roots -}}
+    {{- if or (eq $path $root) (hasPrefix (printf "%s/" $root) $path) -}}
+      {{- $underRoot = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $underRoot (not (has $path $migratePaths)) -}}
+    {{- $nexMounts := .entry.advancedMounts.nexorious -}}
+    {{- $_ := set $nexMounts "migrate" (append (default list (get $nexMounts "migrate")) (deepCopy .mount)) -}}
+    {{- $migratePaths = append $migratePaths $path -}}
+  {{- end -}}
+{{- end -}}
 {{- end }}
 
 {{/*

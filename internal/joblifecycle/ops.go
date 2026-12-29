@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -139,7 +140,7 @@ func (m *Module) CreateWithItems(ctx context.Context, nj NewJob, items []NewItem
 				return err
 			}
 		}
-		if err := m.evaluate(ctx, tx, st, k, job, false); err != nil {
+		if err := m.evaluate(ctx, tx, st, k, job); err != nil {
 			return err
 		}
 		out = Created{JobID: job.ID, Created: true}
@@ -262,6 +263,9 @@ type Dispatched struct {
 	TotalItems *int
 	FilePath   *string
 	Own        OwnWrite
+	// Insert are River jobs that are not Job work, queued in the same
+	// transaction (the store-link refresh once a sync has read the library).
+	Insert []river.JobArgs
 }
 
 // MarkDispatched marks the dispatch done for its owner, with the Job fields
@@ -298,7 +302,12 @@ func (m *Module) MarkDispatched(ctx context.Context, jobID string, riverJobID in
 				return err
 			}
 		}
-		return m.evaluate(ctx, tx, st, k, job, false)
+		for _, args := range d.Insert {
+			if _, err := m.insertOne(ctx, tx, args); err != nil {
+				return err
+			}
+		}
+		return m.evaluate(ctx, tx, st, k, job)
 	})
 }
 
@@ -347,6 +356,11 @@ type ItemResult struct {
 	// Own is the caller's own write recording the outcome (invariant 8). A
 	// non-nil result it returns is stored as the item's result.
 	Own func(ctx context.Context, tx bun.Tx) (result json.RawMessage, err error)
+	// Divert, when set, runs first in the transaction. When it returns args,
+	// the item is handed to that next stage instead of ending, and Own does
+	// not run (the work was done meanwhile, for instance a sync game the user
+	// matched).
+	Divert func(ctx context.Context, tx bun.Tx) (river.JobArgs, error)
 }
 
 // lockItem locks the item's Job and returns both, for its owner.
@@ -384,7 +398,8 @@ func (m *Module) lockItem(ctx context.Context, tx bun.Tx, itemID string, riverJo
 }
 
 // EndItem moves an item its caller owns to completed, failed or skipped,
-// with the caller's own write, and evaluates completion.
+// with the caller's own write, and evaluates completion, unless its Divert
+// hands the item to a next stage.
 func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r ItemResult) error {
 	switch r.Status {
 	case models.JobItemStatusCompleted, models.JobItemStatusFailed, models.JobItemStatusSkipped:
@@ -396,6 +411,15 @@ func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r
 		if err != nil {
 			return err
 		}
+		if r.Divert != nil {
+			args, err := r.Divert(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if args != nil {
+				return m.handOn(ctx, tx, item.ID, args)
+			}
+		}
 		var result json.RawMessage
 		if r.Own != nil {
 			if result, err = r.Own(ctx, tx); err != nil {
@@ -405,8 +429,24 @@ func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r
 		if err := m.endItem(ctx, tx, st, k, job, item, r.Status, r.Reason, result); err != nil {
 			return err
 		}
-		return m.evaluate(ctx, tx, st, k, job, false)
+		return m.evaluate(ctx, tx, st, k, job)
 	})
+}
+
+// handOn hands a pending item to the next stage args runs: the River job
+// inserted for it becomes the item's owner.
+func (m *Module) handOn(ctx context.Context, tx bun.Tx, itemID string, args river.JobArgs) error {
+	rid, err := m.insertOne(ctx, tx, args)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.NewRaw(
+		`UPDATE job_items SET river_job_id = ? WHERE id = ? AND status = ?`,
+		rid, itemID, models.JobItemStatusPending,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("next stage: %w", err)
+	}
+	return nil
 }
 
 // endItem writes an item's ended status and clears its owner.
@@ -435,6 +475,11 @@ func (m *Module) endItem(ctx context.Context, tx bun.Tx, st *txState, k *Kind, j
 	}
 	if _, err := q.Exec(ctx); err != nil {
 		return fmt.Errorf("end item: %w", err)
+	}
+	if status == models.JobItemStatusFailed && k.ItemFailed != nil {
+		if err := k.ItemFailed(ctx, tx, job, item); err != nil {
+			return fmt.Errorf("item failed write: %w", err)
+		}
 	}
 	if k.Observer != nil {
 		jobCopy := *job

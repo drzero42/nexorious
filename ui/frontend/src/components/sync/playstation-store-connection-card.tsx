@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
@@ -19,6 +19,7 @@ import {
   HandoffControls,
   helpMarkup,
   UnavailableNotice,
+  UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -104,15 +105,16 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
                 description={t('cards.psn.enterNew')}
               />
             )}
+            {status === 'notConnected' && <UnofficialConnectionNote service={service} />}
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isConnecting} />
 
               <div className="space-y-2">
                 <Label htmlFor="npssoToken">{t('cards.psn.tokenLabel')}</Label>
-                <Input
+                <PasswordInput
                   id="npssoToken"
-                  type="password"
+                  variant="secret"
                   placeholder={t('cards.psn.tokenPlaceholder')}
                   {...npssoTokenField}
                   disabled={isConnecting || handoff.running}

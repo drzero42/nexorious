@@ -83,7 +83,7 @@ func TestLoginReturnsSessionCookie(t *testing.T) {
 	srv := newTestServer(t, &cap)
 	c := New(srv.URL)
 
-	sess, err := c.Login(t.Context(), "alice", "pw")
+	sess, _, err := c.Login(t.Context(), "alice", "pw")
 	if err != nil {
 		t.Fatalf("Login: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestLoginBadCredsReturnsServerMessage(t *testing.T) {
 	srv := newTestServer(t, &cap)
 	c := New(srv.URL)
 
-	_, err := c.Login(t.Context(), "alice", "wrong")
+	_, _, err := c.Login(t.Context(), "alice", "wrong")
 	if err == nil {
 		t.Fatal("expected error for bad creds")
 	}

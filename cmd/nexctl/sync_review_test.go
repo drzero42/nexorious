@@ -15,11 +15,11 @@ import (
 const reviewUUID = "11111111-1111-1111-1111-111111111111"
 
 // serveExternalGames registers GET /api/sync/<sf>/external-games returning one
-// needs_review item with the given id and title.
+// Unmatched item with the given id and title.
 func serveExternalGames(mux *http.ServeMux, sf, id, title string) {
 	mux.HandleFunc("/api/sync/"+sf+"/external-games", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode([]map[string]any{
-			{"id": id, "storefront": sf, "external_id": "ext-1", "title": title, "sync_status": "needs_review"},
+			{"id": id, "storefront": sf, "external_id": "ext-1", "title": title, "sync_status": "unmatched"},
 		})
 	})
 }

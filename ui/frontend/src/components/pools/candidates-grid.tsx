@@ -8,6 +8,7 @@ import { ZONE_DROPPABLE_ID } from '@/lib/pool-dnd';
 import type { UserGame } from '@/types';
 import type { GameReturn } from '@/lib/game-return';
 import type { SortField, SortOrder } from '@/lib/sort-options';
+import { sortByAchievements } from '@/lib/achievements';
 
 interface CandidatesGridProps {
   candidates: UserGame[];
@@ -39,6 +40,10 @@ function compare(a: UserGame, b: UserGame, field: SortField): number {
       return a.hours_played - b.hours_played;
     case 'rating_average':
       return (a.game?.rating_average ?? 0) - (b.game?.rating_average ?? 0);
+    case 'achievement_pct':
+    case 'achievements_missing':
+      // Sorted by sortByAchievements, which keeps games without progress last.
+      return 0;
   }
 }
 
@@ -52,6 +57,9 @@ export function CandidatesGrid({
 }: CandidatesGridProps) {
   const { t } = useTranslation('collections');
   const sorted = useMemo(() => {
+    if (sortBy === 'achievement_pct' || sortBy === 'achievements_missing') {
+      return sortByAchievements(candidates, sortBy, sortOrder);
+    }
     const arr = [...candidates];
     arr.sort((a, b) => {
       const c = compare(a, b, sortBy);

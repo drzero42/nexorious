@@ -100,9 +100,9 @@ func TestReadManifestFromArchive_RefusesAnOversizedManifestUnread(t *testing.T) 
 	}
 }
 
-// archiveContainsFile gives up once it has read more than maxArchiveEntries
+// archiveMissing gives up once it has read more than maxArchiveEntries
 // entries, rather than walking an archive of millions of them.
-func TestArchiveContainsFile_EntryLimit(t *testing.T) {
+func TestArchiveMissing_EntryLimit(t *testing.T) {
 	orig := maxArchiveEntries
 	maxArchiveEntries = 3
 	t.Cleanup(func() { maxArchiveEntries = orig })
@@ -112,8 +112,8 @@ func TestArchiveContainsFile_EntryLimit(t *testing.T) {
 		tarEntry{name: "b/manifest.json", body: testManifest},
 		tarEntry{name: "b/", dir: true},
 		tarEntry{name: "b/database.sql", body: "-- sql"})
-	if found, err := archiveContainsFile(within, "database.sql"); err != nil || !found {
-		t.Fatalf("at the limit: found=%v err=%v, want found", found, err)
+	if missing, err := archiveMissing(within, []string{sqlDumpFile}); err != nil || missing != "" {
+		t.Fatalf("at the limit: missing=%q err=%v, want found", missing, err)
 	}
 
 	over := writeArchive(t, dir, "over.tar.gz",
@@ -121,14 +121,14 @@ func TestArchiveContainsFile_EntryLimit(t *testing.T) {
 		tarEntry{name: "b/", dir: true},
 		tarEntry{name: "b/cover_art/", dir: true},
 		tarEntry{name: "b/database.sql", body: "-- sql"})
-	if _, err := archiveContainsFile(over, "database.sql"); err == nil {
+	if _, err := archiveMissing(over, []string{sqlDumpFile}); err == nil {
 		t.Fatal("over the limit: got nil error, want the walk refused")
 	}
 }
 
-// archiveContainsFile gives up once it has decompressed more than
+// archiveMissing gives up once it has decompressed more than
 // maxDecompressedBytes, rather than inflating gigabytes ahead of the file.
-func TestArchiveContainsFile_DecompressedByteLimit(t *testing.T) {
+func TestArchiveMissing_DecompressedByteLimit(t *testing.T) {
 	orig := maxDecompressedBytes
 	maxDecompressedBytes = 16 << 10
 	t.Cleanup(func() { maxDecompressedBytes = orig })
@@ -138,15 +138,15 @@ func TestArchiveContainsFile_DecompressedByteLimit(t *testing.T) {
 		tarEntry{name: "b/manifest.json", body: testManifest},
 		tarEntry{name: "b/cover_art/a.jpg", body: strings.Repeat("x", 4<<10)},
 		tarEntry{name: "b/database.sql", body: "-- sql"})
-	if found, err := archiveContainsFile(small, "database.sql"); err != nil || !found {
-		t.Fatalf("within the limit: found=%v err=%v, want found", found, err)
+	if missing, err := archiveMissing(small, []string{sqlDumpFile}); err != nil || missing != "" {
+		t.Fatalf("within the limit: missing=%q err=%v, want found", missing, err)
 	}
 
 	big := writeArchive(t, dir, "big.tar.gz",
 		tarEntry{name: "b/manifest.json", body: testManifest},
 		tarEntry{name: "b/cover_art/a.jpg", body: strings.Repeat("x", 32<<10)},
 		tarEntry{name: "b/database.sql", body: "-- sql"})
-	if _, err := archiveContainsFile(big, "database.sql"); err == nil {
+	if _, err := archiveMissing(big, []string{sqlDumpFile}); err == nil {
 		t.Fatal("over the limit: got nil error, want the walk refused")
 	}
 }
@@ -218,7 +218,7 @@ func TestArchiveLimits_HowServiceTreatsAnArchive(t *testing.T) {
 				writeArchive(t, dir, id+".tar.gz", entriesAhead...)
 			},
 			listed: true, // ListBackups reads only the manifest
-			reason: "archive is missing database.sql",
+			reason: "unreadable archive",
 		},
 		{
 			name: "too many bytes ahead of database.sql",
@@ -229,7 +229,7 @@ func TestArchiveLimits_HowServiceTreatsAnArchive(t *testing.T) {
 					tarEntry{name: id + "/database.sql", body: "-- sql"})
 			},
 			listed: true, // ListBackups reads only the manifest
-			reason: "archive is missing database.sql",
+			reason: "unreadable archive",
 		},
 	}
 	for _, tt := range tests {

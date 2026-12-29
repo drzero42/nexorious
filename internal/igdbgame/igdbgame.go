@@ -23,6 +23,19 @@
 //     the cover's local path (igdb.CoverArtPath). It is NULL when IGDB has no
 //     cover for the game. Fetch downloads the cover when the stored value is
 //     not the local path of the current cover.
+//   - igdb_game_type, igdb_parent_game_id and igdb_parent_game_title hold
+//     IGDB's game type and the IGDB id and title of its parent game; a stub
+//     has none of them. The parent is not a foreign key, as the parent game
+//     is often not in the table.
+//   - igdb_parent_game_slug is the parent's IGDB slug, so a page can link to
+//     a parent the user does not have.
+//   - igdb_version_parent_id, igdb_original_game_id, igdb_version_steps and
+//     igdb_remake_of_game_id place the game among IGDB's versions of one game
+//     (igdb.GameMetadata). The original and steps are NULL on a stub, and
+//     when the fetch could not follow the steps, until the next fetch.
+//   - igdb_has_dlc is whether IGDB lists any DLC or expansion of the game.
+//     It is NULL on a stub and on a game not fetched since the column was
+//     added, until the next metadata refresh.
 //   - An existing row is never overwritten by an insert: EnsureStub and
 //     Insert leave it alone, and only Write updates it.
 package igdbgame
@@ -31,6 +44,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -139,11 +153,26 @@ func toRow(f Fetched) *models.Game {
 		GameModes:                  md.GameModes,
 		Themes:                     md.Themes,
 		PlayerPerspectives:         md.PlayerPerspectives,
+		IgdbGameType:               md.GameType,
+		IgdbHasDlc:                 &md.HasDLC,
 		LastUpdated:                now,
 		CreatedAt:                  now,
 	}
 	if md.IgdbSlug != "" {
 		row.IgdbSlug = &md.IgdbSlug
+	}
+	if md.ParentGameID != nil {
+		parent := int32(*md.ParentGameID) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+		row.IgdbParentGameID = &parent
+		row.IgdbParentGameTitle = md.ParentGameTitle
+		row.IgdbParentGameSlug = md.ParentGameSlug
+	}
+	row.IgdbVersionParentID = gameID(md.VersionParentID)
+	row.IgdbOriginalGameID = gameID(md.OriginalGameID)
+	row.IgdbRemakeOfGameID = gameID(md.RemakeOfGameID)
+	if md.VersionSteps != nil {
+		steps := int16(min(*md.VersionSteps, math.MaxInt16)) //nolint:gosec // capped to int16 above
+		row.IgdbVersionSteps = &steps
 	}
 	if f.CoverSaved {
 		p := igdb.CoverArtPath(md.CoverImageID)
@@ -155,6 +184,15 @@ func toRow(f Fetched) *models.Game {
 		}
 	}
 	return row
+}
+
+// gameID is the IGDB game id as a games.id, or nil.
+func gameID(id *int) *int32 {
+	if id == nil {
+		return nil
+	}
+	v := int32(*id) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+	return &v
 }
 
 // jsonArray is s as a JSON array, or nil when s is empty.

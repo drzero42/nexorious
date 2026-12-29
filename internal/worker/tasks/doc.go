@@ -1,5 +1,5 @@
 // Package tasks holds the River workers that do a Job's work: storefront sync,
-// import, export, metadata refresh and store-link refresh.
+// import, export, metadata refresh, store-link refresh, Price check and Track all.
 //
 // Every Job kind is registered with internal/joblifecycle in
 // RegisterLifecycleKinds (lifecycle.go): which River kinds run its dispatch
@@ -25,6 +25,10 @@
 //     import_match.
 //   - export: export_json or export_csv, a dispatch with no items.
 //   - metadata_refresh_dispatch / _item and store_link_refresh_dispatch / _item.
+//   - price check: price_check_item, one per Seller, with no dispatch. The rules
+//     are internal/pricetracking's; the ending effects send what it has to tell.
+//   - Track all: track_all_item, one per wishlisted game that isn't tracked, with no
+//     dispatch. It ends with one notification of what is already on target.
 //
 // PerItemJobKinds names the high fan-out kinds whose successful runs are
 // logged at Debug.

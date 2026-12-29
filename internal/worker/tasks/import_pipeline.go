@@ -13,12 +13,14 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/pricetracking"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/services/matching"
 	"github.com/drzero42/nexorious/internal/usergame"
@@ -85,7 +87,7 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 		return toReview(nil, nil)
 	}
 
-	candidates, err := w.IGDBClient.SearchGames(ctx, item.SourceTitle, 10, nil)
+	candidates, err := w.IGDBClient.SearchGames(ctx, item.SourceTitle, 10, nil, enum.IGDBSearchShowAll, igdb.TitlesOnly)
 	if err != nil {
 		// Checked first: a search cut off by a shutdown or a Cancel is
 		// neither an IGDB failure nor a reason to ask the user.
@@ -101,7 +103,7 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 
 	cands := make([]matching.Candidate, len(candidates))
 	for i, c := range candidates {
-		cands[i] = matching.Candidate{ID: int32(c.IgdbID), Title: c.Title} //nolint:gosec // IGDB ids are positive, fit int32
+		cands[i] = matching.Candidate{ID: int32(c.IgdbID), Title: c.Title, Bundle: enum.IsBundleGameType(c.GameType)} //nolint:gosec // IGDB ids are positive, fit int32
 	}
 	decision := matching.Decide(item.SourceTitle, cands)
 	if decision.Confident {
@@ -133,6 +135,7 @@ type ImportFinalizeWorker struct {
 	LC          *joblifecycle.Module
 	IGDBClient  *igdb.Client
 	StoragePath string
+	Prices      *pricetracking.Module
 	// RiverClient queues the immediate metadata fetch of a stub, which is
 	// not Job work.
 	RiverClient *river.Client[pgx.Tx]
@@ -169,6 +172,11 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "look up platforms and storefronts", err)
 	}
 
+	prices, err := importer.PriceTracking(ctx, w.DB, w.Prices, item.UserID, g)
+	if err != nil {
+		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "read price tracking", err)
+	}
+
 	// Acquire(ModeImport) writes the meta fields and the imported timestamps
 	// only when it creates the row; an existing row is left untouched. Its
 	// ON CONFLICT DO UPDATE also covers two items resolving to the same game:
@@ -183,14 +191,27 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 			if err := jobdiff.RecordImport(ctx, tx, item.JobID, item.UserID, item.SourceTitle, res); err != nil {
 				return nil, err
 			}
-			return json.Marshal(map[string]any{
+			result := map[string]any{
 				"game_id": igdbID, "user_game_id": res.UserGameID,
 				"is_new_addition": res.Created, "already_exists": !res.Created,
-			})
+			}
+			if prices != nil {
+				// After Acquire, which takes a game with a Copy off the Wishlist.
+				listings, err := pricetracking.Restore(ctx, tx, item.UserID, res.UserGameID, *prices)
+				if err != nil {
+					return nil, fmt.Errorf("restore price tracking: %w", err)
+				}
+				result[restoredListingsKey] = listings
+			}
+			return json.Marshal(result)
 		},
 	})
 	return endImportItem(ctx, w.LC, job.JobRow, item.ID, err)
 }
+
+// restoredListingsKey is where an import item's result has the number of
+// Listings it restored.
+const restoredListingsKey = "restored_listings"
 
 // errAcquire marks an Acquire error that will not go away by trying again.
 var errAcquire = errors.New("acquire")

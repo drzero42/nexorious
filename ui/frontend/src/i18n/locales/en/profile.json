@@ -9,7 +9,7 @@
     },
     "dealRegion": {
       "label": "Deal region",
-      "help": "Used for PSprices deal links on your wishlist."
+      "help": "The country whose prices you see: for the games you track, and in the PSprices links on your wishlist."
     },
     "dateFormat": {
       "label": "Date format",
@@ -19,6 +19,31 @@
     "theme": {
       "label": "Theme",
       "help": "System follows your operating system's light/dark setting."
+    },
+    "keyboardShortcuts": {
+      "label": "Keyboard shortcuts",
+      "help": "Single keys that go to pages, move through lists and act on a game. Press ? to see them all. The Command menu's shortcut always works."
+    }
+  },
+  "platforms": {
+    "title": "Platforms",
+    "description": "Which platforms you are offered when you add a game or filter your library. Turning one off changes nothing about your games.",
+    "all": "All of {{group}}",
+    "onOfTotal": "{{on}} of {{total}}",
+    "locked": "You have games on this",
+    "saveFailed": "Your platforms couldn't be saved.",
+    "loadFailed": "The platforms couldn't be loaded.",
+    "groups": {
+      "pc_mobile": "PC & mobile",
+      "playstation": "PlayStation",
+      "xbox": "Xbox",
+      "nintendo": "Nintendo",
+      "sega": "Sega",
+      "atari": "Atari",
+      "vr": "VR",
+      "home_computers": "Home computers",
+      "other_consoles": "Other consoles",
+      "other_handhelds": "Other handhelds"
     }
   },
   "dealRegions": {
@@ -48,7 +73,56 @@
     "ar": "Argentina",
     "za": "South Africa",
     "in": "India",
-    "nz": "New Zealand"
+    "nz": "New Zealand",
+    "ae": "United Arab Emirates",
+    "at": "Austria",
+    "be": "Belgium",
+    "bg": "Bulgaria",
+    "bh": "Bahrain",
+    "bo": "Bolivia",
+    "ch": "Switzerland",
+    "cl": "Chile",
+    "cn": "China",
+    "co": "Colombia",
+    "cr": "Costa Rica",
+    "cy": "Cyprus",
+    "cz": "Czechia",
+    "ec": "Ecuador",
+    "ge": "Georgia",
+    "gr": "Greece",
+    "gt": "Guatemala",
+    "hn": "Honduras",
+    "hr": "Croatia",
+    "hu": "Hungary",
+    "id": "Indonesia",
+    "il": "Israel",
+    "iq": "Iraq",
+    "is": "Iceland",
+    "kw": "Kuwait",
+    "kz": "Kazakhstan",
+    "lb": "Lebanon",
+    "lu": "Luxembourg",
+    "mt": "Malta",
+    "my": "Malaysia",
+    "ni": "Nicaragua",
+    "om": "Oman",
+    "pa": "Panama",
+    "pe": "Peru",
+    "ph": "Philippines",
+    "pk": "Pakistan",
+    "py": "Paraguay",
+    "qa": "Qatar",
+    "ro": "Romania",
+    "ru": "Russia",
+    "sa": "Saudi Arabia",
+    "si": "Slovenia",
+    "sk": "Slovakia",
+    "sv": "El Salvador",
+    "th": "Thailand",
+    "tr": "Türkiye",
+    "ua": "Ukraine",
+    "uy": "Uruguay",
+    "vn": "Vietnam"
   },
   "library": {
     "cleared_one": "Cleared {{count}} game from your library",
@@ -129,16 +203,10 @@
     "description": "Change your password",
     "current": "Current Password",
     "currentPlaceholder": "Enter current password",
-    "showCurrent": "Show current password",
-    "hideCurrent": "Hide current password",
     "new": "New Password",
     "newPlaceholder": "Enter new password",
-    "showNew": "Show new password",
-    "hideNew": "Hide new password",
     "confirm": "Confirm New Password",
     "confirmPlaceholder": "Confirm new password",
-    "showConfirm": "Show confirm password",
-    "hideConfirm": "Hide confirm password",
     "mismatch": "Passwords do not match",
     "revokeApiKeys": "Also revoke all my API keys",
     "revokeApiKeysHint": "Do this if someone else may have had access to your account. Scripts and tools that use a key stop working until you give them a new one.",
@@ -156,6 +224,42 @@
       "tooShort": "New password must be at least {{min}} characters",
       "unchanged": "New password must be different from current password"
     }
+  },
+  "twoFactor": {
+    "title": "Two-factor sign-in",
+    "description": "Ask for a code from an authenticator app after your password. API keys are not affected.",
+    "on": "On",
+    "off": "Off",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "loadFailed": "Failed to load Two-factor sign-in",
+    "failed": "Something went wrong. Try again.",
+    "password": "Current password",
+    "code": "Authenticator code",
+    "codeHint": "The 6-digit code from your authenticator app, or one of your Recovery codes.",
+    "setup": {
+      "title": "Turn on Two-factor sign-in",
+      "passwordDescription": "Confirm that it is you.",
+      "continue": "Continue",
+      "scanDescription": "Scan the QR code with your authenticator app, then enter the code it shows. This signs out your other sessions.",
+      "qrLabel": "QR code for your authenticator app",
+      "secretHint": "Cannot scan it? Enter this secret in the app instead:"
+    },
+    "codes": {
+      "title": "Your Recovery codes",
+      "description": "Each one stands in for an Authenticator code once, when you have lost your authenticator app.",
+      "warning": "Save them now, somewhere other than your phone. They are not shown again.",
+      "copy": "Copy",
+      "copied": "Recovery codes copied to clipboard",
+      "copyFailed": "Could not copy. Select the codes and copy them yourself.",
+      "done": "I have saved them"
+    },
+    "newCodes": "New Recovery codes",
+    "newCodesDescription": "You get 10 new Recovery codes, and the old ones stop working.",
+    "newCodesSubmit": "Create new codes",
+    "turnOffTitle": "Turn off Two-factor sign-in?",
+    "turnOffDescription": "Your password alone will then be enough to sign in, and your Recovery codes stop working.",
+    "turnedOff": "Two-factor sign-in is off"
   },
   "requirements": {
     "usernameLength": "3-100 characters long",
@@ -195,7 +299,11 @@
       "editLabel": "Edit {{name}}",
       "deleteLabel": "Delete {{name}}",
       "deleted": "Channel deleted",
-      "deleteFailed": "Failed to delete channel"
+      "deleteFailed": "Failed to delete channel",
+      "kindShoutrrr": "Shoutrrr",
+      "kindPush": "Push",
+      "testLabel": "Send a test to {{name}}",
+      "renameLabel": "Rename {{name}}"
     },
     "events": {
       "sectionLabel": "Event subscriptions",
@@ -238,6 +346,36 @@
       "updated": "Channel updated",
       "created": "Channel added",
       "saveFailed": "Failed to save channel"
+    },
+    "push": {
+      "enable": "Enable on this browser",
+      "enabled": "Push notifications are on in this browser",
+      "enableFailed": "Could not turn on push notifications",
+      "permissionDismissed": "Push notifications were not allowed. Try again and choose Allow.",
+      "testSent": "Test notification sent",
+      "testFailed": "Test failed",
+      "renamed": "Browser renamed",
+      "renameFailed": "Failed to rename browser",
+      "blocked": {
+        "insecure": "Push notifications need Nexorious to be opened over HTTPS.",
+        "denied": "Notifications are blocked for this site. Allow them in your browser’s site settings (usually the icon to the left of the address bar), then reload the page.",
+        "unsupported": "This browser does not support push notifications.",
+        "iosNotInstalled": "On iPhone and iPad, push notifications only work once Nexorious is added to the Home Screen: tap Share, then Add to Home Screen, and open it from there."
+      },
+      "renameDialog": {
+        "title": "Rename browser",
+        "name": "Name",
+        "save": "Save"
+      }
     }
+  },
+  "priceTracking": {
+    "title": "Price tracking",
+    "description": "What you start tracking a wishlisted game with, and how often prices are checked. A new storefront, platform or discount doesn't change games you already track.",
+    "unconfirmed": "Get notified when a game on your wishlist is on sale at a store you buy from.",
+    "frequency": "Check prices",
+    "save": "Save",
+    "saved": "Price tracking settings saved.",
+    "saveFailed": "Could not save the price tracking settings."
   }
 }

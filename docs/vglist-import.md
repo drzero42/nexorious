@@ -4,7 +4,7 @@ This document is the source of truth for how Nexorious imports a game library fr
 
 [vglist](https://github.com/connorshea/vglist) is an open-source, self-hosted game-tracking web app powered by Wikidata. A user can export their entire library from **Settings → Export Library**, which produces a single **JSON** file. This importer exists so a vglist user can bring that library into Nexorious with as little loss as possible. Like Darkadia, it is a **one-off migration path**, not a recurring sync — there is no persistent connection, no incremental re-import, and no state kept "for next time".
 
-It runs on the shared, source-neutral import pipeline (the same `jobs` / `job_items` machinery as Darkadia). The only vglist-specific code is the **mapper**: `Parse(raw []byte) ([]importmodel.Game, error)` plus a signature validator. Everything after the mapper — IGDB matching, `pending_review`, finalising into `user_games` + `user_game_platforms`, additive merge, job history — is identical for every source.
+It runs on the shared, source-neutral import pipeline (the same `jobs` / `job_items` machinery as Darkadia). The only vglist-specific code is the **mapper**: `Parse(raw []byte) ([]importmodel.Game, error)` plus a signature validator. Everything after the mapper — IGDB matching, Unmatched items (`pending_review`), finalising into `user_games` + `user_game_platforms`, additive merge, job history — is identical for every source.
 
 ---
 
@@ -30,7 +30,7 @@ Identifying games requires IGDB. **The import is blocked unless IGDB is configur
 | **Platform** | A platform the user owns the game on. vglist platform names are free-form **Wikidata English labels** (e.g. `"Microsoft Windows"`, `"PlayStation 4"`), not a fixed enum. |
 | **Store** | A digital storefront the user owns the game through (e.g. Steam, GOG). vglist store names are **arbitrary admin-entered strings**, not a fixed list. Platforms and stores are two independent sets on the entry — vglist does **not** pair a specific store with a specific platform. |
 | **IGDB** | The canonical game database Nexorious uses to identify games. Required for this import. |
-| **pending_review** | The state in which a game's IGDB match was ambiguous and the user must pick a candidate (or skip). Shared with the sync system. |
+| **Unmatched** | An import item whose IGDB match was ambiguous, waiting for the user to pick a candidate (or skip); its status is `pending_review`. It keeps the import's Job open, where a sync leaves such a game Unmatched without waiting. |
 
 ---
 
@@ -115,7 +115,7 @@ unplayed  in_progress  dropped  completed  fully_completed  not_applicable  paus
 
 ### Pipeline shape
 
-The mapper parses the JSON into one canonical `importmodel.Game` per entry. The shared pipeline then matches each title to IGDB (auto-resolve or `pending_review`), and on finalise writes `user_games` + `user_game_platforms` with additive merge semantics. None of that is vglist-specific.
+The mapper parses the JSON into one canonical `importmodel.Game` per entry. The shared pipeline then matches each title to IGDB (auto-resolve, or an Unmatched item in `pending_review`), and on finalise writes `user_games` + `user_game_platforms` with additive merge semantics. None of that is vglist-specific.
 
 ### Prerequisite: IGDB is required
 
@@ -159,7 +159,7 @@ Every entry is identified by title, so the upload is refused up front with a cle
 
 This is the only non-trivial part of the vglist mapper, because vglist gives two **unpaired** sets (`platforms` and `stores`) and Nexorious models ownership as `(platform, storefront)` entries. The mapper consolidates them as follows.
 
-**Platform name mapping.** Each `platforms[].name` (a Wikidata label) is mapped to a Nexorious platform slug via a case-insensitive table with aliases (e.g. `"Microsoft Windows"`/`"Windows"`/`"PC"` → `pc-windows`; `"macOS"`/`"Mac OS X"`/`"OS X"` → `mac`; `"PlayStation Portable"` → `playstation-psp`). A label absent from the table is **preserved as a provenance note** (`Owned on <label> (no Nexorious platform mapping).`), never dropped and never a failure — the same rule as Darkadia. Because vglist platform names are free-form Wikidata labels with no fixed list, the table covers the common families and the note is the safety net for the long tail.
+**Platform name mapping.** Each `platforms[].name` (a Wikidata label) is mapped to a Nexorious platform slug via a case-insensitive table with aliases (e.g. `"Microsoft Windows"`/`"Windows"`/`"PC"` → `pc-windows`; `"macOS"`/`"Mac OS X"`/`"OS X"` → `mac`; `"PlayStation Portable"` → `playstation-psp`; `"Sega Saturn"` → `sega-saturn`; `"Commodore Amiga"`/`"Amiga CD32"` → `amiga`). A label absent from the table is **preserved as a provenance note** (`Owned on <label> (no Nexorious platform mapping).`), never dropped and never a failure — the same rule as Darkadia. Because vglist platform names are free-form Wikidata labels with no fixed list, the table covers most platforms Nexorious has, by Wikidata's label and other names in use, and the note is the safety net for the long tail.
 
 **Store name mapping.** Each `stores[].name` is mapped (case-insensitive, alias-tolerant) to a Nexorious storefront slug. Each store also carries a **default platform** and a **compatibility set** — the platforms that storefront can plausibly sit on:
 
@@ -169,16 +169,16 @@ This is the only non-trivial part of the vglist mapper, because vglist gives two
 | GOG / GOG.com | `gog` | `pc-windows` | pc-windows, pc-linux, mac |
 | Epic Games Store / Epic | `epic-games-store` | `pc-windows` | pc-windows, pc-linux, mac |
 | Humble (Store/Bundle) | `humble-bundle` | `pc-windows` | pc-windows, pc-linux, mac |
-| itch.io / itch | `itch-io` | `pc-windows` | pc-windows, pc-linux, mac |
+| itch.io / itch | `itch-io` | `pc-windows` | pc-windows, pc-linux, mac, playdate, arduboy |
 | Origin / EA App | `origin-ea-app` | `pc-windows` | pc-windows |
 | Uplay / Ubisoft Connect / Ubisoft Store | `uplay` | `pc-windows` | pc-windows |
 | GamersGate | `gamersgate` | `pc-windows` | pc-windows |
 | Battle.net / Battlenet / Blizzard Battle.net / Blizzard | `battle-net` | `pc-windows` | pc-windows, mac |
 | Google Play (Store) | `google-play-store` | `android` | android |
-| Apple App Store / App Store | `apple-app-store` | `ios` | ios, mac |
+| Apple App Store / App Store | `apple-app-store` | `ios` | ios, mac, visionos |
 | PlayStation Store / PlayStation Network / PSN | `playstation-store` | _(none)_ | playstation-3/4/5, playstation-vita, playstation-psp |
 | Nintendo eShop / eShop | `nintendo-eshop` | _(none)_ | nintendo-switch, nintendo-switch-2, nintendo-wii-u, nintendo-3ds |
-| Microsoft Store / Xbox (Games) Store | `microsoft-store` | _(none)_ | xbox-360, xbox-one, xbox-series, pc-windows |
+| Microsoft Store / Xbox (Games) Store | `microsoft-store` | _(none)_ | xbox-360, xbox-one, xbox-series, pc-windows, windows-phone |
 
 A store name absent from the table is **preserved as a provenance note** (`Store: <name> (no Nexorious storefront mapping).`).
 
@@ -205,7 +205,7 @@ Shared and additive-only, identical to Darkadia: never clear the library, never 
 
 ### Review, resolution, and cleanup
 
-Ambiguous IGDB matches flow to the existing generic `pending_review` surface (`JobItemsDetails` + `IGDBMatchDialog`); vglist gets no bespoke review UI.
+Ambiguous IGDB matches are Unmatched items on the existing generic `pending_review` surface (`JobItemsDetails` + `IGDBMatchDialog`); vglist gets no bespoke review UI.
 
 ---
 

@@ -34,6 +34,14 @@ describe('PlaystationStoreConnectionCard', () => {
         screen.getByText('Connect your PlayStation Store account to sync your game library'),
       ).toBeInTheDocument();
     });
+
+    it('says the connection is unofficial, without asking for a confirmation', () => {
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
+
+      expect(screen.getByText(/not supported by PlayStation Store/)).toBeInTheDocument();
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Configure PSN' })).toBeEnabled();
+    });
   });
 
   describe('configured state', () => {

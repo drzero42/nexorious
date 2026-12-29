@@ -19,27 +19,31 @@ import (
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
+	"github.com/drzero42/nexorious/internal/twofactor"
 )
 
 // adminUserResponse is the serialised user shape returned by every admin endpoint.
 // It deliberately omits password_hash.
 type adminUserResponse struct {
-	ID        string    `json:"id"`
-	Username  string    `json:"username"`
-	IsActive  bool      `json:"is_active"`
-	IsAdmin   bool      `json:"is_admin"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID       string `json:"id"`
+	Username string `json:"username"`
+	IsActive bool   `json:"is_active"`
+	IsAdmin  bool   `json:"is_admin"`
+	// TwoFactorEnabled is whether the user has Two-factor sign-in on.
+	TwoFactorEnabled bool      `json:"two_factor_enabled"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
-func newAdminUserResponse(u *models.User) adminUserResponse {
+func newAdminUserResponse(u *models.User, twoFactorOn bool) adminUserResponse {
 	return adminUserResponse{
-		ID:        u.ID,
-		Username:  u.Username,
-		IsActive:  u.IsActive,
-		IsAdmin:   u.IsAdmin,
-		CreatedAt: u.CreatedAt,
-		UpdatedAt: u.UpdatedAt,
+		ID:               u.ID,
+		Username:         u.Username,
+		IsActive:         u.IsActive,
+		IsAdmin:          u.IsAdmin,
+		TwoFactorEnabled: twoFactorOn,
+		CreatedAt:        u.CreatedAt,
+		UpdatedAt:        u.UpdatedAt,
 	}
 }
 
@@ -85,7 +89,7 @@ type adminSuccessResponse struct {
 	Message string `json:"message"`
 }
 
-// AdminUsersHandler exposes the seven /api/auth/admin/users/* endpoints.
+// AdminUsersHandler exposes the /api/auth/admin/users/* endpoints.
 type AdminUsersHandler struct {
 	db *bun.DB
 	lc *joblifecycle.Module
@@ -102,6 +106,7 @@ func (h *AdminUsersHandler) RegisterRoutes(g *echo.Group) {
 	g.POST("/api/auth/admin/users", h.HandleCreate)
 	g.GET("/api/auth/admin/users", h.HandleList)
 	g.PUT("/api/auth/admin/users/:id/password", h.HandleResetPassword)
+	g.DELETE("/api/auth/admin/users/:id/two-factor", h.HandleResetTwoFactor)
 	g.GET("/api/auth/admin/users/:id/deletion-impact", h.HandleDeletionImpact)
 	g.GET("/api/auth/admin/users/:id", h.HandleGet)
 	g.PUT("/api/auth/admin/users/:id", h.HandleUpdate)
@@ -170,7 +175,7 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 		slog.ErrorContext(ctx, "admin create user: seed notification subscriptions", "target_user_id", user.ID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 
-	return c.JSON(http.StatusCreated, newAdminUserResponse(user))
+	return c.JSON(http.StatusCreated, newAdminUserResponse(user, false))
 }
 
 // HandleList returns all users, newest first.
@@ -181,9 +186,14 @@ func (h *AdminUsersHandler) HandleList(c *echo.Context) error {
 		logDBError(ctx, "admin list users: scan", err)
 		return apierror.New(apierror.InternalError).InErrorField()
 	}
+	twoFactorOn, err := twofactor.UsersOn(ctx, h.db)
+	if err != nil {
+		logDBError(ctx, "admin list users: two-factor", err)
+		return apierror.New(apierror.InternalError).InErrorField()
+	}
 	out := make([]adminUserResponse, 0, len(users))
 	for i := range users {
-		out = append(out, newAdminUserResponse(&users[i]))
+		out = append(out, newAdminUserResponse(&users[i], twoFactorOn[users[i].ID]))
 	}
 	return c.JSON(http.StatusOK, out)
 }
@@ -199,7 +209,17 @@ func (h *AdminUsersHandler) HandleGet(c *echo.Context) error {
 		logDBError(c.Request().Context(), "admin get user: scan", err)
 		return apierror.New(apierror.InternalError).InErrorField()
 	}
-	return c.JSON(http.StatusOK, newAdminUserResponse(user))
+	return h.answerUser(c, user)
+}
+
+// answerUser answers with the user, including whether Two-factor sign-in is on.
+func (h *AdminUsersHandler) answerUser(c *echo.Context, user *models.User) error {
+	on, err := twofactor.IsOn(c.Request().Context(), h.db, user.ID)
+	if err != nil {
+		logDBError(c.Request().Context(), "admin user: two-factor", err)
+		return apierror.New(apierror.InternalError).InErrorField()
+	}
+	return c.JSON(http.StatusOK, newAdminUserResponse(user, on))
 }
 
 // HandleUpdate applies a partial update to the user.
@@ -284,6 +304,7 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 				Exec(ctx); err != nil {
 				return err
 			}
+			return twofactor.VoidPendingLogins(ctx, tx, id)
 		}
 		return nil
 	})
@@ -292,7 +313,7 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 		return apierror.New(apierror.InternalError).InErrorField()
 	}
 
-	return c.JSON(http.StatusOK, newAdminUserResponse(user))
+	return h.answerUser(c, user)
 }
 
 // HandleResetPassword sets a new password and wipes all sessions for the target
@@ -342,6 +363,9 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 			Exec(ctx); err != nil {
 			return err
 		}
+		if err := twofactor.VoidPendingLogins(ctx, tx, id); err != nil {
+			return err
+		}
 		if req.RevokeAPIKeys {
 			if err := revokeAllAPIKeys(ctx, tx, id); err != nil {
 				return err
@@ -356,6 +380,31 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 
 	return c.JSON(http.StatusOK, adminSuccessResponse{
 		Message: "Password reset successfully. User will need to log in again.",
+	})
+}
+
+// HandleResetTwoFactor turns another user's Two-factor sign-in off and signs
+// them out everywhere. Admins turn off their own in the settings, with a code;
+// the refusal here keeps this from being a way around it.
+func (h *AdminUsersHandler) HandleResetTwoFactor(c *echo.Context) error {
+	id := c.Param("id")
+	ctx := c.Request().Context()
+	if id == auth.UserIDFromContext(c) {
+		return apierror.New(apierror.CannotResetOwnTwoFactor).InErrorField()
+	}
+	wasOn, err := twofactor.Reset(context.WithoutCancel(ctx), h.db, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apierror.New(apierror.UserNotFound).InErrorField()
+	}
+	if err != nil {
+		logDBError(ctx, "admin reset two-factor", err)
+		return apierror.New(apierror.InternalError).InErrorField()
+	}
+	if !wasOn {
+		return apierror.New(apierror.TwoFactorNotOn).InErrorField()
+	}
+	return c.JSON(http.StatusOK, adminSuccessResponse{
+		Message: "Two-factor sign-in turned off. User will need to log in again.",
 	})
 }
 

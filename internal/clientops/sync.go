@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/drzero42/nexorious/internal/cliclient"
 )
@@ -31,6 +32,22 @@ func ResolveStorefront(ctx context.Context, c *cliclient.Client, key, arg string
 		slugs[i] = cfg.Storefront
 	}
 	return "", fmt.Errorf("unknown storefront %q; valid: %s", arg, strings.Join(slugs, ", "))
+}
+
+// SyncStatusUnmatched is the sync_status of an entry the user still has to
+// match or skip.
+const SyncStatusUnmatched = "unmatched"
+
+// Unmatched returns the Unmatched entries of a storefront's External game
+// list, in the list's order: the games a review walks through.
+func Unmatched(all []cliclient.ExternalGame) []cliclient.ExternalGame {
+	var out []cliclient.ExternalGame
+	for _, eg := range all {
+		if eg.SyncStatus == SyncStatusUnmatched {
+			out = append(out, eg)
+		}
+	}
+	return out
 }
 
 // ExternalGameMatch is one entry of a storefront's External game list that a
@@ -167,4 +184,22 @@ func ResolveExternalDecision(ctx context.Context, c *cliclient.Client, key, sf, 
 		}
 	}
 	return ExternalTarget{}, cands, nil
+}
+
+// WaitForMicrosoftStore finishes the Microsoft Store sign-in attemptID names,
+// asking every `every` until the user has entered the code. It ends with the
+// Connection, with the server's error (the code expired, or was refused), or
+// when ctx ends.
+func WaitForMicrosoftStore(ctx context.Context, c *cliclient.Client, key, attemptID string, every time.Duration) (cliclient.Connection, error) {
+	for {
+		conn, pending, err := c.ConnectMicrosoftStore(ctx, key, attemptID)
+		if err != nil || !pending {
+			return conn, err
+		}
+		select {
+		case <-ctx.Done():
+			return cliclient.Connection{}, ctx.Err()
+		case <-time.After(every):
+		}
+	}
 }

@@ -26,12 +26,23 @@ type Sighting struct {
 	OwnershipStatus enum.OwnershipStatus
 	// SourceMetadata is kept as stored when empty.
 	SourceMetadata map[string]string
+	// StoreLink is the store link the storefront's library names (itch.io's
+	// page URL); the stored one is kept when it is empty.
+	StoreLink string
+	// IGDBStoreID is the ID IGDB keeps for the product, empty for a
+	// storefront without one or a sync that found none (an Epic catalog
+	// lookup that failed). An empty one keeps the stored ID; a changed ID
+	// clears the stored lookup result.
+	IGDBStoreID string
 	// Platforms are canonical platform slugs, already resolved by the caller.
-	// The playtime and achievements go on the first one.
-	Platforms            []string
-	PlaytimeHours        float64
-	AchievementsUnlocked *int
-	AchievementsTotal    *int
+	// PlaytimeHours and the achievements go on the first one.
+	Platforms     []string
+	PlaytimeHours float64
+	// PlatformPlaytimeHours, when not nil, gives each platform its own hours
+	// in place of PlaytimeHours; a platform missing from it gets 0.
+	PlatformPlaytimeHours map[string]float64
+	AchievementsUnlocked  *int
+	AchievementsTotal     *int
 }
 
 // Seen writes a game a sync fetched, and its platform rows, and returns its
@@ -51,17 +62,20 @@ func Seen(ctx context.Context, db bun.IDB, s Sighting) (id string, skipped bool,
 		sourceMetaJSON, _ = json.Marshal(s.SourceMetadata) //nolint:errcheck // marshaling a map[string]string cannot fail
 	}
 	if err := db.NewRaw(`
-		INSERT INTO external_games (id, user_id, storefront, external_id, title, is_available, ownership_status, source_metadata, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, true, ?, ?, now(), now())
+		INSERT INTO external_games (id, user_id, storefront, external_id, title, is_available, ownership_status, source_metadata, store_link, igdb_store_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, true, ?, ?, NULLIF(?, ''), NULLIF(?, ''), now(), now())
 		ON CONFLICT (user_id, storefront, external_id) DO UPDATE SET
 			title = EXCLUDED.title,
+			igdb_store_id = COALESCE(EXCLUDED.igdb_store_id, external_games.igdb_store_id),
+			`+clearStaleStoreIDResult+`
 			ownership_status = EXCLUDED.ownership_status,
 			source_metadata = COALESCE(EXCLUDED.source_metadata, external_games.source_metadata),
+			store_link = COALESCE(EXCLUDED.store_link, external_games.store_link),
 			is_available = true,
 			updated_at = now()
 		RETURNING id, is_skipped`,
 		uuid.NewString(), s.UserID, s.Storefront, s.ExternalID, s.Title,
-		s.OwnershipStatus, nullableJSON(sourceMetaJSON),
+		s.OwnershipStatus, nullableJSON(sourceMetaJSON), s.StoreLink, s.IGDBStoreID,
 	).Scan(ctx, &row); err != nil {
 		return "", false, fmt.Errorf("upsert external_game: %w", err)
 	}
@@ -84,8 +98,12 @@ func upsertPlatforms(ctx context.Context, db bun.IDB, id string, s Sighting) err
 	for i, platform := range s.Platforms {
 		hours := 0.0
 		var unlocked, total *int
-		if i == 0 {
+		if s.PlatformPlaytimeHours != nil {
+			hours = s.PlatformPlaytimeHours[platform]
+		} else if i == 0 {
 			hours = s.PlaytimeHours
+		}
+		if i == 0 {
 			unlocked = s.AchievementsUnlocked
 			total = s.AchievementsTotal
 		}
@@ -141,21 +159,63 @@ func AutoMatch(ctx context.Context, db bun.IDB, id, storefrontTitle string, igdb
 	if err != nil || took {
 		return false, err
 	}
-	if err := igdbgame.EnsureStub(ctx, db, igdbID, cmp.Or(igdbTitle, storefrontTitle)); err != nil {
+	return matchUndecided(ctx, db, id, igdbID, cmp.Or(igdbTitle, storefrontTitle))
+}
+
+// matchUndecided matches the External game id to igdbID, creating its games
+// row titled igdbTitle, unless the game has a decision. It reports whether it
+// wrote igdbID.
+func matchUndecided(ctx context.Context, db bun.IDB, id string, igdbID int32, igdbTitle string) (bool, error) {
+	if err := igdbgame.EnsureStub(ctx, db, igdbID, igdbTitle); err != nil {
 		return false, err
 	}
 	res, err := db.NewRaw(
-		`UPDATE external_games eg SET resolved_igdb_id = ?, updated_at = now() WHERE eg.id = ? AND `+Undecided("eg"),
+		`UPDATE external_games eg SET resolved_igdb_id = ?, failed_at = NULL, updated_at = now() WHERE eg.id = ? AND `+Undecided("eg"),
 		igdbID, id,
 	).Exec(ctx)
 	if err != nil {
-		return false, fmt.Errorf("auto-match external_game: %w", err)
+		return false, fmt.Errorf("match external_game: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		return false, fmt.Errorf("auto-match external_game: rows affected: %w", err)
+		return false, fmt.Errorf("match external_game: rows affected: %w", err)
 	}
 	return n > 0, nil
+}
+
+// AutoSkip is the sync's own Skip (#2100): the External game id, which its
+// storefront's name marks as not a game and which the match worker's search
+// found no match for, is skipped as the user's Skip would skip it alone. It
+// is skipped only when it has no decision, the user has not unskipped it
+// (skip_cleared) and no same-title game has a decision it would take
+// (precedent). It reports whether it skipped the game; when it did not, the
+// caller leaves the game Unmatched, which takes a precedent or a Match made
+// meanwhile.
+func AutoSkip(ctx context.Context, db bun.IDB, id string) (bool, error) {
+	res, err := db.NewRaw(
+		`UPDATE external_games e SET is_skipped = true, failed_at = NULL, updated_at = now()
+		 WHERE e.id = ? AND NOT e.skip_cleared AND `+Undecided("e")+`
+		   AND NOT EXISTS (SELECT 1 `+precedentFrom+`)`,
+		id, id,
+	).Exec(ctx)
+	if err != nil {
+		return false, fmt.Errorf("skip external_game: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("skip external_game: rows affected: %w", err)
+	}
+	return n > 0, nil
+}
+
+// MatchDLC is the write of the IGDB DLC an Owned extra was found to be
+// (internal/dlcimport, #2076): the External game id is matched to igdbID unless
+// the user decided it. Unlike AutoMatch it takes no same-title game's decision:
+// two games' extras often share a title ("Season Pass", a character pack), and
+// the DLC was already chosen from its own parent's list. It reports whether
+// it wrote igdbID.
+func MatchDLC(ctx context.Context, db bun.IDB, id string, igdbID int32, igdbTitle string) (bool, error) {
+	return matchUndecided(ctx, db, id, igdbID, igdbTitle)
 }
 
 // MatchUnderLock reads the match of the External game id and share-locks its

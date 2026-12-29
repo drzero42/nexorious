@@ -248,7 +248,7 @@ func TestBuildJSONDoc(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			tc.check(t, buildJSONDoc(tc.games, nil))
+			tc.check(t, buildJSONDoc(tc.games, nil, nil))
 		})
 	}
 }

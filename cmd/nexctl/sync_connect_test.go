@@ -280,3 +280,75 @@ func TestSyncConnectAmazonGamesRedirectWithoutAttempt(t *testing.T) {
 		t.Fatalf("err = %v, want it to ask for --attempt-id", err)
 	}
 }
+
+// Off a terminal nothing can wait for the code, so connect prints it with
+// the command that finishes the sign-in.
+func TestSyncConnectMicrosoftStoreStartOffTTY(t *testing.T) {
+	mux := http.NewServeMux()
+	serveSyncConfigs(mux, "microsoft-store")
+	mux.HandleFunc("/api/sync/microsoft-store/connection/login", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"attempt_id": "att-9", "user_code": "ABCD1234", "verification_uri": "https://www.microsoft.com/link",
+			"expires_in": 900, "interval": 5,
+		})
+	})
+	mux.HandleFunc("/api/sync/microsoft-store/connection", func(http.ResponseWriter, *http.Request) {
+		t.Error("the code cannot have been entered yet; no PUT expected")
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	out, err := runNexctl(t, srv.URL, "", "sync", "connect", "microsoft-store")
+	if err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
+	}
+	for _, want := range []string{"https://www.microsoft.com/link", "ABCD1234", "within 15 minutes", "nexctl sync connect microsoft-store --attempt-id att-9"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output = %q, want it to contain %q", out, want)
+		}
+	}
+}
+
+func TestSyncConnectMicrosoftStoreFinish(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		status  int
+		body    map[string]any
+		wantOut string
+		wantErr string
+	}{
+		{"connected", http.StatusOK, connection("Player One"), "connected microsoft-store as Player One", ""},
+		{"code not entered yet", http.StatusAccepted, map[string]any{"pending": true}, "", "has not been entered yet"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := http.NewServeMux()
+			serveSyncConfigs(mux, "microsoft-store")
+			mux.HandleFunc("/api/sync/microsoft-store/connection/login", func(http.ResponseWriter, *http.Request) {
+				t.Error("an attempt id was given; no new sign-in should start")
+			})
+			mux.HandleFunc("/api/sync/microsoft-store/connection", func(w http.ResponseWriter, r *http.Request) {
+				var body map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				if r.Method != http.MethodPut || body["attempt_id"] != "att-1" {
+					t.Errorf("request = %s %v", r.Method, body)
+				}
+				w.WriteHeader(tc.status)
+				_ = json.NewEncoder(w).Encode(tc.body)
+			})
+			srv := httptest.NewServer(mux)
+			t.Cleanup(srv.Close)
+			out, err := runNexctl(t, srv.URL, "", "sync", "connect", "microsoft-store", "--attempt-id", "att-1")
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(out, tc.wantOut) {
+				t.Fatalf("out = %q, err = %v", out, err)
+			}
+		})
+	}
+}

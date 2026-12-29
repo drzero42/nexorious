@@ -1,7 +1,9 @@
 // The content script on a paired host. It runs after browser-api.js and
 // protocol.js, in the top frame of every page on the host, and also in the
-// open tabs when the user pairs, so it may run more than once in a page: the
-// first run listens, and every run announces.
+// open tabs when the user pairs or the helper is updated, so it may run more
+// than once in a page: the first run listens, and every run announces. A run
+// whose extension context an update took away stops listening, and leaves the
+// page to the updated one.
 //
 // It passes the Handoff protocol (protocol.js) between the page and the
 // background. It accepts messages only from the page itself, in its own
@@ -108,8 +110,19 @@ function openPageHandoff(version, request) {
   }
 }
 
-/** @param {MessageEvent} event */
+/**
+ * Answers the page's requests. Once the helper is updated, Chrome leaves this
+ * script running in the page with its extension context gone (`api.runtime`
+ * unset), and runs the updated script beside it: this one then stops
+ * listening, and leaves the page to that one.
+ *
+ * @param {MessageEvent} event
+ */
 function onPageMessage(event) {
+  if (!api.runtime?.id) {
+    window.removeEventListener("message", onPageMessage);
+    return;
+  }
   if (event.source !== window || event.origin !== location.origin) return;
   const read = readPageRequest(event.data);
   if (!read) return;

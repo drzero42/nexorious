@@ -1,4 +1,5 @@
-// The toolbar button's popup. On a page carrying Nexorious's marker it offers
+// The toolbar button's popup (a tab of its own in Firefox for Android). On
+// the page it was opened from, when that carries Nexorious's marker it offers
 // to pair the page's origin; on a paired origin it offers Unpair; anywhere
 // else it says how to pair.
 
@@ -23,9 +24,30 @@ async function hasNexoriousMarker(tabId) {
   }
 }
 
+/**
+ * The tab the popup was opened from. On desktop that is the active tab.
+ * Firefox for Android opens the popup as a tab of its own, which is then the
+ * active one: the page is its opener, or else the tab used last before it.
+ *
+ * @returns {Promise<chrome.tabs.Tab | undefined>}
+ */
+async function openedFromTab() {
+  const [active] = await api.tabs.query({ active: true, currentWindow: true });
+  if (active?.url?.split(/[?#]/)[0] !== api.runtime.getURL("popup.html")) return active;
+  if (active.openerTabId !== undefined) {
+    const opener = await api.tabs.get(active.openerTabId).catch(() => undefined);
+    if (opener) return opener;
+  }
+  const others = (await api.tabs.query({ currentWindow: true })).filter((tab) => tab.id !== active.id);
+  return others.reduce(
+    (/** @type {chrome.tabs.Tab | undefined} */ last, tab) => ((tab.lastAccessed ?? 0) > (last?.lastAccessed ?? 0) ? tab : last),
+    undefined,
+  );
+}
+
 /** @returns {Promise<Page | null>} */
-async function readActivePage() {
-  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+async function readOpenedFromPage() {
+  const tab = await openedFromTab();
   const origin = tab?.url ? pairingOrigin(tab.url) : null;
   if (tab?.id === undefined || !origin) return null;
   return { tabId: tab.id, origin, isNexorious: await hasNexoriousMarker(tab.id) };
@@ -87,7 +109,7 @@ function listen(page) {
 }
 
 localizePage();
-readActivePage().then(async (page) => {
+readOpenedFromPage().then(async (page) => {
   listen(page);
   await render(page);
 });

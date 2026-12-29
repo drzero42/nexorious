@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
 
@@ -7,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { changelogKeys, useChangelogContent } from '@/hooks';
+import { isChangelogLink } from './whats-new-link';
 
 const MarkdownDoc = lazy(() =>
   import('@/components/docs/markdown-doc').then((m) => ({ default: m.MarkdownDoc })),
@@ -20,12 +22,16 @@ interface WhatsNewProps {
 export function WhatsNew({ hasUnseen }: WhatsNewProps) {
   const { t } = useTranslation('shell');
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  // A link to the changelog (the new-version push notification) opens the dialog.
+  const openedByLink = isChangelogLink(useSearch({ strict: false }));
+  const isOpen = open || openedByLink;
 
   // Content fetch is gated on the dialog being open; fetching marks releases
   // seen server-side, so we clear the dot after a successful open.
-  const { data, isLoading } = useChangelogContent({ all: showAll }, open);
+  const { data, isLoading } = useChangelogContent({ all: showAll }, isOpen);
 
   function openDialog() {
     setShowAll(false);
@@ -34,12 +40,20 @@ export function WhatsNew({ hasUnseen }: WhatsNewProps) {
     void queryClient.invalidateQueries({ queryKey: changelogKeys.unseen() });
   }
 
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      void queryClient.invalidateQueries({ queryKey: changelogKeys.unseen() });
+      if (openedByLink) void navigate({ to: '/dashboard', search: {}, replace: true });
+    }
+  }
+
   return (
     <>
       <button
         type="button"
         onClick={openDialog}
-        className="inline-flex items-center gap-1 underline hover:text-foreground"
+        className="inline-flex min-h-6 shrink-0 items-center gap-1 text-sidebar-foreground hover:underline"
       >
         {t('whatsNew.title')}
         {hasUnseen && (
@@ -50,7 +64,7 @@ export function WhatsNew({ hasUnseen }: WhatsNewProps) {
         )}
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
         <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -71,7 +85,7 @@ export function WhatsNew({ hasUnseen }: WhatsNewProps) {
             <p className="text-sm text-muted-foreground">{t('whatsNew.upToDate')}</p>
           ) : (
             <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-              <MarkdownDoc slug="changelog" markdown={data.markdown} />
+              <MarkdownDoc markdown={data.markdown} />
             </Suspense>
           )}
 

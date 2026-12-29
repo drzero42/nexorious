@@ -1,5 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import * as syncApi from '@/api/sync';
@@ -15,6 +21,9 @@ import type {
   ManualSyncResponse,
   StorefrontConnection,
   AmazonGamesLoginResponse,
+  ItchIOLoginResponse,
+  NintendoEShopLoginResponse,
+  MicrosoftStoreLoginResponse,
 } from '@/types';
 
 // Query Keys
@@ -50,8 +59,8 @@ export function useSyncConfig(platform: SyncStorefront) {
   });
 }
 
-export function useSyncStatus(platform: SyncStorefront) {
-  return useQuery({
+export function syncStatusQueryOptions(platform: SyncStorefront) {
+  return queryOptions({
     queryKey: syncKeys.status(platform),
     queryFn: () => syncApi.getSyncStatus(platform),
     refetchInterval: (query) => {
@@ -61,6 +70,10 @@ export function useSyncStatus(platform: SyncStorefront) {
       return data?.isSyncing ? 5000 : 30000;
     },
   });
+}
+
+export function useSyncStatus(platform: SyncStorefront) {
+  return useQuery(syncStatusQueryOptions(platform));
 }
 
 /**
@@ -194,6 +207,16 @@ export function useConnectSteam() {
   );
 }
 
+export function useAddSteamStoreSignIn() {
+  return useConnectionMutation(SyncStorefront.STEAM, (refreshToken: string) =>
+    syncApi.addSteamStoreSignIn(refreshToken),
+  );
+}
+
+export function useRemoveSteamStoreSignIn() {
+  return useConnectionMutation(SyncStorefront.STEAM, () => syncApi.removeSteamStoreSignIn());
+}
+
 export function useConnectPlaystationStore() {
   return useConnectionMutation(SyncStorefront.PLAYSTATION_STORE, (npssoToken: string) =>
     syncApi.connectPlaystationStore(npssoToken),
@@ -239,6 +262,68 @@ export function useConnectAmazonGames() {
 }
 
 /**
+ * Starts an itch.io sign-in; returns the itch.io page to open and the attempt id.
+ */
+export function useStartItchIOLogin() {
+  return useMutation<ItchIOLoginResponse, Error>({
+    mutationFn: () => syncApi.startItchIOLogin(),
+  });
+}
+
+/**
+ * Finishes an itch.io sign-in with the pasted code.
+ */
+export function useConnectItchIO() {
+  return useConnectionMutation(
+    SyncStorefront.ITCH_IO,
+    ({ attemptId, authCode }: { attemptId: string; authCode: string }) =>
+      syncApi.connectItchIO(attemptId, authCode),
+  );
+}
+
+/**
+ * Starts a Nintendo sign-in; returns Nintendo's page to open and the attempt id.
+ */
+export function useStartNintendoEShopLogin() {
+  return useMutation<NintendoEShopLoginResponse, Error>({
+    mutationFn: () => syncApi.startNintendoEShopLogin(),
+  });
+}
+
+/**
+ * Finishes a Nintendo sign-in with the pasted link.
+ */
+export function useConnectNintendoEShop() {
+  return useConnectionMutation(
+    SyncStorefront.NINTENDO_ESHOP,
+    ({ attemptId, link }: { attemptId: string; link: string }) =>
+      syncApi.connectNintendoEShop(attemptId, link),
+  );
+}
+
+/**
+ * Starts a Microsoft Store sign-in; returns the code to enter at Microsoft and the attempt id.
+ */
+export function useStartMicrosoftStoreLogin() {
+  return useMutation<MicrosoftStoreLoginResponse, Error>({
+    mutationFn: () => syncApi.startMicrosoftStoreLogin(),
+  });
+}
+
+/**
+ * Asks whether the code of a Microsoft Store sign-in has been entered. Resolves
+ * to null while it has not; the connection state is refreshed only once it has.
+ */
+export function useConnectMicrosoftStore() {
+  const queryClient = useQueryClient();
+  return useMutation<StorefrontConnection | null, Error, string>({
+    mutationFn: (attemptId) => syncApi.connectMicrosoftStore(attemptId),
+    onSuccess: (connection) =>
+      connection ? refreshConnectionState(queryClient, SyncStorefront.MICROSOFT_STORE) : undefined,
+  });
+}
+
+/**
  * Removes a store's stored sign-in.
  */
 export function useDisconnect(storefront: SyncStorefront) {
@@ -272,7 +357,19 @@ export function useExternalGames(platform: SyncStorefront, options?: { refetchIn
 }
 
 /**
- * Names the decision on success (stale-views).
+ * Waits until the External games on screen are refetched after a decision, so
+ * its mutation is pending for as long as the list still shows the old state.
+ * Joins the refetch the decision already started.
+ */
+function externalGamesRefetched(queryClient: QueryClient): Promise<void> {
+  return queryClient.refetchQueries(
+    { queryKey: [...syncKeys.all, 'external-games'], type: 'active' },
+    { cancelRefetch: false },
+  );
+}
+
+/**
+ * Names the decision on success (stale-views). Pending until the list shows it.
  */
 export function useSkipExternalGame() {
   const { t } = useTranslation('sync');
@@ -282,6 +379,31 @@ export function useSkipExternalGame() {
       syncApi.skipExternalGame(id, onlyThisEdition),
     onSuccess: () => {
       markDecisionChanged(queryClient, 'skip');
+      return externalGamesRefetched(queryClient);
+    },
+    onError: (err: Error) => {
+      toast.error(errorText(err, t('actions.skipFailed')));
+    },
+  });
+}
+
+/**
+ * Skip the rest: skips the given ids, then says how many the server could not
+ * skip. The list refreshes after a failure too: the games of the requests
+ * before it were skipped.
+ */
+export function useSkipExternalGames() {
+  const { t } = useTranslation('sync');
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => syncApi.skipExternalGames(ids),
+    onSettled: () => {
+      markDecisionChanged(queryClient, 'skip');
+    },
+    onSuccess: (notSkipped) => {
+      if (notSkipped.length > 0) {
+        toast.error(t('externalGames.skipRest.notSkipped', { count: notSkipped.length }));
+      }
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.skipFailed')));
@@ -300,6 +422,30 @@ export function useUnskipExternalGame() {
       syncApi.unskipExternalGame(id, onlyThisEdition),
     onSuccess: () => {
       markDecisionChanged(queryClient, 'unskip');
+    },
+    onError: (err: Error) => {
+      toast.error(errorText(err, t('actions.unskipFailed')));
+    },
+  });
+}
+
+/**
+ * Unskip all: unskips the given ids, then says how many the server could not
+ * unskip. The list refreshes after a failure too: the games of the requests
+ * before it were unskipped.
+ */
+export function useUnskipExternalGames() {
+  const { t } = useTranslation('sync');
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => syncApi.unskipExternalGames(ids),
+    onSettled: () => {
+      markDecisionChanged(queryClient, 'unskip');
+    },
+    onSuccess: (notUnskipped) => {
+      if (notUnskipped.length > 0) {
+        toast.error(t('externalGames.unskipAll.notUnskipped', { count: notUnskipped.length }));
+      }
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.unskipFailed')));
@@ -358,7 +504,7 @@ export function useRetryExternalGame() {
 }
 
 /**
- * Names the decision on success (stale-views).
+ * Names the decision on success (stale-views). Pending until the list shows it.
  */
 export function useMatchExternalGame() {
   const { t } = useTranslation('sync');
@@ -372,11 +518,12 @@ export function useMatchExternalGame() {
     }: {
       id: string;
       igdbId: number;
-      orphanAction?: 'keep' | 'remove';
+      orphanAction?: syncApi.OrphanAction;
       onlyThisEdition?: boolean;
     }) => syncApi.matchExternalGame(id, igdbId, orphanAction, onlyThisEdition),
     onSuccess: () => {
       markDecisionChanged(queryClient, 'match');
+      return externalGamesRefetched(queryClient);
     },
     onError: (err: Error) => {
       // The caller asks keep or remove and repeats the request.

@@ -426,6 +426,83 @@ func TestMCPGameList(t *testing.T) {
 	}
 }
 
+func TestMCPGameListPoolFacet(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/pools", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode([]map[string]any{{"id": "pool-42", "name": "Backlog"}})
+	})
+	mux.HandleFunc("/api/user-games", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("in_pool") != "pool-42" || q.Get("no_pool") != "true" {
+			t.Errorf("query = %s, want in_pool=pool-42 and no_pool=true", r.URL.RawQuery)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"user_games": []map[string]any{}, "total": 0})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	cs := mcpSession(t, srv.URL)
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "game_list",
+		Arguments: map[string]any{"in_pool": []string{"Backlog"}, "no_pool": true},
+	})
+	if err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+// game_list passes the achievement filters on, and each game carries its
+// Achievement progress, null for a game without one.
+func TestMCPGameListAchievements(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/user-games", func(w http.ResponseWriter, r *http.Request) {
+		want := "achievement_pct_min=99.5&achievements_missing_max=0&has_achievements=true&sort_by=achievement_pct"
+		if r.URL.RawQuery != want {
+			t.Errorf("query = %s, want %s", r.URL.RawQuery, want)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"user_games": []map[string]any{
+				{"id": "11111111-1111-1111-1111-111111111111", "game": map[string]any{"title": "Celeste"},
+					"achievement_progress": map[string]any{"unlocked": 32, "total": 32}},
+				{"id": "22222222-2222-2222-2222-222222222222", "game": map[string]any{"title": "Tetris"}},
+			},
+			"total": 2,
+		})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	res, err := mcpSession(t, srv.URL).CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "game_list",
+		Arguments: map[string]any{"has_achievements": true, "achievements_missing_max": 0,
+			"achievement_pct_min": 99.5, "sort_by": "achievement_pct"},
+	})
+	if err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+	b, _ := json.Marshal(res.StructuredContent)
+	var out struct {
+		Games []struct {
+			Title               string                         `json:"title"`
+			AchievementProgress *cliclient.AchievementProgress `json:"achievement_progress"`
+		} `json:"games"`
+	}
+	if err := json.Unmarshal(b, &out); err != nil {
+		t.Fatalf("unmarshal: %v\n%s", err, b)
+	}
+	if len(out.Games) != 2 || out.Games[0].AchievementProgress == nil ||
+		*out.Games[0].AchievementProgress != (cliclient.AchievementProgress{Unlocked: 32, Total: 32}) ||
+		out.Games[1].AchievementProgress != nil || !bytes.Contains(b, []byte(`"achievement_progress":null`)) {
+		t.Errorf("games = %s", b)
+	}
+}
+
 func TestMCPGameShowAmbiguous(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/user-games", func(w http.ResponseWriter, _ *http.Request) {
@@ -722,13 +799,17 @@ func TestMCPSyncReview(t *testing.T) {
 		_ = json.NewEncoder(w).Encode([]map[string]any{
 			{
 				"id": "aaa", "title": "Half-Life 3", "external_id": "ext-1",
-				"sync_status": "needs_review", "platforms": []string{"pc-windows"},
+				"sync_status": "unmatched", "platforms": []string{"pc-windows"},
 				"igdb_title": "Half-Life 3", "resolved_igdb_id": nil,
 			},
 			{
 				"id": "bbb", "title": "Portal 3", "external_id": "ext-2",
-				"sync_status": "synced", "platforms": []string{"pc-windows"},
+				"sync_status": "matched", "platforms": []string{"pc-windows"},
 				"igdb_title": "Portal 3", "resolved_igdb_id": 9999,
+			},
+			{
+				"id": "ccc", "title": "Ricochet 2", "external_id": "ext-3",
+				"sync_status": "failed", "platforms": []string{"pc-windows"},
 			},
 		})
 	})
@@ -737,7 +818,7 @@ func TestMCPSyncReview(t *testing.T) {
 
 	cs := mcpSession(t, srv.URL)
 
-	// happy path: only needs_review item appears in output
+	// Only the Unmatched entry appears, with its sync_status (#2101).
 	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
 		Name: "sync_review", Arguments: map[string]any{"storefront": "steam"}})
 	if err != nil || res.IsError {
@@ -751,15 +832,18 @@ func TestMCPSyncReview(t *testing.T) {
 	if out.Total != 1 || len(out.PendingReview) != 1 {
 		t.Fatalf("expected 1 pending_review item, got %d: %s", out.Total, b)
 	}
+	if out.PendingReview[0].SyncStatus != "unmatched" {
+		t.Fatalf("sync_status missing or wrong: %+v", out.PendingReview[0])
+	}
 	if out.PendingReview[0].Title != "Half-Life 3" {
 		t.Fatalf("wrong title: %+v", out.PendingReview[0])
 	}
 	if out.PendingReview[0].IgdbTitle == nil || *out.PendingReview[0].IgdbTitle != "Half-Life 3" {
 		t.Fatalf("igdb_title missing or wrong: %+v", out.PendingReview[0])
 	}
-	// Portal 3 must not appear (it's synced)
-	if bytes.Contains(b, []byte("Portal")) {
-		t.Fatalf("synced item should not appear in pending_review: %s", b)
+	// Portal 3 (matched) and Ricochet 2 (failed) must not appear.
+	if bytes.Contains(b, []byte("Portal")) || bytes.Contains(b, []byte("Ricochet")) {
+		t.Fatalf("a game that is not Unmatched appears in pending_review: %s", b)
 	}
 }
 

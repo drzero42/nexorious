@@ -6,6 +6,7 @@ import type { User } from '@/types';
 import * as authApi from '@/api/auth';
 import { ApiErrorException } from '@/api/client';
 import { endSession } from '@/lib/session';
+import { unsubscribeThisBrowser } from '@/lib/push';
 import { errorText } from '@/api/error-text';
 
 interface AuthContextValue {
@@ -13,7 +14,10 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
-  login: (username: string, password: string) => Promise<void>;
+  // Resolves to a pending login when the user has Two-factor sign-in on:
+  // loginWithCode then finishes it. Resolves to null once signed in.
+  login: (username: string, password: string) => Promise<string | null>;
+  loginWithCode: (pendingToken: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -49,12 +53,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, []);
 
-  const login = useCallback(async (username: string, password: string): Promise<void> => {
+  const attempt = useCallback(async (signIn: () => Promise<authApi.LoginResult>) => {
     setIsLoading(true);
     setLoginError(null);
     try {
-      const loggedInUser = await authApi.login(username, password);
-      setUser(loggedInUser);
+      const result = await signIn();
+      if ('pendingToken' in result) return result.pendingToken;
+      setUser(result.user);
+      return null;
     } catch (err) {
       setLoginError({ cause: err });
       setUser(null);
@@ -64,9 +70,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const login = useCallback(
+    (username: string, password: string) => attempt(() => authApi.login(username, password)),
+    [attempt],
+  );
+
+  const loginWithCode = useCallback(
+    async (pendingToken: string, code: string): Promise<void> => {
+      await attempt(async () => ({ user: await authApi.loginWithCode(pendingToken, code) }));
+    },
+    [attempt],
+  );
+
   const logout = useCallback(async (): Promise<void> => {
     try {
-      await authApi.logout();
+      // Logging out in a browser turns push off there.
+      await authApi.logout(await unsubscribeThisBrowser());
     } catch {
       // Ignore errors — the server clears the cookie; we clear local state regardless.
     }
@@ -92,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading,
     error,
     login,
+    loginWithCode,
     logout,
     clearError,
   };

@@ -84,11 +84,9 @@ func (w *CheckScheduledBackupWorker) Work(ctx context.Context, _ *river.Job[Chec
 	return nil
 }
 
-// logFailure logs a failed scheduled backup: the first failure in slot at Warn
-// when no client matches the database server (the health warning and the
-// notification tell the admin what to do) and at Error otherwise, and every
-// retry in the same slot at Debug. The slot last logged is kept in memory, so
-// a restart logs the current slot's failure once more.
+// logFailure logs a failed scheduled backup: the first failure in slot at
+// Error, and every retry in the same slot at Debug. The slot last logged is kept
+// in memory, so a restart logs the current slot's failure once more.
 func (w *CheckScheduledBackupWorker) logFailure(ctx context.Context, slot time.Time, err error) {
 	w.loggedMu.Lock()
 	first := !slot.Equal(w.loggedSlot)
@@ -96,14 +94,10 @@ func (w *CheckScheduledBackupWorker) logFailure(ctx context.Context, slot time.T
 	w.loggedMu.Unlock()
 
 	const msg = "scheduled backup failed"
-	var noClient *backup.NoClientError
-	switch {
-	case !first:
-		slog.DebugContext(ctx, msg, logging.KeyErr, err)
-	case errors.As(err, &noClient):
-		slog.WarnContext(ctx, msg, logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
-	default:
+	if first {
 		slog.ErrorContext(ctx, msg, logging.KeyErr, err)
+	} else {
+		slog.DebugContext(ctx, msg, logging.KeyErr, err)
 	}
 }
 

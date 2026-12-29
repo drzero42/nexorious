@@ -15,8 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useTranslation } from 'react-i18next';
-
-const PER_PAGE_OPTIONS = [25, 50, 100, 500] as const;
+import { PER_PAGE_OPTIONS } from '@/lib/page-params';
 
 export interface GamesPaginationProps {
   page: number;

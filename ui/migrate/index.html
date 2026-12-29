@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Nexorious — Database Migration</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
-  <meta name="theme-color" content="#6d28d9">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0c0a1c">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -23,7 +24,8 @@
     <p class="meta">
       First upgrade to <strong>v0.17.1</strong> and let it migrate fully, then upgrade to
       v0.90.0 or later. If the database is in an inconsistent state, the fallback is
-      export → fresh install → import (see the admin guide).
+      export → fresh install → import (see
+      <a href="/help/admin/upgrading/#upgrading-to-v0900-the-migration-squash" target="_blank" rel="noopener">the admin guide</a>).
     </p>
     {{else}}
     <p class="card-description">
@@ -33,6 +35,9 @@
     <button class="btn btn-primary" id="btn">{{if .Adopt}}Adopt &amp; Migrate{{else}}Run Migrations{{end}}</button>
     <p class="meta" id="status"></p>
     {{end}}
+    <div class="footer-row">
+      <a href="/help/admin/upgrading/" class="btn-link" target="_blank" rel="noopener">Help with upgrades</a>
+    </div>
   </div>
 
   <script src="/static/migrate.js"></script>

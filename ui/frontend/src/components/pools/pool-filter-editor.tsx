@@ -23,7 +23,10 @@ import {
   useFilterOptions,
   useAllTags,
 } from '@/hooks';
+import { offeredPlatforms, offeredStorefronts } from '@/lib/offered-platforms';
 import { sanitizeFilter, isValidFilter } from '@/lib/pool-filter';
+import { invalidAchievementFacet, withoutAchievementFacets } from '@/lib/achievements';
+import { AchievementFilterSection } from '@/components/achievement-filter-section';
 import { PLAY_STATUSES } from '@/lib/play-status';
 import { errorText } from '@/api/error-text';
 import type { FilterCard, PoolFilter } from '@/types';
@@ -48,7 +51,7 @@ interface PoolFilterBodyProps {
 /** Inner form — mounted fresh on each open via `key`, so useState initializers
  *  act as the reset mechanism without needing a setState-in-effect. */
 function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyProps) {
-  const { t } = useTranslation(['collections', 'common']);
+  const { t } = useTranslation(['collections', 'common', 'games']);
   const updatePool = useUpdatePool();
   const { data: platforms } = useAllPlatforms();
   const { data: storefronts } = useAllStorefronts();
@@ -66,14 +69,16 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
     setCards((prev) => prev.map((c, i) => (i === idx ? { ...c, ...patch } : c)));
   };
 
-  const platformOpts = (platforms ?? []).map((p) => ({
-    value: p.name,
-    label: p.display_name ?? p.name,
-  }));
-  const storefrontOpts = (storefronts ?? []).map((s) => ({
-    value: s.name,
-    label: s.display_name ?? s.name,
-  }));
+  const platformOpts = (selected?: string[]) =>
+    offeredPlatforms(platforms ?? [], selected).map((p) => ({
+      value: p.name,
+      label: p.display_name ?? p.name,
+    }));
+  const storefrontOpts = (selected?: string[]) =>
+    offeredStorefronts(storefronts ?? [], platforms ?? [], selected).map((s) => ({
+      value: s.name,
+      label: s.display_name ?? s.name,
+    }));
   const genreOpts = (options?.genres ?? []).map((g) => ({ value: g, label: g }));
   const themeOpts = (options?.themes ?? []).map((th) => ({ value: th, label: th }));
   const modeOpts = (options?.gameModes ?? []).map((m) => ({ value: m, label: m }));
@@ -81,6 +86,10 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
   const tagOpts = (tags ?? []).map((tag) => ({ value: tag.id, label: tag.name }));
 
   const handleSave = async () => {
+    if (cards.some((c) => invalidAchievementFacet(c) != null)) {
+      toast.error(t('filters.achievements.invalid', { ns: 'games' }));
+      return;
+    }
     const filter = sanitizeFilter({ filters: cards });
     if (!isValidFilter(filter)) {
       toast.error(t('poolFilter.needsFacet'));
@@ -145,13 +154,13 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
               />
               <MultiSelectFilter
                 label={t('poolFilter.facet.platform')}
-                options={platformOpts}
+                options={platformOpts(card.platform)}
                 selected={card.platform ?? []}
                 onChange={(v) => updateCard(idx, { platform: v })}
               />
               <MultiSelectFilter
                 label={t('poolFilter.facet.storefront')}
-                options={storefrontOpts}
+                options={storefrontOpts(card.storefront)}
                 selected={card.storefront ?? []}
                 onChange={(v) => updateCard(idx, { storefront: v })}
               />
@@ -231,6 +240,18 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
                 />
               </div>
             </div>
+
+            <AchievementFilterSection
+              idPrefix={`card-${idx}`}
+              value={card}
+              onChange={(achievements) =>
+                setCards((prev) =>
+                  prev.map((c, i) =>
+                    i === idx ? { ...withoutAchievementFacets(c), ...achievements } : c,
+                  ),
+                )
+              }
+            />
 
             <div className="flex items-center gap-2">
               <Checkbox

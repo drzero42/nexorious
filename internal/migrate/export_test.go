@@ -32,6 +32,10 @@ func (mg *Migrator) AcquireRunLockForTest(ctx context.Context) (*sql.Conn, func(
 	return l.conn, func() { l.release(context.Background()) }, nil
 }
 
+// DropReadyLockForTest frees the ready lock, as the end of a server's process
+// does.
+func (mg *Migrator) DropReadyLockForTest() { mg.dropReadyLock(context.Background()) }
+
 // OpenRunDBForTest opens the handle a run executes its statements on.
 func (mg *Migrator) OpenRunDBForTest(ctx context.Context) (*bun.DB, func()) {
 	db, closeDB, _ := mg.openRunDB(ctx)

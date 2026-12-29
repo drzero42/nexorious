@@ -201,13 +201,18 @@ func TestSetupGate_BypassesMigrateRoutes(t *testing.T) {
 }
 
 // brandIconPaths are referenced from the static migrate and setup HTML pages
-// (and auto-requested by browsers); they must pass through both Gate 2
-// (AppStateNeedsMigration) and Gate 3 (NeedsSetup) without redirecting.
+// (and auto-requested by browsers, the web app manifest among them); they must
+// pass through both Gate 2 (AppStateNeedsMigration) and Gate 3 (NeedsSetup)
+// and answer 200, not a redirect.
 var brandIconPaths = []string{
 	"/logo.svg",
 	"/favicon.svg",
 	"/favicon.ico",
 	"/apple-touch-icon.png",
+	"/manifest.webmanifest",
+	"/icon-192.png",
+	"/icon-512.png",
+	"/icon-maskable-512.png",
 }
 
 func TestMigrationGate_BypassesBrandIconAssets(t *testing.T) {
@@ -218,8 +223,9 @@ func TestMigrationGate_BypassesBrandIconAssets(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			rec := httptest.NewRecorder()
 			e.ServeHTTP(rec, req)
-			if loc := rec.Header().Get("Location"); loc == "/migrate" {
-				t.Errorf("brand asset %s should not redirect to /migrate", path)
+			if rec.Code != http.StatusOK {
+				t.Errorf("brand asset %s while migrating: status %d (Location %q), want 200",
+					path, rec.Code, rec.Header().Get("Location"))
 			}
 		})
 	}
@@ -234,8 +240,9 @@ func TestSetupGate_BypassesBrandIconAssets(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			rec := httptest.NewRecorder()
 			e.ServeHTTP(rec, req)
-			if loc := rec.Header().Get("Location"); loc == "/setup" {
-				t.Errorf("brand asset %s should not redirect to /setup", path)
+			if rec.Code != http.StatusOK {
+				t.Errorf("brand asset %s while setup is needed: status %d (Location %q), want 200",
+					path, rec.Code, rec.Header().Get("Location"))
 			}
 		})
 	}
@@ -798,5 +805,53 @@ func TestRemovedEndpointsAreNotRegistered(t *testing.T) {
 		if removed[r.Method+" "+r.Path] {
 			t.Errorf("%s %s is still registered", r.Method, r.Path)
 		}
+	}
+}
+
+// The help an install serves is there without a session in every state, so
+// the migration, setup and database-error pages can link to it (ADR 0016).
+// Whether or not docs/dist holds a build, the help handler answers (a page or
+// its 404), never a gate: its policy is the help's own.
+func TestHelp_BypassesEveryGate(t *testing.T) {
+	states := []struct {
+		name     string
+		migrator func() *migrate.Migrator
+		restore  bool
+	}{
+		{name: "ready", migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateReady) }},
+		{name: "db_unavailable", migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateDBUnavailable) }},
+		{name: "restore_failed", migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateRestoreFailed) }},
+		{name: "db_version_unsupported", migrator: func() *migrate.Migrator {
+			return migrate.NewMigratorForTest(migrate.AppStateDBVersionUnsupported)
+		}},
+		{name: "needs_migration", migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateNeedsMigration) }},
+		{name: "needs_setup", migrator: func() *migrate.Migrator {
+			m := migrate.NewMigratorForTest(migrate.AppStateReady)
+			m.SetNeedsSetup(true)
+			return m
+		}},
+		{name: "restore_in_progress", restore: true, migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateReady) }},
+	}
+	paths := []string{"/help", "/help/", "/help/user/", "/help/admin/monitoring/", "/help/user-guide/", "/help/privacy/browser-helper/", "/help/user"}
+
+	for _, st := range states {
+		t.Run(st.name, func(t *testing.T) {
+			if st.restore {
+				maint.SetMaintenanceMode(true)
+				t.Cleanup(func() { maint.SetMaintenanceMode(false) })
+			}
+			e := api.New(testEncrypter, testCfg(), st.migrator(), nil, "", nil, nil, "dev", "unknown", nil)
+			for _, path := range paths {
+				rec := httptest.NewRecorder()
+				e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+				if rec.Code == http.StatusFound || rec.Code == http.StatusServiceUnavailable || rec.Code == http.StatusUnauthorized {
+					t.Errorf("GET %s: status %d (Location %q), want the help", path, rec.Code, rec.Header().Get("Location"))
+					continue
+				}
+				if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "'wasm-unsafe-eval'") {
+					t.Errorf("GET %s: status %d with policy %q, want the help's", path, rec.Code, csp)
+				}
+			}
+		})
 	}
 }

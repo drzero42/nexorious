@@ -3,6 +3,7 @@ package igdb
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,6 +17,8 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/drzero42/nexorious/internal/config"
+	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/observability"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/matching"
@@ -120,39 +123,57 @@ const (
 	// intersect each candidate's platforms against the requested platformIDs
 	// (issue #615) — relying on IGDB's "id always returned for reference
 	// fields" default would be brittle.
-	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name`
+	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,version_parent,parent_game.name,parent_game.slug,dlcs,expansions`
+)
+
+// SearchNames is which of a game's names SearchGames compares the query with.
+type SearchNames int
+
+const (
+	// TitlesOnly compares the title. Automatic matching uses it: an
+	// alternative name could make it pick the wrong game (#2161).
+	TitlesOnly SearchNames = iota
+	// WithAlternativeNames also compares IGDB's alternative names, and the
+	// best match counts. It is for a search the user types, such as "gta 6".
+	WithAlternativeNames
 )
 
 // SearchGames implements the full IGDB search pipeline. When platformIDs is
 // non-empty, every IGDB query is scoped to those platforms; if the filtered
-// search returns zero candidates, SearchGames retries once unfiltered (IGDB's
+// search returns zero candidates, SearchGames retries once without them (IGDB's
 // platform tagging is incomplete and some legitimate titles lack PC tags).
-func (c *Client) SearchGames(ctx context.Context, query string, limit int, platformIDs []int) ([]GameMetadata, error) {
+// Every query, the retry's too, keeps to the game types show asks for (#2097);
+// enum.IGDBSearchShowAll asks for every type. names, which the retry keeps too,
+// is which names a result is scored by.
+func (c *Client) SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow, names SearchNames) ([]GameMetadata, error) {
 	if !c.configured {
 		return nil, ErrIGDBNotConfigured
 	}
 
-	whereSuffix, searchTail := buildPlatformsClause(platformIDs)
+	whereSuffix, searchTail := buildFilterClause(platformIDs, show)
+	fields := igdbGameFields
+	if names == WithAlternativeNames {
+		fields += ",alternative_names.name"
+	}
 
 	queries := expandQueries(query)
 	original := queries[0]
 
 	// Step 1: Concurrent search for original query (fuzzy + exact).
-	// No category filter — IGDB leaves category null on many legitimate games,
-	// so an allowlist would silently exclude them. DLC pollution is handled by
-	// post-ranking: exact name matches score 1.0 and beat DLC skins at 0.88.
+	// Unless show asks for one, no game-type filter: exact name matches score
+	// 1.0 and beat DLC skins at 0.88 in post-ranking.
 	var fuzzyResults, exactResults []igdbGameResponse
 	g, gctx := errgroup.WithContext(ctx)
 
 	g.Go(func() error {
 		var err error
-		fuzzyResults, err = c.searchIGDB(gctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(original), igdbGameFields, limit, searchTail))
+		fuzzyResults, err = c.searchIGDB(gctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(original), fields, limit, searchTail))
 		return err
 	})
 
 	g.Go(func() error {
 		var err error
-		exactResults, err = c.searchIGDB(gctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, igdbGameFields, escapeIGDB(original), whereSuffix, limit))
+		exactResults, err = c.searchIGDB(gctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, fields, escapeIGDB(original), whereSuffix, limit))
 		return err
 	})
 
@@ -182,22 +203,26 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 	// "Batman: Arkham Knight", whose exact search finds the base game (score 1.0)
 	// and beats DLC skins (score 0.88) in post-ranking.
 	for _, expandedQuery := range queries[1:] {
-		exactExp, err := c.searchIGDB(ctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, igdbGameFields, escapeIGDB(expandedQuery), whereSuffix, limit))
-		if err == nil {
-			for _, game := range exactExp {
-				if !seen[game.ID] {
-					seen[game.ID] = true
-					merged = append(merged, game)
-				}
+		// A failed variant search fails the whole search: dropping it would
+		// return fewer candidates as a successful result (#1981).
+		exactExp, err := c.searchIGDB(ctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, fields, escapeIGDB(expandedQuery), whereSuffix, limit))
+		if err != nil {
+			return nil, fmt.Errorf("exact search for variant %q: %w", expandedQuery, err)
+		}
+		for _, game := range exactExp {
+			if !seen[game.ID] {
+				seen[game.ID] = true
+				merged = append(merged, game)
 			}
 		}
-		fuzzyExp, err := c.searchIGDB(ctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(expandedQuery), igdbGameFields, limit, searchTail))
-		if err == nil {
-			for _, game := range fuzzyExp {
-				if !seen[game.ID] {
-					seen[game.ID] = true
-					merged = append(merged, game)
-				}
+		fuzzyExp, err := c.searchIGDB(ctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(expandedQuery), fields, limit, searchTail))
+		if err != nil {
+			return nil, fmt.Errorf("fuzzy search for variant %q: %w", expandedQuery, err)
+		}
+		for _, game := range fuzzyExp {
+			if !seen[game.ID] {
+				seen[game.ID] = true
+				merged = append(merged, game)
 			}
 		}
 	}
@@ -208,8 +233,12 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 
 	for _, game := range merged {
 		md := convertToGameMetadata(game)
-		normalizedTitle := matching.NormalizeTitle(md.Title)
-		score := matching.FuzzyConfidence(normalizedQuery, normalizedTitle)
+		score := matching.FuzzyConfidence(normalizedQuery, matching.NormalizeTitle(md.Title))
+		if names == WithAlternativeNames {
+			for _, alt := range game.AlternativeNames {
+				score = max(score, matching.FuzzyConfidence(normalizedQuery, matching.NormalizeTitle(alt.Name)))
+			}
+		}
 		if score >= fuzzySearchThreshold {
 			candidates = append(candidates, scoredCandidate{metadata: md, score: score})
 		}
@@ -269,7 +298,7 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 	if len(results) == 0 && len(platformIDs) > 0 {
 		slog.DebugContext(ctx, "igdb: platform-filtered search returned 0 candidates, retrying unfiltered",
 			"query", query, "platform_ids", platformIDs)
-		return c.SearchGames(ctx, query, limit, nil)
+		return c.SearchGames(ctx, query, limit, nil, show, names)
 	}
 
 	return results, nil
@@ -294,6 +323,28 @@ func (c *Client) GetGameByID(ctx context.Context, igdbID int) (*GameMetadata, er
 	return &md, nil
 }
 
+// maxDLC caps how many DLC ListDLC returns; IGDB's own maximum page size.
+const maxDLC = 500
+
+// ListDLC returns the games IGDB links to parentID with parent_game whose
+// game type is one of types, oldest release first. It has no time-to-beat.
+func (c *Client) ListDLC(ctx context.Context, parentID int, types []int16) ([]GameMetadata, error) {
+	if !c.Configured() {
+		return nil, ErrIGDBNotConfigured
+	}
+	query := fmt.Sprintf(`fields %s; where parent_game = %d & game_type = (%s); sort first_release_date asc; limit %d;`,
+		igdbGameFields, parentID, gameTypeList(types), maxDLC)
+	results, err := c.searchIGDB(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]GameMetadata, len(results))
+	for i, g := range results {
+		out[i] = convertToGameMetadata(g)
+	}
+	return out, nil
+}
+
 // FetchFullMetadata fetches a game like GetGameByID and adds its time-to-beat.
 // A failed time-to-beat request is not an error: the game is returned without it.
 func (c *Client) FetchFullMetadata(ctx context.Context, igdbID int) (*GameMetadata, error) {
@@ -307,7 +358,116 @@ func (c *Client) FetchFullMetadata(ctx context.Context, igdbID int) (*GameMetada
 		md.HowlongtobeatExtra = ttb.normally
 		md.HowlongtobeatCompletionist = ttb.completely
 	}
+	c.resolveVersions(ctx, md)
 	return md, nil
+}
+
+// maxVersionSteps caps how many steps resolveOriginal follows. The longest
+// chains on IGDB are about 5 steps.
+const maxVersionSteps = 20
+
+// versionStep is what deciding a game's next step towards its original needs.
+type versionStep struct {
+	GameType      *int16          `json:"game_type"`
+	VersionParent *int            `json:"version_parent"`
+	ParentGame    *igdbParentGame `json:"parent_game"`
+}
+
+func (s versionStep) next() (int, bool) {
+	var parent *int
+	if s.ParentGame != nil {
+		parent = &s.ParentGame.ID
+	}
+	return enum.NextVersionStep(s.GameType, s.VersionParent, parent)
+}
+
+// resolveVersions fills in md's original and, for a remake or remaster, the
+// original of the game it remakes (#2018). A failed request is not an error:
+// what it was for stays unknown until the game is next fetched.
+func (c *Client) resolveVersions(ctx context.Context, md *GameMetadata) {
+	start := versionStep{GameType: md.GameType, VersionParent: md.VersionParentID}
+	if md.ParentGameID != nil {
+		start.ParentGame = &igdbParentGame{ID: *md.ParentGameID}
+	}
+	original, steps, err := c.resolveOriginal(ctx, md.IgdbID, start)
+	if err != nil {
+		slog.WarnContext(ctx, "igdb: following a game's versions failed", "game_id", md.IgdbID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+	} else {
+		md.OriginalGameID, md.VersionSteps = &original, &steps
+	}
+
+	if md.GameType == nil || !enum.IsRemakeGameType(*md.GameType) || md.ParentGameID == nil {
+		return
+	}
+	remakeOf, err := c.OriginalOf(ctx, *md.ParentGameID)
+	if err == nil {
+		md.RemakeOfGameID = &remakeOf
+		return
+	}
+	slog.WarnContext(ctx, "igdb: following a remake's original failed", "game_id", md.IgdbID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+}
+
+// OriginalOf returns the game that game id is a version of, found by
+// following its steps; id itself when it is no version, or IGDB does not have
+// it.
+func (c *Client) OriginalOf(ctx context.Context, id int) (int, error) {
+	if !c.Configured() {
+		return 0, ErrIGDBNotConfigured
+	}
+	step, err := c.versionStepOf(ctx, id)
+	if errors.Is(err, ErrGameNotFound) {
+		return id, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	original, _, err := c.resolveOriginal(ctx, id, step)
+	return original, err
+}
+
+// resolveOriginal follows the steps from game id, whose own step is start,
+// and returns the game they end at and how many steps that took. A step to a
+// game IGDB does not have ends there; so does a cycle, or maxVersionSteps.
+func (c *Client) resolveOriginal(ctx context.Context, id int, start versionStep) (original, steps int, err error) {
+	seen := map[int]bool{id: true}
+	step := start
+	for steps < maxVersionSteps {
+		next, ok := step.next()
+		if !ok || seen[next] {
+			break
+		}
+		step, err = c.versionStepOf(ctx, next)
+		if errors.Is(err, ErrGameNotFound) {
+			return next, steps + 1, nil
+		}
+		if err != nil {
+			return 0, 0, err
+		}
+		seen[next] = true
+		id = next
+		steps++
+	}
+	return id, steps, nil
+}
+
+// versionStepOf fetches what game id's next step needs.
+func (c *Client) versionStepOf(ctx context.Context, id int) (versionStep, error) {
+	resp, err := c.doPost(ctx, c.apiURL+"/games", fmt.Sprintf(`fields game_type,version_parent,parent_game.id; where id = %d;`, id))
+	if err != nil {
+		return versionStep{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return versionStep{}, fmt.Errorf("IGDB API returned status %d", resp.StatusCode)
+	}
+	var rows []versionStep
+	if err := json.NewDecoder(resp.Body).Decode(&rows); err != nil {
+		return versionStep{}, fmt.Errorf("decode IGDB response: %w", err)
+	}
+	if len(rows) == 0 {
+		return versionStep{}, ErrGameNotFound
+	}
+	return rows[0], nil
 }
 
 // CoverArtPath is the URL path a downloaded cover with imageID is served at,
@@ -549,7 +709,19 @@ func convertToGameMetadata(g igdbGameResponse) GameMetadata {
 		IgdbID:   g.ID,
 		IgdbSlug: g.Slug,
 		Title:    g.Name,
+		GameType: g.GameType,
+		HasDLC:   len(g.DLCs) > 0 || len(g.Expansions) > 0,
 	}
+	if g.ParentGame != nil {
+		md.ParentGameID = &g.ParentGame.ID
+		if g.ParentGame.Name != "" {
+			md.ParentGameTitle = &g.ParentGame.Name
+		}
+		if g.ParentGame.Slug != "" {
+			md.ParentGameSlug = &g.ParentGame.Slug
+		}
+	}
+	md.VersionParentID = g.VersionParent
 
 	if g.Summary != nil {
 		md.Description = g.Summary
@@ -625,8 +797,9 @@ func escapeIGDB(s string) string {
 	return strings.ReplaceAll(s, `"`, `\"`)
 }
 
-// buildPlatformsClause builds Apicalypse fragments that scope a query to a
-// platform set. Returns ("", "") when platformIDs is empty.
+// buildFilterClause builds Apicalypse fragments that scope a query to a
+// platform set and to the game types show asks for. Returns ("", "") when
+// there is nothing to filter.
 //
 // For queries that already carry a `where ... = "..."` clause (exact-name
 // lookups), the caller appends whereSuffix — " & platforms = (6,14,3)" — to
@@ -635,18 +808,37 @@ func escapeIGDB(s string) string {
 // For `search "..."; fields ...` queries (which take an optional standalone
 // `where` placed after fields), the caller appends searchTail — a fully-formed
 // ` where platforms = (6,14,3);` statement.
-func buildPlatformsClause(platformIDs []int) (whereSuffix, searchTail string) {
-	if len(platformIDs) == 0 {
+func buildFilterClause(platformIDs []int, show enum.IGDBSearchShow) (whereSuffix, searchTail string) {
+	var conds []string
+	if len(platformIDs) > 0 {
+		parts := make([]string, len(platformIDs))
+		for i, id := range platformIDs {
+			parts[i] = strconv.Itoa(id)
+		}
+		conds = append(conds, "platforms = ("+strings.Join(parts, ",")+")")
+	}
+	switch show {
+	case enum.IGDBSearchShowGames:
+		// An entry with no game type is a game: IGDB leaves it empty on many.
+		conds = append(conds, "(game_type = null | game_type != ("+gameTypeList(enum.AddOnGameTypes)+"))")
+	case enum.IGDBSearchShowDLC:
+		conds = append(conds, "game_type = ("+gameTypeList(enum.DLCGameTypes)+")")
+	case enum.IGDBSearchShowAll:
+	}
+	if len(conds) == 0 {
 		return "", ""
 	}
-	parts := make([]string, len(platformIDs))
-	for i, id := range platformIDs {
-		parts[i] = strconv.Itoa(id)
+	filter := strings.Join(conds, " & ")
+	return " & " + filter, " where " + filter + ";"
+}
+
+// gameTypeList is types as an Apicalypse list's contents, e.g. "1,2".
+func gameTypeList(types []int16) string {
+	parts := make([]string, len(types))
+	for i, t := range types {
+		parts[i] = strconv.Itoa(int(t))
 	}
-	csv := strings.Join(parts, ",")
-	whereSuffix = " & platforms = (" + csv + ")"
-	searchTail = " where platforms = (" + csv + ");"
-	return
+	return strings.Join(parts, ",")
 }
 
 // sortByScore sorts candidates by score descending (insertion sort — lists are small).

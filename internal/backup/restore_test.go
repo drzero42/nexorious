@@ -109,7 +109,6 @@ type restoreFixture struct {
 
 func newRestoreFixture(t *testing.T) restoreFixture {
 	t.Helper()
-	requirePsqlTools(t)
 	truncateAllTables(t)
 	f := restoreFixture{backupDir: t.TempDir(), storageDir: t.TempDir()}
 	if err := os.MkdirAll(filepath.Join(f.storageDir, "cover_art"), 0o755); err != nil {
@@ -158,16 +157,14 @@ func TestRestore_Success(t *testing.T) {
 	f := newRestoreFixture(t)
 	svc, rec := newRestoreService(t, f.backupDir, f.storageDir)
 
-	// The marker says restoring while the dump loads.
+	// The marker says restoring while the backup loads.
 	var phaseDuringLoad restoremarker.Phase
-	orig := backup.RunPsqlRestore
-	t.Cleanup(func() { backup.RunPsqlRestore = orig })
-	backup.RunPsqlRestore = func(c backup.Client, conn backup.DBConnParams, path string) error {
+	backup.OnLoadForTest(t, func() error {
 		if m := readMarker(t); m != nil {
 			phaseDuringLoad = m.Phase
 		}
-		return orig(c, conn, path)
-	}
+		return nil
+	})
 	// Requests made while background work is stopped are refused.
 	rec.onStop = func() { assertLockHeld(t, svc, f.backupID) }
 
@@ -233,8 +230,6 @@ func writeDamagedArchive(t *testing.T, dir string) string {
 // Refusals before the marker change nothing, stop nothing, restart nothing and
 // release the lock.
 func TestRestore_RefusedBeforeMarker(t *testing.T) {
-	requirePsqlTools(t)
-
 	assertRefused := func(t *testing.T, svc *backup.Service, rec *restoreRecorder, res backup.RestoreResult, err error) {
 		t.Helper()
 		if err == nil {
@@ -264,21 +259,6 @@ func TestRestore_RefusedBeforeMarker(t *testing.T) {
 		if entries, _ := os.ReadDir(backupDir); len(entries) != 0 {
 			t.Errorf("backup dir after a refused upload = %v, want empty", entries)
 		}
-	})
-
-	t.Run("no client of the server's major version", func(t *testing.T) {
-		f := newRestoreFixture(t)
-		svc, rec := newRestoreService(t, f.backupDir, f.storageDir)
-		other := requireClient(t)
-		other.Version.Major++
-		t.Cleanup(backup.OverrideClients(other))
-		res, err := svc.RestoreBackup(f.backupID, backup.RestoreOpts{})
-		assertRefused(t, svc, rec, res, err)
-		var noClient *backup.NoClientError
-		if !errors.As(err, &noClient) {
-			t.Errorf("error = %v, want a NoClientError", err)
-		}
-		assertUntouched(t)
 	})
 
 	t.Run("marker cannot be written", func(t *testing.T) {
@@ -353,9 +333,7 @@ func TestRestore_FailsBeforeDrop(t *testing.T) {
 	t.Run("pre-restore backup fails", func(t *testing.T) {
 		f := newRestoreFixture(t)
 		svc, rec := newRestoreService(t, f.backupDir, f.storageDir)
-		backup.SetRunPgDumpForTest(t, func(backup.Client, backup.DBConnParams, string, time.Duration) error {
-			return errors.New("pg_dump: timed out")
-		})
+		backup.OnDumpForTest(t, func() error { return errors.New("disk full") })
 		res, err := svc.RestoreBackup(f.backupID, backup.RestoreOpts{})
 		assertCleanRestart(t, svc, rec, f, res, err)
 	})
@@ -363,14 +341,7 @@ func TestRestore_FailsBeforeDrop(t *testing.T) {
 	t.Run("drop fails with public intact", func(t *testing.T) {
 		f := newRestoreFixture(t)
 		svc, rec := newRestoreService(t, f.backupDir, f.storageDir)
-		orig := backup.RunPsqlCommand
-		t.Cleanup(func() { backup.RunPsqlCommand = orig })
-		backup.RunPsqlCommand = func(c backup.Client, conn backup.DBConnParams, cmd string) error {
-			if strings.Contains(cmd, "DROP SCHEMA") {
-				return errors.New("must be owner of schema public")
-			}
-			return orig(c, conn, cmd)
-		}
+		backup.OnDropForTest(t, func() error { return errors.New("must be owner of schema public") })
 		res, err := svc.RestoreBackup(f.backupID, backup.RestoreOpts{})
 		if res.RolledBack {
 			t.Error("rolled back although nothing was dropped")
@@ -379,18 +350,12 @@ func TestRestore_FailsBeforeDrop(t *testing.T) {
 	})
 }
 
-// fakeDrops makes RunPsqlCommand pretend to drop public (so the shared
-// database survives) and fail the drops listed in failAt (1-based). Other
-// commands run for real.
+// fakeDrops makes a restore pretend to drop public (so the shared database
+// survives) and fail the drops listed in failAt (1-based).
 func fakeDrops(t *testing.T, failAt ...int) *int {
 	t.Helper()
-	orig := backup.RunPsqlCommand
-	t.Cleanup(func() { backup.RunPsqlCommand = orig })
 	drops := new(int)
-	backup.RunPsqlCommand = func(c backup.Client, conn backup.DBConnParams, cmd string) error {
-		if !strings.Contains(cmd, "DROP SCHEMA") {
-			return orig(c, conn, cmd)
-		}
+	backup.OnDropForTest(t, func() error {
 		*drops++
 		for _, n := range failAt {
 			if *drops == n {
@@ -398,15 +363,13 @@ func fakeDrops(t *testing.T, failAt ...int) *int {
 			}
 		}
 		return nil
-	}
+	})
 	return drops
 }
 
 func failLoads(t *testing.T) {
 	t.Helper()
-	orig := backup.RunPsqlRestore
-	t.Cleanup(func() { backup.RunPsqlRestore = orig })
-	backup.RunPsqlRestore = func(backup.Client, backup.DBConnParams, string) error { return errors.New("simulated load failure") }
+	backup.OnLoadForTest(t, func() error { return errors.New("simulated load failure") })
 }
 
 // A rollback that fails leaves the marker at restoring.
@@ -480,14 +443,10 @@ func TestRestore_PanicStillRestarts(t *testing.T) {
 	assertLockHeld(t, svc, f.backupID)
 }
 
-// A drop that waits for a lock gives up on the server side, before psql's own
-// limit, and does not commit when the lock is released afterwards: killing psql
-// alone would not cancel it (#1341).
+// A drop that waits for a lock gives up on the server side and does not
+// commit when the lock is released afterwards (#1341). The drop here waits one
+// second for the lock rather than a restore's twenty.
 func TestDropPublic_LockWaitTimesOutAndNeverCommits(t *testing.T) {
-	if testing.Short() {
-		t.Skip("waits for the server-side lock timeout")
-	}
-	conn := requirePsqlTools(t)
 	truncateAllTables(t)
 	insertUser(t, "survivor")
 	ctx := context.Background()
@@ -501,17 +460,12 @@ func TestDropPublic_LockWaitTimesOutAndNeverCommits(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	start := time.Now()
-	err = backup.RunPsqlCommand(requireClient(t), conn, backup.DropPublicSQL)
-	elapsed := time.Since(start)
+	err = backup.DropPublicWithin(backup.NewService(testDB, testDSN, "", "", ""), time.Second, 45*time.Second)
 	if err == nil {
 		t.Fatal("drop succeeded while a lock was held")
 	}
 	if !strings.Contains(err.Error(), "lock timeout") {
 		t.Errorf("error = %v, want the server's lock timeout", err)
-	}
-	if elapsed >= 60*time.Second {
-		t.Errorf("drop gave up after %s, want before psql's 60 s limit", elapsed)
 	}
 
 	// Release the lock; nothing may be left waiting to commit.

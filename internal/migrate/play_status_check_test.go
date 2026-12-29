@@ -126,3 +126,55 @@ func TestPlayStatusCheckMatchesEnum(t *testing.T) {
 		t.Errorf("user_games.play_status 'playing' after down: %v", err)
 	}
 }
+
+const notInterestedMigration = "20261220000001_not_interested_play_status"
+
+// Rolling back the Not Interested migration (#2020) moves every Not Interested
+// game to Dropped before narrowing the constraint again, so an admin can roll
+// Nexorious back; other statuses are left alone.
+func TestNotInterestedMigrationDown(t *testing.T) {
+	resetPublicSchema(t)
+	ctx := context.Background()
+	db := makeBunDB(t, testDSN)
+
+	mg := migrations.NewMigrator(db, migrations.Migrations)
+	if err := mg.Init(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mg.Migrate(ctx); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	insertUserGame := playStatusFixtures(t, ctx, db)
+	for id, s := range map[string]string{"ni": "not_interested", "done": "completed"} {
+		if err := insertUserGame(id, s); err != nil {
+			t.Fatalf("insert %s: %v", id, err)
+		}
+	}
+
+	down, err := migrations.FS.ReadFile(notInterestedMigration + ".tx.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, string(down)); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+
+	type row struct {
+		ID     string `bun:"id"`
+		Status string `bun:"play_status"`
+	}
+	var rows []row
+	if err := db.NewRaw(`SELECT id, play_status FROM user_games`).Scan(ctx, &rows); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"ni": "dropped", "done": "completed"}
+	for _, r := range rows {
+		if r.Status != want[r.ID] {
+			t.Errorf("user game %s: play_status = %q, want %q", r.ID, r.Status, want[r.ID])
+		}
+	}
+
+	if err := insertUserGame("ni-after-down", "not_interested"); err == nil || !strings.Contains(err.Error(), "user_games_play_status_check") {
+		t.Errorf("not_interested after down = %v, want a user_games_play_status_check violation", err)
+	}
+}

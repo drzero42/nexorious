@@ -23,6 +23,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/apierror"
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -110,53 +111,19 @@ func (s *Service) Exclusive(fn func() error) error {
 }
 
 // CreateBackup creates a backup archive and returns the backup ID.
-// backupType is TypeManual or TypeScheduled. Without a usable client for the
-// database server it returns a *NoClientError.
+// backupType is TypeManual or TypeScheduled.
 func (s *Service) CreateBackup(ctx context.Context, backupType string) (string, error) {
 	if !s.mu.TryLock() {
 		return "", ErrOperationInProgress
 	}
 	defer s.mu.Unlock()
-	client, err := s.Client(ctx)
-	if err != nil {
-		return "", fmt.Errorf("create backup: %w", err)
-	}
-	return s.createBackupLocked(backupType, client)
+	// Once started, a backup finishes also when the request that asked for it
+	// is gone.
+	return s.createBackupLocked(context.WithoutCancel(ctx), backupType)
 }
 
-// Client returns the usable client for the database server, reading the
-// server's version first, or a *NoClientError.
-func (s *Service) Client(ctx context.Context) (Client, error) {
-	return ClientFor(ctx, s.db)
-}
-
-// runPgDump is RunPgDump; tests replace it to make a backup fail.
-var runPgDump = RunPgDump
-
-// dumpTimeout scales the pg_dump deadline with the database size. The size
-// counts indexes and dead rows, which a dump leaves out, so it errs on the
-// generous side. When it can't be read, the dump gets the base timeout: a
-// database that can't answer this query fails pg_dump quickly anyway.
-func (s *Service) dumpTimeout() time.Duration {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	var size int64
-	if err := s.db.QueryRowContext(ctx, "SELECT pg_database_size(current_database())").Scan(&size); err != nil {
-		slog.WarnContext(ctx, "backup: could not read the database size, using the base pg_dump timeout",
-			logging.KeyErr, err, "timeout", toolTimeoutBase, logging.Cat(logging.CategoryDB))
-		return toolTimeoutBase
-	}
-	return toolTimeout(size)
-}
-
-// createBackupLocked is CreateBackup for a caller that holds the lock and has
-// resolved the client: the restore makes its pre-restore backup with it.
-func (s *Service) createBackupLocked(backupType string, client Client) (string, error) {
-	conn, err := ParseDatabaseURL(s.databaseURL)
-	if err != nil {
-		return "", fmt.Errorf("create backup: %w", err)
-	}
-
+// createBackupLocked is CreateBackup for a caller that holds the lock.
+func (s *Service) createBackupLocked(ctx context.Context, backupType string) (string, error) {
 	id, err := newBackupID()
 	if err != nil {
 		return "", err
@@ -173,46 +140,29 @@ func (s *Service) createBackupLocked(backupType string, client Client) (string, 
 		return "", fmt.Errorf("create backup dir: %w", err)
 	}
 
-	dbSQLPath := filepath.Join(backupDir, "database.sql")
-	if err := runPgDump(client, conn, dbSQLPath, s.dumpTimeout()); err != nil {
-		return "", fmt.Errorf("pg_dump: %w", err)
+	manifest := Manifest{
+		Version:    ManifestVersion,
+		CreatedAt:  time.Now().UTC(),
+		AppVersion: s.appVersion,
+		BackupType: backupType,
+	}
+	if err := dumpDatabase(ctx, s, backupDir, &manifest); err != nil {
+		return "", fmt.Errorf("back up the database: %w", err)
 	}
 
-	coverArtSrc := filepath.Join(s.storagePath, "cover_art")
 	coverArtDst := filepath.Join(backupDir, "cover_art")
-	coverArtCount, coverArtSize, err := copyDir(coverArtSrc, coverArtDst)
+	manifest.CoverArtCount, manifest.CoverArtSizeBytes, err = copyDir(filepath.Join(s.storagePath, "cover_art"), coverArtDst)
 	if err != nil {
 		return "", fmt.Errorf("copy cover art: %w", err)
 	}
-
-	ctx := context.Background()
-	var statsUsers, statsGames, statsTags int
-	_ = s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users").Scan(&statsUsers)                     //nolint:errcheck // cosmetic stat; zero value acceptable on error
-	_ = s.db.QueryRowContext(ctx, "SELECT COUNT(DISTINCT game_id) FROM user_games").Scan(&statsGames) //nolint:errcheck // cosmetic stat; zero value acceptable on error
-	_ = s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM tags").Scan(&statsTags)                       //nolint:errcheck // cosmetic stat; zero value acceptable on error
-
-	var migrationVersion string
-	_ = s.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(name), '') FROM bun_migrations").Scan(&migrationVersion) //nolint:errcheck // cosmetic stat; zero value acceptable on error
-
-	dbChecksum, dbSize := checksumFile(dbSQLPath)
-	coverArtChecksum := checksumDir(coverArtDst)
-
-	manifest := Manifest{
-		Version:           ManifestVersion,
-		CreatedAt:         time.Now().UTC(),
-		AppVersion:        s.appVersion,
-		MigrationVersion:  migrationVersion,
-		BackupType:        backupType,
-		DatabaseFile:      "database.sql",
-		DatabaseSizeBytes: dbSize,
-		DatabaseChecksum:  "sha256:" + dbChecksum,
-		CoverArtCount:     coverArtCount,
-		CoverArtSizeBytes: coverArtSize,
-		CoverArtChecksum:  "sha256:" + coverArtChecksum,
-		StatsUsers:        statsUsers,
-		StatsGames:        statsGames,
-		StatsTags:         statsTags,
+	manifest.CoverArtChecksum = "sha256:" + checksumDir(coverArtDst)
+	customCoverDst := filepath.Join(backupDir, customcover.DirName)
+	manifest.CustomCoverCount, manifest.CustomCoverSizeBytes, err = copyDir(customcover.Dir(s.storagePath), customCoverDst)
+	if err != nil {
+		return "", fmt.Errorf("copy custom covers: %w", err)
 	}
+	manifest.CustomCoverChecksum = "sha256:" + checksumDir(customCoverDst)
+
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return "", fmt.Errorf("marshal manifest: %w", err)
@@ -334,8 +284,8 @@ func (s *Service) deleteBackupLocked(backupID string) error {
 	return nil
 }
 
-// ValidateArchive opens an archive, reads the manifest, checks database.sql exists,
-// and optionally verifies SHA-256 checksums.
+// ValidateArchive opens an archive, reads the manifest, checks that every file
+// it names is there, and optionally verifies SHA-256 checksums.
 func (s *Service) ValidateArchive(archivePath string, verifyChecksums bool, maxMigrationVersion, minMigrationVersion string) (*Manifest, error) {
 	manifest, err := readManifestFromArchive(archivePath)
 	if err != nil {
@@ -362,13 +312,15 @@ func (s *Service) ValidateArchive(archivePath string, verifyChecksums bool, maxM
 			apierror.P("migration", manifest.MigrationVersion), apierror.P("min", minMigrationVersion))}
 	}
 
-	// Always verify database.sql is present
-	found, err := archiveContainsFile(archivePath, "database.sql")
+	if err := manifest.checkTables(); err != nil {
+		return nil, err
+	}
+	missing, err := archiveMissing(archivePath, manifest.files())
 	if err != nil {
 		return nil, fmt.Errorf("check archive contents: %w", err)
 	}
-	if !found {
-		return nil, fmt.Errorf("archive does not contain database.sql")
+	if missing != "" {
+		return nil, fmt.Errorf("archive does not contain %s", missing)
 	}
 
 	if verifyChecksums {
@@ -466,17 +418,23 @@ func (s *Service) ListAvailableArchives(ctx context.Context, maxMigrationVersion
 			)
 			info.Manifest = manifest
 		default:
-			// Final restorability check: database.sql must be present in the
-			// archive. Mirrors the assertion ValidateArchive makes at restore
-			// time, so a Restorable=true entry is a real promise.
-			found, fErr := archiveContainsFile(fullPath, "database.sql")
-			if fErr != nil || !found {
-				info.Restorable = false
-				info.Reason = "archive is missing database.sql"
-			} else {
+			// Final restorability check: the database's files must be present
+			// in the archive. Mirrors the assertion ValidateArchive makes at
+			// restore time, so a Restorable=true entry is a real promise.
+			info.Manifest = manifest
+			if manifest.checkTables() != nil {
+				info.Reason = "unreadable manifest"
+				break
+			}
+			missing, err := archiveMissing(fullPath, manifest.files())
+			switch {
+			case err != nil:
+				info.Reason = "unreadable archive"
+			case missing != "":
+				info.Reason = "archive is missing " + missing
+			default:
 				info.Restorable = true
 			}
-			info.Manifest = manifest
 		}
 
 		infos = append(infos, info)
@@ -488,39 +446,51 @@ func (s *Service) ListAvailableArchives(ctx context.Context, maxMigrationVersion
 	return infos, nil
 }
 
-// archiveContainsFile returns true if the .tar.gz archive contains an entry
-// whose base name matches filename. It gives up with an error once it has read
-// more than maxArchiveEntries entries or decompressed more than
-// maxDecompressedBytes before finding it.
-func archiveContainsFile(archivePath, filename string) (bool, error) {
+// archiveMissing returns the first of files the .tar.gz archive does not hold,
+// or "" when it holds them all. files are paths inside the archive's one
+// top-level directory. It gives up with an error once it has read more than
+// maxArchiveEntries entries or decompressed more than maxDecompressedBytes
+// before finding them.
+func archiveMissing(archivePath string, files []string) (string, error) {
 	f, err := os.Open(archivePath) //nolint:gosec // archivePath is an internally-derived backup path, not user input
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	defer func() { _ = f.Close() }()
 	gr, err := gzip.NewReader(f)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	defer func() { _ = gr.Close() }()
+	left := make(map[string]bool, len(files))
+	for _, file := range files {
+		left[file] = true
+	}
 	// Skipping an entry's body still decompresses it, so the byte budget is
 	// counted on the gzip stream, not on what the walk keeps.
 	tr := tar.NewReader(&budgetReader{r: gr, left: maxDecompressedBytes})
-	for entries := 1; ; entries++ {
+	for entries := 1; len(left) > 0; entries++ {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return false, nil
+			break
 		}
 		if err != nil {
-			return false, err
+			return "", err
 		}
 		if entries > maxArchiveEntries {
-			return false, fmt.Errorf("archive exceeds maximum of %d entries", maxArchiveEntries)
+			return "", fmt.Errorf("archive exceeds maximum of %d entries", maxArchiveEntries)
 		}
-		if filepath.Base(hdr.Name) == filename {
-			return true, nil
+		if hdr.Typeflag == tar.TypeReg {
+			_, inside, _ := strings.Cut(filepath.Clean(hdr.Name), string(filepath.Separator))
+			delete(left, inside)
 		}
 	}
+	for _, file := range files {
+		if left[file] {
+			return file, nil
+		}
+	}
+	return "", nil
 }
 
 // budgetReader fails once more than left bytes have been read through it.
@@ -648,7 +618,7 @@ func createTarGz(archivePath, baseDir, dirName string) error {
 	// Write manifest.json first so it is the leading entry in the (non-seekable)
 	// gzip stream. readManifestFromArchive reads only the first entry, so
 	// listing a backup decompresses only the tiny manifest instead of
-	// advancing past the entire database.sql + cover art. See #983.
+	// advancing past the data and cover art. See #983.
 	manifestPath := filepath.Join(srcDir, "manifest.json")
 	if err := writeTarFile(tw, manifestPath, filepath.Join(dirName, "manifest.json")); err != nil {
 		return err
@@ -757,33 +727,66 @@ func verifyArchiveChecksums(archivePath string, manifest *Manifest) error {
 // verifyExtracted checks an extracted backup directory against the checksums
 // its manifest records.
 func verifyExtracted(backupDir string, manifest *Manifest) error {
-	dbChecksum, _ := checksumFile(filepath.Join(backupDir, "database.sql"))
-	expectedDB := strings.TrimPrefix(manifest.DatabaseChecksum, "sha256:")
-	if dbChecksum != expectedDB {
-		return fmt.Errorf("database.sql checksum mismatch: got %s, expected %s", dbChecksum, expectedDB)
+	if manifest.Version < 2 {
+		if err := verifyFile(backupDir, sqlDumpFile, manifest.DatabaseChecksum); err != nil {
+			return err
+		}
+	} else {
+		for _, t := range manifest.Tables {
+			if err := verifyFile(backupDir, t.File, t.Checksum); err != nil {
+				return err
+			}
+		}
+		// A file the manifest does not name would be left out without a word.
+		files, err := os.ReadDir(filepath.Join(backupDir, dataDir))
+		if err != nil {
+			return err
+		}
+		if len(files) != len(manifest.Tables) {
+			return fmt.Errorf("%s holds %d files, the manifest names %d tables", dataDir, len(files), len(manifest.Tables))
+		}
 	}
 	coverChecksum := checksumDir(filepath.Join(backupDir, "cover_art"))
 	expectedCover := strings.TrimPrefix(manifest.CoverArtChecksum, "sha256:")
 	if coverChecksum != expectedCover {
 		return fmt.Errorf("cover_art checksum mismatch: got %s, expected %s", coverChecksum, expectedCover)
 	}
+	customCovers := filepath.Join(backupDir, customcover.DirName)
+	if manifest.CustomCoverChecksum == "" {
+		// A backup from before there were Custom covers.
+		if _, err := os.Stat(customCovers); err == nil {
+			return fmt.Errorf("the archive holds %s, which the manifest does not name", customcover.DirName)
+		}
+		return nil
+	}
+	if got, want := checksumDir(customCovers), strings.TrimPrefix(manifest.CustomCoverChecksum, "sha256:"); got != want {
+		return fmt.Errorf("%s checksum mismatch: got %s, expected %s", customcover.DirName, got, want)
+	}
+	return nil
+}
+
+func verifyFile(backupDir, file, checksum string) error {
+	got, _ := checksumFile(filepath.Join(backupDir, file))
+	if want := strings.TrimPrefix(checksum, "sha256:"); got != want {
+		return fmt.Errorf("%s checksum mismatch: got %s, expected %s", file, got, want)
+	}
 	return nil
 }
 
 // maxDecompressedBytes caps the total uncompressed size ExtractTarGz will write
-// and archiveContainsFile will read, guarding against decompression-bomb
-// archives whose small compressed form expands to exhaust disk or time. It is a var so tests can lower it.
+// and archiveMissing will read, guarding against decompression-bomb
+// archives whose small compressed form expands to exhaust disk or time. It is a
+// var so tests can lower it.
 var maxDecompressedBytes int64 = 20 << 30 // 20 GiB
 
 // maxManifestBytes caps the size of a backup's manifest.json. A real one is
-// a few hundred bytes.
+// some ten kilobytes.
 const maxManifestBytes = 1 << 20 // 1 MiB
 
 var errManifestTooLarge = errors.New("manifest.json exceeds maximum size of 1 MiB")
 
 // maxArchiveEntries caps the number of entries ExtractTarGz and
-// archiveContainsFile will read. Empty
-// files and directories write no bytes, so maxDecompressedBytes does not stop
+// archiveMissing will read. Empty files and directories write no bytes, so maxDecompressedBytes does not stop
 // an archive of millions of them. It is a var so tests can lower it.
 var maxArchiveEntries = 500_000
 
@@ -895,4 +898,33 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return nil
+}
+
+// CheckBackupPath checks that a backup can be written to BACKUP_PATH: it
+// creates the directory if missing, then creates and deletes a file in it. A
+// migration run checks this on every run, also with nothing to migrate, so a
+// path the pre-migration backup could not use shows before a release needs
+// it (#1997). It takes no lock: it touches only a file of its own. The error
+// names the path.
+func (s *Service) CheckBackupPath() error {
+	if err := s.writeCheck(); err != nil {
+		return fmt.Errorf("BACKUP_PATH %s is not writable: %w", s.backupPath, err)
+	}
+	return nil
+}
+
+// writeCheck is CheckBackupPath's work, its errors unwrapped.
+func (s *Service) writeCheck() error {
+	if err := os.MkdirAll(s.backupPath, 0o750); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(s.backupPath, ".nexorious-write-check-*")
+	if err != nil {
+		return err
+	}
+	closeErr := f.Close()
+	if err := os.Remove(f.Name()); err != nil {
+		return fmt.Errorf("delete the check file: %w", err)
+	}
+	return closeErr
 }

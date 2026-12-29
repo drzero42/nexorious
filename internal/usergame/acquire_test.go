@@ -28,13 +28,17 @@ func fetchUG(t *testing.T, id string) models.UserGame {
 	return ug
 }
 
-// Acquiring a platform promotes the game: playtime moves a not-started game to
-// in progress, a status the user set is never overwritten, and a wishlisted
-// game becomes owned. Sync and import both acquire through here.
+// Acquiring a platform promotes the game: new playtime moves a not-started
+// game to in progress, a status the user set is never overwritten, and a
+// wishlisted game becomes owned. Sync and import both acquire through here.
+// Only playtime that went up promotes: a re-sync with unchanged hours keeps a
+// Not Started the user chose (#2051). Not Interested is promoted the same way:
+// playtime that rises means the user started playing it after all (#2020).
 func TestAcquire_PromotionRules(t *testing.T) {
 	type existing struct {
 		playStatus string
 		wishlisted bool
+		steamHours *float64 // non-nil: the game already has a steam Copy with these hours
 	}
 	cases := []struct {
 		name         string
@@ -47,6 +51,11 @@ func TestAcquire_PromotionRules(t *testing.T) {
 		{name: "new game without hours", wantStatus: "not_started"},
 		{name: "existing not started, promoted by hours", existing: &existing{playStatus: "not_started"}, hours: fptr(5), wantStatus: "in_progress"},
 		{name: "user-set status never overwritten", existing: &existing{playStatus: "completed"}, hours: fptr(50), wantStatus: "completed"},
+		{name: "re-sync with unchanged hours keeps not started", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(5), wantStatus: "not_started"},
+		{name: "re-sync with lower hours keeps not started", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(3), wantStatus: "not_started"},
+		{name: "re-sync with more hours promotes", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(6), wantStatus: "in_progress"},
+		{name: "re-sync with more hours promotes not interested", existing: &existing{playStatus: "not_interested", steamHours: fptr(5)}, hours: fptr(6), wantStatus: "in_progress"},
+		{name: "re-sync with unchanged hours keeps not interested", existing: &existing{playStatus: "not_interested", steamHours: fptr(5)}, hours: fptr(5), wantStatus: "not_interested"},
 		{name: "wishlisted game promoted to owned", existing: &existing{playStatus: "not_started", wishlisted: true}, wantStatus: "not_started"},
 	}
 	for _, tc := range cases {
@@ -56,9 +65,16 @@ func TestAcquire_PromotionRules(t *testing.T) {
 			u := seedUser(t)
 			seedGame(t, 100, "Celeste")
 			if tc.existing != nil {
-				if _, err := testDB.NewRaw(`INSERT INTO user_games (id, user_id, game_id, is_wishlisted, play_status, created_at, updated_at)
-					VALUES (gen_random_uuid(), ?, 100, ?, ?, now(), now())`, u, tc.existing.wishlisted, tc.existing.playStatus).Exec(ctx); err != nil {
+				var ugID string
+				if err := testDB.NewRaw(`INSERT INTO user_games (id, user_id, game_id, is_wishlisted, play_status, created_at, updated_at)
+					VALUES (gen_random_uuid(), ?, 100, ?, ?, now(), now()) RETURNING id`, u, tc.existing.wishlisted, tc.existing.playStatus).Scan(ctx, &ugID); err != nil {
 					t.Fatal(err)
+				}
+				if tc.existing.steamHours != nil {
+					if _, err := testDB.NewRaw(`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, hours_played)
+						VALUES (gen_random_uuid(), ?, 'pc-windows', 'steam', ?)`, ugID, *tc.existing.steamHours).Exec(ctx); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 
@@ -273,8 +289,73 @@ func TestAcquire_MergeKeepsMaxHoursAndUpgradesOwnership(t *testing.T) {
 	if owner != "owned" {
 		t.Errorf("expected ownership upgraded to owned, got %v", owner)
 	}
-	if len(res.PlatformChanges) != 1 || !res.PlatformChanges[0].OwnershipUpgraded {
-		t.Errorf("expected OwnershipUpgraded change, got %+v", res.PlatformChanges)
+	if len(res.PlatformChanges) != 1 || !res.PlatformChanges[0].OwnershipChanged {
+		t.Errorf("expected OwnershipChanged change, got %+v", res.PlatformChanges)
+	}
+}
+
+// A sync is believed when it reports a subscription over a stored owned:
+// a storefront cannot add a subscription copy of a paid-for game (#2099,
+// ADR 0018). It is believed when it reports no_longer_owned over a stored
+// owned or subscription: a lapsed subscription title (#2103, ADR 0020). A
+// borrowed or rented is never lowered, and an import never lowers.
+func TestAcquire_SyncLowers(t *testing.T) {
+	cases := []struct {
+		name   string
+		stored enum.OwnershipStatus
+		in     enum.OwnershipStatus
+		sync   bool
+		want   enum.OwnershipStatus
+		change bool
+	}{
+		{"sync lowers owned to subscription", enum.OwnershipOwned, enum.OwnershipSubscription, true, enum.OwnershipSubscription, true},
+		{"sync keeps borrowed", enum.OwnershipBorrowed, enum.OwnershipSubscription, true, enum.OwnershipBorrowed, false},
+		{"sync keeps rented", enum.OwnershipRented, enum.OwnershipSubscription, true, enum.OwnershipRented, false},
+		{"sync raises no longer owned to subscription", enum.OwnershipNoLongerOwned, enum.OwnershipSubscription, true, enum.OwnershipSubscription, true},
+		{"sync raises subscription to owned", enum.OwnershipSubscription, enum.OwnershipOwned, true, enum.OwnershipOwned, true},
+		{"import keeps owned", enum.OwnershipOwned, enum.OwnershipSubscription, false, enum.OwnershipOwned, false},
+		{"sync lowers subscription to no longer owned", enum.OwnershipSubscription, enum.OwnershipNoLongerOwned, true, enum.OwnershipNoLongerOwned, true},
+		{"sync lowers owned to no longer owned", enum.OwnershipOwned, enum.OwnershipNoLongerOwned, true, enum.OwnershipNoLongerOwned, true},
+		{"sync keeps borrowed over no longer owned", enum.OwnershipBorrowed, enum.OwnershipNoLongerOwned, true, enum.OwnershipBorrowed, false},
+		{"sync keeps rented over no longer owned", enum.OwnershipRented, enum.OwnershipNoLongerOwned, true, enum.OwnershipRented, false},
+		{"import keeps owned over no longer owned", enum.OwnershipOwned, enum.OwnershipNoLongerOwned, false, enum.OwnershipOwned, false},
+		{"import keeps subscription over no longer owned", enum.OwnershipSubscription, enum.OwnershipNoLongerOwned, false, enum.OwnershipSubscription, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			u := seedUser(t)
+			seedGame(t, 402, "Returnal")
+			plat := PlatformInput{Platform: strptr("playstation-5"), Storefront: strptr("playstation-store"), OwnershipStatus: new(tc.stored)}
+			res, err := Acquire(context.Background(), testDB, AcquireParams{UserID: u, GameID: 402, Mode: ModeUpsert, Platforms: []PlatformInput{plat}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			plat.OwnershipStatus = new(tc.in)
+			plat.SyncFromSource = tc.sync
+			res, err = Acquire(context.Background(), testDB, AcquireParams{UserID: u, GameID: 402, Mode: ModeUpsert, Platforms: []PlatformInput{plat}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var owner string
+			if err := testDB.NewRaw(`SELECT ownership_status FROM user_game_platforms WHERE user_game_id = ?`, res.UserGameID).Scan(context.Background(), &owner); err != nil {
+				t.Fatalf("fetch platform: %v", err)
+			}
+			if owner != string(tc.want) {
+				t.Errorf("ownership = %q, want %q", owner, tc.want)
+			}
+			if len(res.PlatformChanges) != 1 {
+				t.Fatalf("expected 1 platform change, got %+v", res.PlatformChanges)
+			}
+			ch := res.PlatformChanges[0]
+			if ch.OwnershipChanged != tc.change {
+				t.Errorf("OwnershipChanged = %v, want %v", ch.OwnershipChanged, tc.change)
+			}
+			if tc.change && (ch.OldOwnership == nil || *ch.OldOwnership != tc.stored || ch.NewOwnership == nil || *ch.NewOwnership != tc.want) {
+				t.Errorf("change = %+v, want %s → %s", ch, tc.stored, tc.want)
+			}
+		})
 	}
 }
 
@@ -302,7 +383,7 @@ func TestAcquire_MergeUpgradesNullOwnership(t *testing.T) {
 		t.Fatalf("expected 1 platform change, got %+v", res.PlatformChanges)
 	}
 	ch := res.PlatformChanges[0]
-	if !ch.OwnershipUpgraded || ch.OldOwnership != nil || ch.NewOwnership == nil || *ch.NewOwnership != enum.OwnershipSubscription {
+	if !ch.OwnershipChanged || ch.OldOwnership != nil || ch.NewOwnership == nil || *ch.NewOwnership != enum.OwnershipSubscription {
 		t.Errorf("expected upgrade from NULL to subscription, got %+v", ch)
 	}
 	var owner string
@@ -436,5 +517,24 @@ func TestAcquire_ModeImportPersistsMetaAndPreservesOnConflict(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("expected platform merged, got %d platforms", n)
+	}
+}
+
+// A CSV import always names a play status (Not Started when the file has no
+// status column), so a new game it imports with playtime must still be
+// promoted like any first write with hours (#2051).
+func TestAcquire_ImportWithHoursPromotesNewGame(t *testing.T) {
+	truncateAllTables(t)
+	u := seedUser(t)
+	seedGame(t, 100, "Celeste")
+	res, err := Acquire(context.Background(), testDB, AcquireParams{
+		UserID: u, GameID: 100, Mode: ModeImport, PlayStatus: psptr(enum.PlayStatusNotStarted),
+		Platforms: []PlatformInput{{Platform: strptr("pc-windows"), Storefront: strptr("steam"), HoursPlayed: fptr(10)}},
+	})
+	if err != nil {
+		t.Fatalf("acquire: %v", err)
+	}
+	if ug := fetchUG(t, res.UserGameID); ug.PlayStatus == nil || *ug.PlayStatus != enum.PlayStatusInProgress {
+		t.Errorf("play_status = %v, want in_progress", ug.PlayStatus)
 	}
 }

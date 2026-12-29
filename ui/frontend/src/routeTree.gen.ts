@@ -27,7 +27,6 @@ import { Route as AuthenticatedAdminMaintenanceRouteImport } from './routes/_aut
 import { Route as AuthenticatedGamesIndexRouteImport } from './routes/_authenticated/games/index'
 import { Route as AuthenticatedGamesIdRouteImport } from './routes/_authenticated/games/$id'
 import { Route as AuthenticatedGamesAddRouteImport } from './routes/_authenticated/games/add'
-import { Route as AuthenticatedHelpSlugRouteImport } from './routes/_authenticated/help/$slug'
 import { Route as AuthenticatedJobsIndexRouteImport } from './routes/_authenticated/jobs/index'
 import { Route as AuthenticatedJobsIdRouteImport } from './routes/_authenticated/jobs/$id'
 import { Route as AuthenticatedPoolsIndexRouteImport } from './routes/_authenticated/pools/index'
@@ -135,11 +134,6 @@ const AuthenticatedGamesAddRoute = AuthenticatedGamesAddRouteImport.update({
   path: '/games/add',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedHelpSlugRoute = AuthenticatedHelpSlugRouteImport.update({
-  id: '/help/$slug',
-  path: '/help/$slug',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedJobsIndexRoute = AuthenticatedJobsIndexRouteImport.update({
   id: '/jobs/',
   path: '/jobs/',
@@ -235,7 +229,6 @@ export interface FileRoutesByFullPath {
   '/admin/maintenance': typeof AuthenticatedAdminMaintenanceRoute
   '/games/$id': typeof AuthenticatedGamesIdRouteWithChildren
   '/games/add': typeof AuthenticatedGamesAddRouteWithChildren
-  '/help/$slug': typeof AuthenticatedHelpSlugRoute
   '/jobs/$id': typeof AuthenticatedJobsIdRoute
   '/pools/$id': typeof AuthenticatedPoolsIdRoute
   '/sync/$storefront': typeof AuthenticatedSyncStorefrontRoute
@@ -265,7 +258,6 @@ export interface FileRoutesByTo {
   '/login': typeof PublicLoginRoute
   '/admin/backups': typeof AuthenticatedAdminBackupsRoute
   '/admin/maintenance': typeof AuthenticatedAdminMaintenanceRoute
-  '/help/$slug': typeof AuthenticatedHelpSlugRoute
   '/jobs/$id': typeof AuthenticatedJobsIdRoute
   '/pools/$id': typeof AuthenticatedPoolsIdRoute
   '/sync/$storefront': typeof AuthenticatedSyncStorefrontRoute
@@ -301,7 +293,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/maintenance': typeof AuthenticatedAdminMaintenanceRoute
   '/_authenticated/games/$id': typeof AuthenticatedGamesIdRouteWithChildren
   '/_authenticated/games/add': typeof AuthenticatedGamesAddRouteWithChildren
-  '/_authenticated/help/$slug': typeof AuthenticatedHelpSlugRoute
   '/_authenticated/jobs/$id': typeof AuthenticatedJobsIdRoute
   '/_authenticated/pools/$id': typeof AuthenticatedPoolsIdRoute
   '/_authenticated/sync/$storefront': typeof AuthenticatedSyncStorefrontRoute
@@ -336,7 +327,6 @@ export interface FileRouteTypes {
     | '/admin/maintenance'
     | '/games/$id'
     | '/games/add'
-    | '/help/$slug'
     | '/jobs/$id'
     | '/pools/$id'
     | '/sync/$storefront'
@@ -366,7 +356,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/admin/backups'
     | '/admin/maintenance'
-    | '/help/$slug'
     | '/jobs/$id'
     | '/pools/$id'
     | '/sync/$storefront'
@@ -401,7 +390,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/maintenance'
     | '/_authenticated/games/$id'
     | '/_authenticated/games/add'
-    | '/_authenticated/help/$slug'
     | '/_authenticated/jobs/$id'
     | '/_authenticated/pools/$id'
     | '/_authenticated/sync/$storefront'
@@ -552,13 +540,6 @@ declare module '@tanstack/react-router' {
       path: '/games/add'
       fullPath: '/games/add'
       preLoaderRoute: typeof AuthenticatedGamesAddRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/help/$slug': {
-      id: '/_authenticated/help/$slug'
-      path: '/help/$slug'
-      fullPath: '/help/$slug'
-      preLoaderRoute: typeof AuthenticatedHelpSlugRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/jobs/': {
@@ -727,7 +708,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
   AuthenticatedGamesIdRoute: typeof AuthenticatedGamesIdRouteWithChildren
   AuthenticatedGamesAddRoute: typeof AuthenticatedGamesAddRouteWithChildren
-  AuthenticatedHelpSlugRoute: typeof AuthenticatedHelpSlugRoute
   AuthenticatedJobsIdRoute: typeof AuthenticatedJobsIdRoute
   AuthenticatedPoolsIdRoute: typeof AuthenticatedPoolsIdRoute
   AuthenticatedSyncStorefrontRoute: typeof AuthenticatedSyncStorefrontRoute
@@ -748,7 +728,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,
   AuthenticatedGamesIdRoute: AuthenticatedGamesIdRouteWithChildren,
   AuthenticatedGamesAddRoute: AuthenticatedGamesAddRouteWithChildren,
-  AuthenticatedHelpSlugRoute: AuthenticatedHelpSlugRoute,
   AuthenticatedJobsIdRoute: AuthenticatedJobsIdRoute,
   AuthenticatedPoolsIdRoute: AuthenticatedPoolsIdRoute,
   AuthenticatedSyncStorefrontRoute: AuthenticatedSyncStorefrontRoute,

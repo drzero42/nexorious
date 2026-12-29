@@ -51,6 +51,7 @@ function UserStatusBadges({ user }: { user: AdminUser }) {
       ) : !user.isAdmin ? (
         <Badge variant="outline">{t('role.user')}</Badge>
       ) : null}
+      {user.twoFactorEnabled && <Badge variant="outline">{t('twoFactorOn')}</Badge>}
     </div>
   );
 }
@@ -186,8 +187,11 @@ function AdminUsersPage() {
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute z-10 left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                type="search"
+                data-page-search
+                clearable
                 placeholder={t('users.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

@@ -24,6 +24,13 @@ let
     options.services.postgresql.package.highestPrio == defaultServerPrio;
 in
 {
+  imports = [
+    (lib.mkRemovedOptionModule [ "services" "nexorious" "database" "clientPackage" ] ''
+      Nexorious backs up and restores the database itself and no longer uses the
+      PostgreSQL client tools. Remove the option; nothing replaces it.
+    '')
+  ];
+
   options.services.nexorious = {
     enable = mkEnableOption "Nexorious self-hosted game collection manager";
 
@@ -59,28 +66,6 @@ in
         type = types.str;
         default = "nexorious";
         description = "PostgreSQL database name. Used when `database.createLocally` is `true`.";
-      };
-
-      clientPackage = mkOption {
-        type = types.package;
-        default =
-          if cfg.database.createLocally
-          then config.services.postgresql.package
-          else pkgs.postgresql_19;
-        defaultText = literalExpression ''
-          if config.services.nexorious.database.createLocally
-          then config.services.postgresql.package
-          else pkgs.postgresql_19
-        '';
-        description = ''
-          PostgreSQL package whose `pg_dump` and `psql` back up and restore
-          the database. They must be of the database server's major version.
-          With `database.createLocally` it follows the local server
-          (`services.postgresql.package`, PostgreSQL 19 unless you set it);
-          with an external database, set it to the server's version, e.g.
-          `pkgs.postgresql_17`.
-        '';
-        example = literalExpression "pkgs.postgresql_17";
       };
     };
 
@@ -240,7 +225,6 @@ in
     systemd.tmpfiles.rules = [
       "d ${cfg.storagePath}              0750 nexorious nexorious -"
       "d ${cfg.backupPath}               0750 nexorious nexorious -"
-      "d /var/lib/nexorious/legendary    0750 nexorious nexorious -"
     ];
 
     systemd.services.nexorious = {
@@ -257,9 +241,6 @@ in
         BACKUP_PATH        = cfg.backupPath;
         WORKER_COUNT       = toString cfg.workerCount;
         MCP_ENABLED        = lib.boolToString cfg.mcp.enable;
-        LEGENDARY_WORK_DIR = "/var/lib/nexorious/legendary";
-        # Searched before the package's own client on PATH (#1402).
-        PG_CLIENT_PATH     = "${cfg.database.clientPackage}/bin";
       }
       // optionalAttrs (cfg.trustedProxies != [ ]) {
         TRUSTED_PROXIES = lib.concatStringsSep "," cfg.trustedProxies;

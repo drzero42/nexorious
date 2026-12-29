@@ -90,6 +90,17 @@ export function useResetUserPassword() {
   });
 }
 
+export function useResetUserTwoFactor() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, string>({
+    mutationFn: (id) => adminApi.resetUserTwoFactor(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+    },
+  });
+}
+
 export function useDeleteAdminUser() {
   const queryClient = useQueryClient();
 

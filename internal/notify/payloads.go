@@ -94,6 +94,42 @@ type ExportFailedPayload struct {
 	Params map[string]any `json:"params,omitempty"`
 }
 
+// WishlistListing is one Listing of a wishlisted game in an event's payload.
+type WishlistListing struct {
+	Game string `json:"game"`
+	// Edition is the product's title, empty when it is only the game's.
+	Edition string `json:"edition,omitempty"`
+	// Seller is the Seller's display name.
+	Seller string `json:"seller"`
+	Free   bool   `json:"free,omitempty"`
+	// Price is in hundredths of Currency, whatever its decimals.
+	Price    *int64 `json:"price,omitempty"`
+	Currency string `json:"currency,omitempty"`
+	Discount int    `json:"discount,omitempty"`
+	URL      string `json:"url,omitempty"`
+}
+
+// WishlistTargetMetPayload has every Listing one Price check, or one Track
+// all, found on target.
+type WishlistTargetMetPayload struct {
+	Listings []WishlistListing `json:"listings"`
+	JobID    string            `json:"job_id"`
+}
+
+// WishlistListingGonePayload has every Listing one Price check found Gone.
+type WishlistListingGonePayload struct {
+	Listings []WishlistListing `json:"listings"`
+	JobID    string            `json:"job_id"`
+}
+
+// WishlistSellerStatusPayload: a Seller (its display name) stopped answering
+// the user's Price checks, or answers again.
+type WishlistSellerStatusPayload struct {
+	Seller    string `json:"seller"`
+	Answering bool   `json:"answering"`
+	JobID     string `json:"job_id"`
+}
+
 type BackupCompletedPayload struct {
 	BackupID string `json:"backup_id"`
 }

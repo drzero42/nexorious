@@ -8,7 +8,7 @@ describe('useJobLabels', () => {
     const { result } = renderHook(() => useJobLabels());
     expect(result.current.jobTypeLabel(JobType.METADATA_REFRESH)).toBe('Metadata Refresh');
     expect(result.current.jobStatusLabel(JobStatus.CANCELLED)).toBe('Cancelled');
-    expect(result.current.jobItemStatusLabel(JobItemStatus.PENDING_REVIEW)).toBe('Pending Review');
+    expect(result.current.jobItemStatusLabel(JobItemStatus.PENDING_REVIEW)).toBe('Unmatched');
   });
 
   it('shows a type or status the frontend does not know as its raw value, not a catalog key', () => {

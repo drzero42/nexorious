@@ -193,39 +193,14 @@ func TestMatch_EndedSync_WritesLibraryAndLeavesTheItem(t *testing.T) {
 	}
 }
 
-func TestMatch_PendingReview_CompletesItemAndJob(t *testing.T) {
-	f := newRM(t, "rm-review")
-	f.game("eg", 0, false, "playstation-4")
-	f.job("job", "processing")
-	f.item("ji", "job", "eg", "pending_review", 0)
-
-	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
-
-	if s := f.itemStatus("ji"); s != "completed" {
-		t.Errorf("item: want completed, got %s", s)
-	}
-	if d := jdtest.Titles(jdtest.Lines(t, testDB, "job", enum.ChangeAdded)); !slices.Equal(d, []string{"Spider-Man"}) {
-		t.Errorf("added lines: want [Spider-Man], got %v", d)
-	}
-	if s := f.str(`SELECT status FROM jobs WHERE id = 'job'`); s != "completed" {
-		t.Errorf("job: want completed after its last item, got %s", s)
-	}
-	if n := f.onGame("eg", 200); n != 1 {
-		t.Errorf("library link: want 1, got %d", n)
-	}
-}
-
-func TestMatch_PendingReview_NoPlatformRows_CompletesItemWithoutChange(t *testing.T) {
+func TestMatch_Unmatched_NoPlatformRows_MatchesWithoutChange(t *testing.T) {
 	f := newRM(t, "rm-noplat")
 	f.game("eg", 0, false, "")
-	f.job("job", "processing")
-	f.item("ji", "job", "eg", "pending_review", 0)
+	f.job("job", "completed")
+	f.item("ji", "job", "eg", "completed", time.Hour)
 
 	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
-	if s := f.itemStatus("ji"); s != "completed" {
-		t.Errorf("item: want completed, got %s", s)
-	}
 	if d := jdtest.Titles(jdtest.Lines(t, testDB, "job")); len(d) != 0 {
 		t.Errorf("diff lines: want none, got %v", d)
 	}
@@ -295,19 +270,18 @@ func TestMatch_EditionWorkQueued_CompletesItAndCancelsItsRiverJob(t *testing.T) 
 	}
 }
 
-// Two editions in review are one entry and count once on the badge; one
-// Match completes both items and the Job and writes both onto one library
-// game, with one 'added' row.
-func TestMatch_TwoEditionsInReview_OneEntryOneMatch(t *testing.T) {
-	f := newRM(t, "rm-two-review")
+// Two Unmatched editions are one entry and count once on the badge; one
+// Match writes both onto one library game.
+func TestMatch_TwoUnmatchedEditions_OneEntryOneMatch(t *testing.T) {
+	f := newRM(t, "rm-two-unmatched")
 	f.game("eg", 0, false, "playstation-4")
 	f.game("ed", 0, false, "playstation-5")
-	f.job("job", "processing")
-	f.item("ji", "job", "eg", "pending_review", 0)
-	f.item("ji-ed", "job", "ed", "pending_review", 0)
+	f.job("job", "completed")
+	f.item("ji", "job", "eg", "completed", time.Hour)
+	f.item("ji-ed", "job", "ed", "completed", time.Hour)
 
-	if l := f.list(); len(l) != 1 || l["eg"].SyncStatus != "needs_review" {
-		t.Fatalf("list = %+v, want one entry eg in needs_review", l)
+	if l := f.list(); len(l) != 1 || l["eg"].SyncStatus != "unmatched" {
+		t.Fatalf("list = %+v, want one entry eg, unmatched", l)
 	}
 	if n := f.badge(); n != 1 {
 		t.Errorf("badge: want 1, got %d", n)
@@ -315,23 +289,11 @@ func TestMatch_TwoEditionsInReview_OneEntryOneMatch(t *testing.T) {
 
 	wantCode(t, f.postMatch("ed", 200, ""), http.StatusNoContent)
 
-	for _, id := range []string{"ji", "ji-ed"} {
-		if s := f.itemStatus(id); s != "completed" {
-			t.Errorf("%s: want completed, got %s", id, s)
-		}
-	}
 	if n := f.onGame("eg", 200) + f.onGame("ed", 200); n != 2 {
 		t.Errorf("links on the new match: want 2, got %d", n)
 	}
 	if n := f.count(`SELECT COUNT(*) FROM user_games WHERE user_id = ?`, f.userID); n != 1 {
 		t.Errorf("user games: want 1, got %d", n)
-	}
-	// One added line for the Job, not one per edition.
-	if d := jdtest.Titles(jdtest.Lines(t, testDB, "job", enum.ChangeAdded)); !slices.Equal(d, []string{"Spider-Man"}) {
-		t.Errorf("added lines: want [Spider-Man], got %v", d)
-	}
-	if s := f.str(`SELECT status FROM jobs WHERE id = 'job'`); s != "completed" {
-		t.Errorf("job: want completed, got %s", s)
 	}
 	if n := f.badge(); n != 0 {
 		t.Errorf("badge after the match: want 0, got %d", n)
@@ -364,59 +326,6 @@ func TestMatch_OtherEditionsPendingItem_IsCompleted(t *testing.T) {
 				t.Errorf("job: want completed, got %s", s)
 			}
 		})
-	}
-}
-
-func TestMatch_CompletesReviewItemInAnOlderReopenedJob(t *testing.T) {
-	f := newRM(t, "rm-reopened")
-	f.game("eg", 0, false, "playstation-4")
-	f.job("old", "processing") // reopened by retry
-	f.item("ji-old", "old", "eg", "pending_review", 48*time.Hour)
-	f.job("new", "completed")
-	f.item("ji-new", "new", "eg", "failed", time.Hour)
-
-	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
-
-	if s := f.itemStatus("ji-old"); s != "completed" {
-		t.Errorf("old job's review item: want completed, got %s", s)
-	}
-	if s := f.itemStatus("ji-new"); s != "failed" {
-		t.Errorf("ended job's item: want failed (untouched), got %s", s)
-	}
-}
-
-func TestMatch_RacingASkip_DoesNotCompleteTheSkippedItem(t *testing.T) {
-	f := newRM(t, "rm-skip-race")
-	f.game("eg", 0, false, "playstation-4")
-	f.job("job", "processing")
-	f.item("ji", "job", "eg", "pending_review", 0)
-	ctx := context.Background()
-
-	// A Skip holds the Job row, as the module does, and marks the item
-	// skipped while the Match runs.
-	tx, err := testDB.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatalf("begin: %v", err)
-	}
-	if _, err := tx.ExecContext(ctx, `SELECT id FROM jobs WHERE id = 'job' FOR UPDATE`); err != nil {
-		t.Fatalf("lock job: %v", err)
-	}
-	done := make(chan *httptest.ResponseRecorder, 1)
-	go func() { done <- f.postMatch("eg", 200, "") }()
-	time.Sleep(300 * time.Millisecond)
-	if _, err := tx.ExecContext(ctx, `UPDATE job_items SET status = 'skipped' WHERE id = 'ji'`); err != nil {
-		t.Fatalf("skip: %v", err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("commit: %v", err)
-	}
-	wantCode(t, <-done, http.StatusNoContent)
-
-	if s := f.itemStatus("ji"); s != "skipped" {
-		t.Errorf("item: want skipped, got %s", s)
-	}
-	if d := jdtest.Titles(jdtest.Lines(t, testDB, "job")); len(d) != 0 {
-		t.Errorf("diff lines: want none, got %v", d)
 	}
 }
 
@@ -770,7 +679,9 @@ func (f *rmFixture) liveRiverJob(itemID, kind string) {
 		VALUES (?::jsonb, ?, 5, 1, 'default', 'available', now())`, args, kind)
 }
 
-func TestListExternalGames_StatusComesFromTheNewestItem(t *testing.T) {
+// The entry shows the game's stored state; its newest item only hides it
+// while a sync works on it, and decides whether Retry is offered.
+func TestListExternalGames_StoredStateAndNewestItem(t *testing.T) {
 	cases := []struct {
 		name  string
 		setup func(f *rmFixture)
@@ -784,52 +695,42 @@ func TestListExternalGames_StatusComesFromTheNewestItem(t *testing.T) {
 			f.job("j2", "completed")
 			f.item("i2", "j2", "eg", "completed", time.Hour)
 		}, "matched", 0},
-		{"newest failed", func(f *rmFixture) {
+		{"failed, newest item failed", func(f *rmFixture) {
 			f.game("eg", 0, false, "playstation-4")
 			f.job("j1", "completed")
 			f.item("i1", "j1", "eg", "failed", time.Hour)
+			f.fail("eg")
 		}, "failed", 0},
 		{"skipped game whose newest item failed", func(f *rmFixture) {
 			f.game("eg", 0, true, "playstation-4")
 			f.job("j1", "completed")
 			f.item("i1", "j1", "eg", "failed", time.Hour)
 		}, "skipped", 0},
-		{"newest in review in a cancelled job", func(f *rmFixture) {
-			f.game("eg", 0, false, "playstation-4")
-			f.job("j1", "cancelled")
-			f.item("i1", "j1", "eg", "pending_review", time.Hour)
-		}, "needs_review", 1},
-		{"in review in an older reopened job, newest ended", func(f *rmFixture) {
-			f.game("eg", 0, false, "playstation-4")
-			f.job("old", "processing")
-			f.item("i1", "old", "eg", "pending_review", 48*time.Hour)
-			f.job("new", "completed")
-			f.item("i2", "new", "eg", "failed", time.Hour)
-		}, "needs_review", 1},
 		{"newest pending in a cancelled job", func(f *rmFixture) {
 			f.game("eg", 0, false, "playstation-4")
 			f.job("j1", "cancelled")
 			f.item("i1", "j1", "eg", "pending", time.Hour)
-		}, "unmatched", 0},
+		}, "unmatched", 1},
 		{"newest pending in an active job", func(f *rmFixture) {
 			f.game("eg", 0, false, "playstation-4")
 			f.job("j1", "processing")
 			f.item("i1", "j1", "eg", "pending", 0)
 		}, "(hidden)", 0},
-		// The view no longer asks River: no item is open in an ended
-		// Job any more (the module cancels them with it, the upgrade fails or
-		// cancels the old ones), so a live River job naming one is ignored.
+		// The view does not ask River: no item is open in an ended Job (the
+		// module cancels them with it), so a live River job naming one is
+		// ignored.
 		{"newest pending in an ended job, live river job", func(f *rmFixture) {
 			f.game("eg", 0, false, "playstation-4")
 			f.job("j1", "completed")
 			f.item("i1", "j1", "eg", "pending", 0)
 			f.liveRiverJob("i1", "igdb_match")
-		}, "unmatched", 0},
+		}, "unmatched", 1},
 		// Failed, but Retry never reopens a failed Job: no retry is offered.
-		{"newest failed in a failed job", func(f *rmFixture) {
+		{"failed in a failed job", func(f *rmFixture) {
 			f.game("eg", 0, false, "playstation-4")
 			f.job("j1", "failed")
 			f.item("i1", "j1", "eg", "failed", time.Hour)
+			f.fail("eg")
 		}, "failed", 0},
 	}
 	for _, tc := range cases {
@@ -843,7 +744,7 @@ func TestListExternalGames_StatusComesFromTheNewestItem(t *testing.T) {
 				t.Errorf("badge: want %d, got %d", tc.badge, got)
 			}
 			g := f.list()["eg"]
-			retryable := tc.want == "failed" && tc.name != "newest failed in a failed job"
+			retryable := tc.want == "failed" && tc.name != "failed in a failed job"
 			if (g.FailedJobItemID != nil) != retryable {
 				t.Errorf("failed_job_item_id: %v with status %s", g.FailedJobItemID, tc.want)
 			}
@@ -915,16 +816,6 @@ func TestListExternalGames_UnskippedNeverMatchedGameIsUnmatched(t *testing.T) {
 	}
 }
 
-func TestPendingReviewCount_IgnoresSyncItemOfADeletedGame(t *testing.T) {
-	f := newRM(t, "badge-gone")
-	f.job("j1", "processing")
-	f.exec(`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, source_metadata, status, result, igdb_candidates, created_at)
-		VALUES ('i1', 'j1', ?, 'k', 'Gone', '{}', 'pending_review', '{}', '[]', now())`, f.userID)
-	if n := f.badge(); n != 0 {
-		t.Errorf("badge: want 0, got %d", n)
-	}
-}
-
 func TestRetryFailedExternalGames_RetriesOnlyGamesShownAsFailed(t *testing.T) {
 	f := newRM(t, "retry-failed")
 	// Shown as failed, with a failed edition.
@@ -933,6 +824,8 @@ func TestRetryFailedExternalGames_RetriesOnlyGamesShownAsFailed(t *testing.T) {
 	f.job("j1", "completed")
 	f.item("i-eg", "j1", "eg", "failed", time.Hour)
 	f.item("i-ed", "j1", "ed", "failed", time.Hour)
+	f.fail("eg")
+	f.fail("ed")
 	// An old failure superseded by a newer completed item.
 	f.game("old", 100, false, "playstation-4")
 	f.item("i-old", "j1", "old", "failed", 48*time.Hour)
@@ -957,13 +850,13 @@ func TestRetryFailedExternalGames_RetriesOnlyGamesShownAsFailed(t *testing.T) {
 // ── Editions in the storefront view and the badge ─────────────────────────────
 
 // One edition still in flight: the entry is hidden and not on the badge,
-// although the other edition is in review.
+// although the other edition is Unmatched.
 func TestListExternalGames_EditionInFlight_HidesTheEntry(t *testing.T) {
 	f := newRM(t, "list-in-flight")
 	f.game("eg", 0, false, "playstation-4")
 	f.game("ed", 0, false, "playstation-5")
 	f.job("job", "processing")
-	f.item("ji", "job", "eg", "pending_review", 0)
+	f.item("ji", "job", "eg", "completed", 0)
 	f.item("ji-ed", "job", "ed", "pending", 0)
 
 	if l := f.list(); len(l) != 0 {
@@ -983,6 +876,7 @@ func TestListExternalGames_EditionFailed_OffersItsItem(t *testing.T) {
 	f.job("job", "completed")
 	f.item("ji", "job", "eg", "completed", time.Hour)
 	f.item("ji-ed", "job", "ed", "failed", time.Hour)
+	f.fail("ed")
 
 	l := f.list()
 	g, ok := l["eg"]
@@ -1035,11 +929,11 @@ func TestListExternalGames_EntryIsTheOldestAvailableEdition(t *testing.T) {
 
 // The list, the badge and the lock agree on which games form a set: every
 // listed entry is one locked set, every game is in exactly one, and the
-// badge counts the entries in review.
+// badge counts the Unmatched entries.
 func TestEditions_ListBadgeAndLockAgree(t *testing.T) {
 	f := newRM(t, "editions-agree")
-	// Two editions in review, matched editions, a same-title game on another
-	// match, a skipped one, an unmatched one with no item, and another title.
+	// Two Unmatched editions, matched editions, a same-title game on another
+	// match, a skipped one, and another title, Unmatched.
 	f.game("a1", 0, false, "playstation-4")
 	f.game("a2", 0, false, "playstation-5")
 	f.game("m1", 100, false, "playstation-4")
@@ -1049,9 +943,9 @@ func TestEditions_ListBadgeAndLockAgree(t *testing.T) {
 	f.titled("t1", "Other", 0, false, "playstation-4")
 	f.titled("t2", "Other", 0, false, "playstation-5")
 	f.job("job", "processing")
-	f.item("ia1", "job", "a1", "pending_review", 0)
-	f.item("ia2", "job", "a2", "pending_review", 0)
-	f.item("it1", "job", "t1", "pending_review", 0)
+	f.item("ia1", "job", "a1", "completed", 0)
+	f.item("ia2", "job", "a2", "completed", 0)
+	f.item("it1", "job", "t1", "completed", 0)
 
 	list := f.list()
 	var all []string
@@ -1092,14 +986,14 @@ func TestEditions_ListBadgeAndLockAgree(t *testing.T) {
 	if len(list) != 5 {
 		t.Errorf("entries = %d, want 5 (a, m, m3, s1, t)", len(list))
 	}
-	review := 0
+	unmatched := 0
 	for _, g := range list {
-		if g.SyncStatus == "needs_review" {
-			review++
+		if g.SyncStatus == "unmatched" {
+			unmatched++
 		}
 	}
-	if n := f.badge(); n != review || n != 2 {
-		t.Errorf("badge = %d, entries in review = %d, want 2", n, review)
+	if n := f.badge(); n != unmatched || n != 2 {
+		t.Errorf("badge = %d, Unmatched entries = %d, want 2", n, unmatched)
 	}
 }
 

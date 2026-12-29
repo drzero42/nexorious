@@ -43,6 +43,47 @@ func TestBind(t *testing.T) {
 }
 
 // The factory initially binds every store to the stored sign-in it decrypted.
+// boundAdapter returns the credentials-bound adapter the factory returned,
+// with or without Owned extras.
+func boundAdapter(t *testing.T, a storefrontadapter.Adapter) credentialsBoundAdapter {
+	t.Helper()
+	switch b := a.(type) {
+	case credentialsBoundAdapter:
+		return b
+	case credentialsBoundExtraLister:
+		return b.credentialsBoundAdapter
+	}
+	t.Fatalf("factory returned an unbound adapter (%T)", a)
+	return credentialsBoundAdapter{}
+}
+
+// extraStub is an adapter whose storefront lists Owned extras.
+type extraStub struct {
+	stubAdapter
+	extras []storefrontadapter.OwnedExtra
+}
+
+func (s extraStub) GetOwnedExtras(context.Context) ([]storefrontadapter.OwnedExtra, error) {
+	return s.extras, nil
+}
+
+// The bound adapter keeps the Owned extras of an adapter that lists them, and
+// adds none to one that does not: the sync asks for them only when it can.
+func TestBind_KeepsOwnedExtras(t *testing.T) {
+	w := newStoredCredentialsWriter(nil, "u1", "playstation-store", "ciphertext")
+	want := []storefrontadapter.OwnedExtra{{ExternalID: "EP-1"}}
+	lister, ok := w.bind(extraStub{extras: want}).(storefrontadapter.ExtraLister)
+	if !ok {
+		t.Fatal("bound adapter hides GetOwnedExtras")
+	}
+	if got, err := lister.GetOwnedExtras(context.Background()); err != nil || len(got) != 1 || got[0].ExternalID != "EP-1" {
+		t.Errorf("GetOwnedExtras = %v, %v; want %v", got, err, want)
+	}
+	if _, ok := w.bind(stubAdapter{}).(storefrontadapter.ExtraLister); ok {
+		t.Error("bound adapter lists Owned extras its storefront does not")
+	}
+}
+
 func TestAdapterFactory_BindsStoresToLoadedSignIn(t *testing.T) {
 	enc := testEncrypter(t)
 	factory := NewConnections(nil, enc, Clients{Steam: steamsvc.NewClient(steamsvc.Options{})}).AdapterFactory()
@@ -66,11 +107,7 @@ func TestAdapterFactory_BindsStoresToLoadedSignIn(t *testing.T) {
 			if err != nil {
 				t.Fatalf("factory: %v", err)
 			}
-			got, isBound := adapter.(credentialsBoundAdapter)
-			if !isBound {
-				t.Fatal("factory returned an unbound adapter")
-			}
-			if got.w.ciphertext() != ct {
+			if boundAdapter(t, adapter).w.ciphertext() != ct {
 				t.Error("adapter is not bound to the loaded ciphertext")
 			}
 		})

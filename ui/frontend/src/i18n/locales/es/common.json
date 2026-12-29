@@ -1,11 +1,20 @@
 {
   "close": "Cerrar",
   "loading": "Cargando...",
+  "visibility": {
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "showKey": "Mostrar clave",
+    "hideKey": "Ocultar clave"
+  },
   "theme": {
     "system": "Sistema",
     "light": "Claro",
     "dark": "Oscuro"
   },
+  "storeSearch": "Buscar {{title}} en {{storefront}}",
+  "storeSearchThisGame": "Buscar este juego en {{storefront}}",
+  "storeSearchUnnamed": "Buscar {{title}} en la tienda",
   "unknown": "Desconocido",
   "hoursShort": "{{hours}} h",
   "playStatus": {
@@ -16,6 +25,7 @@
     "dominated": "Completado al 100 %",
     "shelved": "Aparcado",
     "dropped": "Abandonado",
+    "not_interested": "Sin interés",
     "replay": "Rejugando"
   },
   "ownershipStatus": {
@@ -32,6 +42,8 @@
     "personal_rating": "Mi valoración",
     "release_date": "Fecha de lanzamiento",
     "hours_played": "Horas jugadas",
+    "achievement_pct": "Logros (%)",
+    "achievements_missing": "Logros pendientes",
     "rating_average": "Valoración de IGDB",
     "ascending": "Ascendente",
     "descending": "Descendente",
@@ -54,7 +66,7 @@
       "failed": "Sincronización fallida",
       "recovered": "La sincronización vuelve a funcionar",
       "auth_expired": "Hay que volver a conectar la tienda",
-      "needs_review": "La sincronización tiene elementos pendientes de revisión",
+      "needs_review": "La sincronización dejó juegos sin emparejar",
       "diff": "Resumen de cambios de juegos por sincronización"
     },
     "import": {
@@ -64,6 +76,11 @@
     "export": {
       "completed": "Exportación completada",
       "failed": "Exportación fallida"
+    },
+    "wishlist": {
+      "target_met": "Precio objetivo alcanzado",
+      "listing_gone": "Un producto requiere atención",
+      "seller_status": "Un vendedor no responde"
     },
     "admin": {
       "backup": {
@@ -82,11 +99,13 @@
   "eventCategories": {
     "sync": "Sincronización",
     "import_export": "Importación / Exportación",
+    "wishlist": "Lista de deseos",
     "backups": "Copias de seguridad",
     "maintenance": "Mantenimiento",
     "updates": "Actualizaciones"
   },
   "relativeTime": {
     "justNow": "Justo ahora"
-  }
+  },
+  "clearSearch": "Borrar búsqueda"
 }

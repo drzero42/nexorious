@@ -1,10 +1,268 @@
 # Changelog
 
+## 0.119.0 (2026-12-26)
+
+### Summary
+
+The last release was about getting your library right. This one is about living in it. Once a collection runs to hundreds of games, the small things you do every day start to add up: finding a game, marking it as finished, putting it in a pool, working through what a sync couldn't place. You can now do all of that without reaching for the mouse, and search no longer cares whether you remember the apostrophe in Baldur's Gate or that the third one is written with a Roman numeral.
+
+It is also more your own. You decide what the dashboard shows and in which order, and it can now remind you of the games you are a few achievements from finishing. You decide which platforms you are asked about too, which made room for a lot of older ones: if you still have a shelf of Amiga or Saturn games, they finally have a place here, and if you don't, you will never see them. And if your server can be reached from the internet, you can now protect your account with more than a password.
+
+* **Command menu:** press Ctrl K (⌘ K on a Mac), or tap the search icon on a phone, to [go to any page, find a game or change the one you're looking at](https://nexorious.org/user/getting-started/#the-command-menu).
+* **Keyboard shortcuts** cover pages, lists, games and a store's Unmatched games. Press `?` to see them all, or turn the single-key ones off in your profile.
+* **Two-factor sign-in** asks for a code from an authenticator app after your password. Each user [turns it on in their profile](https://nexorious.org/user/getting-started/#two-factor-sign-in). API keys never need a code.
+* **Dashboard:** new shelves for games that are almost at 100% achievements, games that are there, and games you love. Use **Customize** to move or hide any section.
+* **Platforms:** Meta Quest and 80 retro and less common platforms are new. The 80 are off until you [turn them on in your profile](https://nexorious.org/user/getting-started/#platforms), where you can also turn off those you don't use.
+* **Library health** has a new check for games with every achievement unlocked that aren't marked Dominated.
+
+### Upgrading
+
+* **Rolling back turns off the second step of signing in.** Older versions let users in with the password alone, even if they have turned on Two-factor sign-in.
+* **Pools may suggest more games.** Title search finds more than it did, and that includes the search text saved in a pool's filter.
+* **If a user loses both their authenticator app and their Recovery codes,** an admin can [turn Two-factor sign-in off for them](https://nexorious.org/admin/admin-section/#two-factor-sign-in). A sole admin can run `nexorious reset-2fa <username>` on the server.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: show achievement progress clearly on game cards, the games list and the game page by @drzero42 in https://github.com/drzero42/nexorious/pull/2148
+* feat: customizable dashboard with shelves for achievement progress and loved games by @drzero42 in https://github.com/drzero42/nexorious/pull/2151
+* feat: tidier sidebar footer, with help links in the user menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2152
+* feat: Command menu to go to any page, find a game or pool, and start a sync or export by @drzero42 in https://github.com/drzero42/nexorious/pull/2158
+* feat: act on the current game from the Command menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2159
+* feat: show the platforms IGDB lists for a game first when moving it to the library and editing it by @drzero42 in https://github.com/drzero42/nexorious/pull/2164
+* feat: keyboard shortcuts for pages, lists and the current game by @drzero42 in https://github.com/drzero42/nexorious/pull/2165
+* feat: review a storefront's Unmatched games from the keyboard by @drzero42 in https://github.com/drzero42/nexorious/pull/2166
+* feat: rate a game and change its copies and notes from the Command menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2167
+* feat: flag games at 100% achievements that aren't Dominated in Library health by @drzero42 in https://github.com/drzero42/nexorious/pull/2169
+* feat: two-factor sign-in with an authenticator app by @drzero42 in https://github.com/drzero42/nexorious/pull/2170
+* feat: count VR headsets and regional variants as their platform, and add Meta Quest by @drzero42 in https://github.com/drzero42/nexorious/pull/2175
+* feat: let users choose which platforms they are offered by @drzero42 in https://github.com/drzero42/nexorious/pull/2178
+* feat: add 80 retro and less common platforms, off by default by @drzero42 in https://github.com/drzero42/nexorious/pull/2179
+### Bug fixes
+* fix(library): don't flag a version its store names as matched to another game by @drzero42 in https://github.com/drzero42/nexorious/pull/2150
+* fix: find games by alternative names in the IGDB search and always start Add Game on Games by @drzero42 in https://github.com/drzero42/nexorious/pull/2168
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.118.0...v0.119.0
+
+## 0.118.0 (2026-12-25)
+
+### Summary
+
+Nexorious is only useful if you can trust it to know what you own, and until now a sync only got you part of the way. It brought in your games but not the expansions you had bought for them, it treated PS Plus games as if they were yours to keep, and one title it couldn't recognise was enough to stop a store from syncing until you stepped in. This release sets out to close that gap, so that your library matches what is really on your accounts and stays that way without you looking after it.
+
+Much of the work went into understanding the stores better. Nexorious used to guess which game a store meant from its title. Now it goes by the store's own ID wherever it can, so it is right more often and leaves less for you to sort out. When it still can't place a game, it sets that game aside for you and carries on. And because more stores now also report how far you have got, the library is a better place to decide what to play next, whether that is the game you are a couple of trophies from finishing or the one you started and forgot.
+
+* **DLC** you own on Steam, PlayStation, Epic, GOG and the Microsoft Store is brought in and shown on its game's page. Only what IGDB lists as DLC of the game is included.
+* **Steam DLC** needs an optional [store sign-in](https://nexorious.org/user/sync/#what-a-steam-connection-stores). It gives close to full access to your Steam account, so read about it first.
+* **Unmatched** replaces Pending Review for syncs, as one list per store.
+* **Library health** shows where a store disagrees with a match you already have. Nothing is rematched unless you choose to.
+* **Progress:** PlayStation trophies, Xbox achievements and Nintendo hours played are synced, and you can filter and sort by achievement progress.
+
+### Upgrading
+
+* **Don't roll back past this release.** Older versions can't sync on the upgraded database. If you have to go back, [restore the pre-migration backup](https://nexorious.org/admin/upgrading/#going-back-to-the-previous-release) that Nexorious takes before it migrates.
+* **Your first syncs may report a lot of changes.** PS Plus games go from owned to subscription, or to no longer owned if you have lost access to them. Apps from Epic, and Microsoft Store add-on bundles that were synced as games, are listed as removed once; the DLC in those bundles comes in instead.
+* **If you use the API:** a game's `sync_status` is now `unmatched` where it used to be `needs_review`.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat(sync): store each External game's state by @drzero42 in https://github.com/drzero42/nexorious/pull/2110
+* feat(sync): leave games a sync cannot match Unmatched and show them in one list by @drzero42 in https://github.com/drzero42/nexorious/pull/2111
+### Features
+* feat: filter and sort games by Achievement progress in the API, nexctl and MCP by @drzero42 in https://github.com/drzero42/nexorious/pull/2089
+* feat(frontend): filter and sort the library and pools by Achievement progress by @drzero42 in https://github.com/drzero42/nexorious/pull/2090
+* feat: add hours played from Nintendo play history to the Nintendo eShop sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2091
+* feat(sync): import PlayStation trophy progress by @drzero42 in https://github.com/drzero42/nexorious/pull/2092
+* feat(sync): import Xbox achievement progress from the Microsoft Store by @drzero42 in https://github.com/drzero42/nexorious/pull/2093
+* feat(sync): import owned PlayStation DLC that IGDB lists for its game by @drzero42 in https://github.com/drzero42/nexorious/pull/2094
+* feat: choose between games, DLC or all in the IGDB search by @drzero42 in https://github.com/drzero42/nexorious/pull/2098
+* feat(sync): mark lapsed PS Plus titles as no longer owned by @drzero42 in https://github.com/drzero42/nexorious/pull/2114
+* feat(sync): import owned Epic Games Store DLC in the Epic sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2115
+* feat(sync): import owned Microsoft Store add-ons (DLC) in the Microsoft Store sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2117
+* feat(sync): import owned GOG DLC in the GOG sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2119
+* feat(sync): match Steam, GOG and Microsoft Store games by their store ID before searching by title by @drzero42 in https://github.com/drzero42/nexorious/pull/2127
+* feat(sync): match PlayStation Store games by their store concept by @drzero42 in https://github.com/drzero42/nexorious/pull/2129
+* feat(sync): match Epic Games Store games by their store offer ID before searching by title by @drzero42 in https://github.com/drzero42/nexorious/pull/2130
+* feat(library-health): flag storefront entries matched to another game than their store names by @drzero42 in https://github.com/drzero42/nexorious/pull/2133
+* feat(sync): import owned DLC by its store ID by @drzero42 in https://github.com/drzero42/nexorious/pull/2137
+* feat(sync): match itch.io games by their store ID by @drzero42 in https://github.com/drzero42/nexorious/pull/2140
+* feat(sync): import owned Steam DLC with an optional store sign-in by @drzero42 in https://github.com/drzero42/nexorious/pull/2144
+* feat: hand over the Steam store sign-in with the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/2145
+### Bug fixes
+* fix(frontend): move the each-game-once toggle below the library filters by @drzero42 in https://github.com/drzero42/nexorious/pull/2086
+* fix(frontend): right-align the pool icon on game cards by @drzero42 in https://github.com/drzero42/nexorious/pull/2088
+* fix(sync): auto-match store titles with abbreviations and joined numbers by @drzero42 in https://github.com/drzero42/nexorious/pull/2102
+* fix(sync): import PS Plus titles as subscriptions and correct those stored as owned by @drzero42 in https://github.com/drzero42/nexorious/pull/2105
+* fix(sync): leave out or skip PlayStation and Microsoft Store extras and media apps by @drzero42 in https://github.com/drzero42/nexorious/pull/2109
+* fix(sync): leave apps and digital extras out of the Epic Games Store sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2116
+* fix(sync): count a PlayStation Store concept's game only when the store's names for the copy name it by @drzero42 in https://github.com/drzero42/nexorious/pull/2134
+* fix(sync): import owned DLC whose parent game is matched to a version by @drzero42 in https://github.com/drzero42/nexorious/pull/2136
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.117.0...v0.118.0
+
+## 0.117.0 (2026-12-20)
+
+### Summary
+
+* **DLC is linked to its game.** A game's page lists the DLC and expansions you have, and **Add DLC** finds the rest on IGDB. The library shows only games by default; use the games and DLC filter to see DLC. A new *Unfinished DLC* health check flags a game you beat that has DLC you haven't finished.
+* **Show each game once.** A new library option puts editions, ports and re-releases of a game under one entry. A game's page lists the other versions you own and its remakes and remasters. Off by default.
+* **New Not Interested play status** for games you own but never mean to play. It counts as Finished: the game leaves every pool, isn't counted in your completion rate, and is hidden from the library unless you filter for it. Rolling back to an older release turns these games into Dropped.
+* **Replay is now Replaying** and means a replay in progress. If you used it for games you *want* to replay, move those games to a pool.
+* **Pools in the library:** game cards show which pools a game is in, and the library can filter by pool, including "Not in any pool" (also `nexctl game list --in-pool` / `--no-pool` and MCP `game_list`).
+* **Syncs no longer override Not Started:** a game moves from Not Started to In Progress only when its playtime goes up, so a status you set yourself survives the next sync.
+* Every password and secret field has a show/hide toggle, search boxes have a ✕ to clear them, and the library's **Clear all** now counts search text.
+
+### Upgrading
+
+* DLC links and version grouping show up for games already in your library after their next metadata refresh. It runs every 24 hours, or an admin can start it now with **Refresh All Game Metadata** under **Administration → Maintenance**.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: show pool membership on library game cards and filter by pool by @drzero42 in https://github.com/drzero42/nexorious/pull/2058
+* feat: add a Not Interested play status, hidden from the library by default by @drzero42 in https://github.com/drzero42/nexorious/pull/2062
+* feat: link DLC to its game, add DLC from the game's page and flag unfinished DLC by @drzero42 in https://github.com/drzero42/nexorious/pull/2065
+* feat: rename the Replay play status to Replaying by @drzero42 in https://github.com/drzero42/nexorious/pull/2067
+* feat: show each game once in the library by grouping its IGDB versions by @drzero42 in https://github.com/drzero42/nexorious/pull/2066
+* feat: add a show/hide toggle to every password and secret field by @drzero42 in https://github.com/drzero42/nexorious/pull/2072
+### Bug fixes
+* fix: promote a game to In Progress only when its playtime goes up by @drzero42 in https://github.com/drzero42/nexorious/pull/2056
+* fix: clear search boxes with a ✕ and count search text towards Clear all by @drzero42 in https://github.com/drzero42/nexorious/pull/2070
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.116.0...v0.117.0
+
+## 0.116.0 (2026-12-19)
+
+### Summary
+
+* 🎮 Nexorious can now sync your Nintendo eShop library! The digital Nintendo Switch and Switch 2 games your Nintendo Account owns come in from its virtual game cards, including ones you've hidden; borrowed games and add-ons are left out. To connect, you sign in at Nintendo and copy the "Select this person" link back into Nexorious, or let the Browser helper (0.2.0 or later) hand it over for you.
+* The Browser helper now also works in Firefox for Android, and the help explains how to pair it there.
+* Plus documentation updates.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: sync owned games from the Nintendo eShop by @drzero42 in https://github.com/drzero42/nexorious/pull/2045
+* feat: hand over the Nintendo eShop sign-in link with the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/2047
+* feat: support Firefox for Android in the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/2049
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.115.0...v0.116.0
+
+## 0.115.0 (2026-12-18)
+
+### Summary
+
+* 🎄 Just in time for Christmas: Nexorious can now sync your Microsoft Store (Xbox) library! Connect by entering a code at Microsoft, and your digital games come in, including Xbox 360 games you bought digitally and played on that account. Game Pass games and games on disc aren't brought in.
+* The library's bulk "Change status" and "Remove" work again. They used to fail without telling you; if they fail now, you'll see an error.
+* The wishlist has pages now, so you can reach every game on it, not just the first 25.
+* Store links now show up while you're reviewing a sync, not only after it finishes. An Epic game with no Store link gets a link that searches Epic's store for it instead.
+* You can now pick any of the 76 psprices deal regions on your profile page (only 27 were listed before), so regions such as Austria, Switzerland and Belgium are finally there. They're sorted by name.
+* Plus smaller fixes, dependency updates and some build hardening.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: credit IGDB and explain unofficial storefront connections by @drzero42 in https://github.com/drzero42/nexorious/pull/2013
+* feat: sync the Microsoft Store (Xbox) library by @drzero42 in https://github.com/drzero42/nexorious/pull/2036
+* feat: link Epic games with no Store link to a Store search by @drzero42 in https://github.com/drzero42/nexorious/pull/2040
+### Bug fixes
+* fix: paginate the wishlist so every wished-for game can be reached by @drzero42 in https://github.com/drzero42/nexorious/pull/2003
+* fix: offer every psprices deal region in the profile picker by @drzero42 in https://github.com/drzero42/nexorious/pull/2008
+* fix: look up store links as soon as a sync waits for review by @drzero42 in https://github.com/drzero42/nexorious/pull/2010
+* fix: keep the library from showing "No games found" past its last page by @drzero42 in https://github.com/drzero42/nexorious/pull/2014
+* fix: make the library's bulk status change and remove work by @drzero42 in https://github.com/drzero42/nexorious/pull/2021
+### Dependencies
+* fix(deps): update go non-major to v0.51.3 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2004
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.114.1...v0.115.0
+
+## 0.114.1 (2026-12-17)
+
+### Summary
+
+* Helm: the Pre-migration backup now goes to the same volume the server lists backups from. The chart mounts every volume the `main` container has under `STORAGE_PATH` or `BACKUP_PATH` on the `migrate` initContainer too, so a separate backups volume no longer needs a `migrate:` mount (an existing one still works). The chart now refuses to render if the two containers set `STORAGE_PATH` or `BACKUP_PATH` differently.
+* If you kept backups on a separate volume mounted only on `main` (the `persistence.backups` example before this release), up to 3 Pre-migration backups may be stranded on the storage PVC under the path the backups volume covers (`/app/storage/backups` by default), hidden by that volume. To recover them, mount the storage PVC without the backups volume; or delete them to reclaim the space.
+* `nexorious migrate` and `serve --migrate` now check on every run that they can write to `BACKUP_PATH`, even when no migration is pending, so a bad backup path fails the deploy that introduced it. `--skip-backup` skips the check along with the backup.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Bug fixes
+* fix: mount main's storage volumes on the migrate initContainer and check BACKUP_PATH on every run by @drzero42 in https://github.com/drzero42/nexorious/pull/1998
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.114.0...v0.114.1
+
+## 0.114.0 (2026-12-17)
+
+### Summary
+
+* **itch.io sync.** Connect itch.io on the Sync page: approve Nexorious on itch.io and paste the code back. A sync brings in the games in your itch.io library, including bundle games once you've claimed them. Games played in the browser get the new **Web browser** platform. Many itch.io games are small and not in IGDB. Those land in Pending Review with nothing to match them to and can only be skipped, so expect part of your itch.io library not to make it into Nexorious. See [Syncing your storefront libraries](https://nexorious.org/user/sync/#what-an-itchio-sync-brings-in).
+* **Browser push notifications.** Turn them on per browser in Profile → Notifications. They get the same event subscriptions as your other channels, and clicking one opens the page it is about. They need HTTPS, and your server needs outbound access to the browsers' push services.
+* **Help built in.** Each install now serves the guides for its own version at `/help/`, even while it is migrating, being set up or can't reach its database. The guides are now split into one page per topic, and old links to the one-page guides redirect to the guide's first page. The version footer adds **Help & feedback** and **Report a problem** links, and Report a problem fills in your version.
+* **Bulk review actions.** **Skip the rest** skips every game left in Pending Review at once, and **Unskip all** brings back every game in a storefront's Skipped list.
+* **Building from source:** the binary now embeds the guides, so build with `make` (or run `make guides` before `go build`). A plain `go build` serves a 404 at `/help/`.
+* A failed IGDB search is now retried instead of matching against a partial list of candidates. Also dependency updates and smaller internal fixes.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: serve each install's own guides at /help/ from the binary by @drzero42 in https://github.com/drzero42/nexorious/pull/1967
+* feat: split the user and admin guides into a page per topic by @drzero42 in https://github.com/drzero42/nexorious/pull/1972
+* feat: browser push notifications as a notification channel by @drzero42 in https://github.com/drzero42/nexorious/pull/1975
+* feat: sync the itch.io library by @drzero42 in https://github.com/drzero42/nexorious/pull/1986
+* feat: skip the rest of a Sync's games in Pending review at once by @drzero42 in https://github.com/drzero42/nexorious/pull/1988
+* feat: unskip all of a storefront's skipped games at once by @drzero42 in https://github.com/drzero42/nexorious/pull/1991
+* feat: Help & feedback and Report a problem links in the version footer by @drzero42 in https://github.com/drzero42/nexorious/pull/1992
+### Bug fixes
+* fix: fail the IGDB search when a title variant's search fails by @drzero42 in https://github.com/drzero42/nexorious/pull/1993
+### Dependencies
+* fix(deps): update go non-major by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1936
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.113.0...v0.114.0
+
+## 0.113.0 (2026-12-16)
+
+### Summary
+
+* Connect Steam with your profile address or custom URL name; you no longer have to look up your SteamID64. Existing Steam connections are untouched.
+* Nexorious can be installed as an app on phones (Add to Home Screen), with its own icon and a title bar that follows the theme. The user guide's "Installing it on your phone" has the steps.
+* The Browser helper's install links on the connection cards now go to its listings on addons.mozilla.org and the Chrome Web Store.
+* Nexorious now has a public site at https://nexorious.org, with install instructions for every method and the user and admin guides.
+* Small fixes: the migrate and setup pages colour the browser's title bar like the app.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: connect Steam with the profile address instead of the SteamID64 by @drzero42 in https://github.com/drzero42/nexorious/pull/1955
+* feat: make Nexorious installable as an app on phones by @drzero42 in https://github.com/drzero42/nexorious/pull/1964
+* feat: add the public site nexorious.org by @drzero42 in https://github.com/drzero42/nexorious/pull/1966
+### Bug fixes
+* fix(frontend): link the Browser helper's store listings by @drzero42 in https://github.com/drzero42/nexorious/pull/1953
+* fix: use the sidebar colour as theme-color on the migrate and setup pages by @drzero42 in https://github.com/drzero42/nexorious/pull/1958
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.112.0...v0.113.0
+
 ## 0.112.0 (2026-12-16)
 
 ### Summary
 
-* Humble Bundle, PlayStation, Epic Games Store, GOG and Amazon Games can now get their sign-in from the Browser helper, a new optional add-on for Firefox and Chrome: choose **Get sign-in from this browser** on the storefront's card, sign in at the store, and the helper hands the sign-in to Nexorious instead of you copying a token or cookie by hand. You don't need it: every card still connects the way it does today. The helper is released on its own and is on its way to Firefox Add-ons and the Chrome Web Store. See [Browser helper](https://github.com/drzero42/nexorious/blob/main/docs/user-guide.md#browser-helper) in the user guide.
+* Humble Bundle, PlayStation, Epic Games Store, GOG and Amazon Games can now get their sign-in from the Browser helper, a new optional add-on for Firefox and Chrome: choose **Get sign-in from this browser** on the storefront's card, sign in at the store, and the helper hands the sign-in to Nexorious instead of you copying a token or cookie by hand. You don't need it: every card still connects the way it does today. The helper is released on its own and is on its way to Firefox Add-ons and the Chrome Web Store. See [Browser helper](https://github.com/drzero42/nexorious/blob/v0.112.0/docs/user-guide.md#browser-helper) in the user guide.
 * The version footer (the version, What's new and the update notice) is now on phones and tablets too, at the bottom of the navigation drawer.
 * Internal refactoring and small fixes.
 

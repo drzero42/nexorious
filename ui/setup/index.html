@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Nexorious — Setup</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
-  <meta name="theme-color" content="#6d28d9">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0c0a1c">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -25,11 +26,15 @@
         </div>
         <div>
           <label class="label" for="password">Password</label>
-          <input class="input" type="password" id="password" name="password" autocomplete="new-password" required minlength="8">
+          <div class="password-field">
+            <input class="input" type="password" id="password" name="password" autocomplete="new-password" required minlength="8">
+          </div>
         </div>
         <div>
           <label class="label" for="confirm">Confirm Password</label>
-          <input class="input" type="password" id="confirm" name="confirm" autocomplete="new-password" required minlength="8">
+          <div class="password-field">
+            <input class="input" type="password" id="confirm" name="confirm" autocomplete="new-password" required minlength="8">
+          </div>
         </div>
         <button type="submit" class="btn btn-primary" id="admin-btn">Create Admin Account</button>
       </form>
@@ -70,6 +75,9 @@
       <div class="footer-row">
         <button type="button" class="btn-link" id="show-admin-btn">Cancel — create a new account instead</button>
       </div>
+    </div>
+    <div class="footer-row">
+      <a href="/help/admin/first-run/" class="btn-link" target="_blank" rel="noopener">Help with the first run</a>
     </div>
   </div>
 

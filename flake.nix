@@ -13,7 +13,7 @@
 
       # release-please keeps this in sync with Chart.yaml etc.
       # On the release branch a CI-created nix/release-version.txt overrides it.
-      _releaseVersion = "0.112.0"; # x-release-please-version
+      _releaseVersion = "0.119.0"; # x-release-please-version
       version =
         if builtins.pathExists ./nix/release-version.txt
         then builtins.readFile ./nix/release-version.txt
@@ -25,7 +25,7 @@
       # — sharing one value here makes drift impossible. When go.mod/go.sum
       # changes, run ./nix/update-go-vendor-hash.sh (Renovate runs it on Go
       # dependency PRs); the Nix Build CI job only verifies.
-      goVendorHash = "sha256-JJrekIIYkv3PdzGkVqKYcIU9Q0ULo//PNhFnGkqDrAg=";
+      goVendorHash = "sha256-s3BGZF2s6YaTg1pMFpzPGdP6vTsXbJovA5KA+Pnttks=";
     in
     {
       packages = forEachSystem (pkgs: let
@@ -54,8 +54,14 @@
           inherit version;
         };
 
+        nexorious-guides = pkgs.callPackage ./nix/guides.nix {
+          buildNpmPackage = pkgs.buildNpmPackage.override { nodejs = pkgs.nodejs_26; };
+          src = self;
+          inherit version;
+        };
+
         nexorious = pkgs.callPackage ./nix/package.nix {
-          inherit buildGoModule nexorious-frontend;
+          inherit buildGoModule nexorious-frontend nexorious-guides;
           src = self;
           inherit version;
           commit = self.shortRev or "dirty";

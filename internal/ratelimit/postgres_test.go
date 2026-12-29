@@ -9,15 +9,15 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/ratelimit"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // setupTestDB resets the shared rate-limiter table and returns the shared
 // *bun.DB. The container is started once in TestMain.
 func setupTestDB(t *testing.T) *bun.DB {
 	t.Helper()
-	if _, err := testDB.ExecContext(context.Background(),
-		`TRUNCATE TABLE rate_limiter_tokens RESTART IDENTITY`); err != nil {
-		t.Fatalf("truncate rate_limiter_tokens: %v", err)
+	if err := testdb.Empty(context.Background(), testDB, "rate_limiter_tokens"); err != nil {
+		t.Fatalf("empty tables: %v", err)
 	}
 	return testDB
 }

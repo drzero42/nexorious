@@ -2,11 +2,14 @@
 
 The rules the SPA's look follows, so a new screen matches the rest in both
 themes. Token values live in `ui/frontend/src/styles/globals.css` and nowhere
-else; this document says which token to use, not what it is. The one checked
-exception is the Browser helper's copy, `extension/src/tokens.css`: the helper
-ships its source files, so it keeps the tokens its pages use, and
+else; this document says which token to use, not what it is. There are two
+checked exceptions. The Browser helper's copy, `extension/src/tokens.css`: the
+helper ships its source files, so it keeps the tokens its pages use, and
 `extension/test/tokens.test.mjs` fails when a value there differs from
-`globals.css`. The helper's pages follow the rules here too.
+`globals.css`. The helper's pages follow the rules here too. And the public
+site's copy, `site/src/styles/tokens.css`, which `site/test/tokens.test.mjs`
+checks the same way: the SPA's stylesheet pulls in Tailwind, which the site
+does not use.
 
 ## Colour
 

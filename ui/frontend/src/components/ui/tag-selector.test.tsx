@@ -6,6 +6,7 @@ import type { Tag } from '@/types';
 
 // Mock lucide-react icons
 vi.mock('lucide-react', () => ({
+  Minus: () => null,
   Check: () => <div data-testid="check-icon" />,
   ChevronsUpDown: () => <div data-testid="chevrons-icon" />,
   Plus: () => <div data-testid="plus-icon" />,

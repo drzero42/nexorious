@@ -10,12 +10,16 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useSearchIGDB } from '@/hooks/use-games';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { ApiErrorException } from '@/api/client';
-import type { IGDBGameCandidate } from '@/types';
+import { IGDB_SEARCH_SHOWS, type IGDBGameCandidate, type IGDBSearchShow } from '@/types';
 
 // ============================================================================
 // Types
@@ -32,6 +36,8 @@ export interface IGDBSearchProps {
   className?: string;
   /** Auto-focus the input on mount */
   autoFocus?: boolean;
+  /** Whether it is the page's own search box, which the `/` shortcut focuses. */
+  pageSearch?: boolean;
   /** Pre-fill the search field with this query */
   initialQuery?: string;
   /**
@@ -49,6 +55,8 @@ export interface IGDBSearchProps {
    * unfiltered behaviour.
    */
   externalGameId?: string;
+  /** The Games · DLC · All choice the search starts on (#2097). */
+  initialShow?: IGDBSearchShow;
 }
 
 // ============================================================================
@@ -169,20 +177,24 @@ export function IGDBSearch({
   placeholder,
   className,
   autoFocus = false,
+  pageSearch = false,
   initialQuery = '',
   externalGameId,
   showLibraryStatus = false,
+  initialShow = 'games',
 }: IGDBSearchProps) {
   const { t } = useTranslation('games');
+  const showId = React.useId();
   const [query, setQuery] = React.useState(initialQuery);
-  const debouncedQuery = useDebounce(query, 300);
+  const [show, setShow] = React.useState<IGDBSearchShow>(initialShow);
+  const debouncedQuery = useDebouncedValue(query, 300);
 
   const {
     data: results,
     isLoading,
     isFetching,
     error,
-  } = useSearchIGDB(debouncedQuery, { externalGameId });
+  } = useSearchIGDB(debouncedQuery, { externalGameId, show });
 
   React.useEffect(() => {
     if (error instanceof ApiErrorException && error.status === 503) {
@@ -204,7 +216,25 @@ export function IGDBSearch({
 
   return (
     <div className={cn('w-full', className)}>
-      <p className="mb-1.5 text-xs text-muted-foreground">{t('igdbSearch.hint')}</p>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <p className="text-xs text-muted-foreground">{t('igdbSearch.hint')}</p>
+        <RadioGroup
+          aria-label={t('igdbSearch.showLabel')}
+          value={show}
+          onValueChange={(v) => setShow(v as IGDBSearchShow)}
+          className="flex gap-3"
+          disabled={disabled}
+        >
+          {IGDB_SEARCH_SHOWS.map((choice) => (
+            <div key={choice} className="flex items-center gap-1.5">
+              <RadioGroupItem id={`${showId}-${choice}`} value={choice} />
+              <Label htmlFor={`${showId}-${choice}`} className="text-xs font-normal">
+                {t(`igdbSearch.show.${choice}`)}
+              </Label>
+            </div>
+          ))}
+        </RadioGroup>
+      </div>
       <Command shouldFilter={false} className="rounded-lg border shadow-md">
         <CommandInput
           placeholder={placeholder ?? t('igdbSearch.placeholder')}
@@ -212,6 +242,7 @@ export function IGDBSearch({
           onValueChange={setQuery}
           disabled={disabled}
           autoFocus={autoFocus}
+          data-page-search={pageSearch || undefined}
         />
         <CommandList>
           {/* Loading State */}
@@ -238,9 +269,22 @@ export function IGDBSearch({
               <div className="flex flex-col items-center justify-center py-6">
                 <Gamepad2 className="h-8 w-8 mb-2 text-muted-foreground/50" />
                 <p className="text-sm text-muted-foreground">
-                  {t('igdbSearch.noResults', { query: debouncedQuery })}
+                  {t(`igdbSearch.noResults.${show}`, { query: debouncedQuery })}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">{t('igdbSearch.tryDifferent')}</p>
+                {show === 'all' ? (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {t('igdbSearch.tryDifferent')}
+                  </p>
+                ) : (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="mt-1 h-auto p-0 text-xs"
+                    onClick={() => setShow('all')}
+                  >
+                    {t('igdbSearch.showAllResults')}
+                  </Button>
+                )}
               </div>
             </CommandEmpty>
           )}
@@ -271,29 +315,6 @@ export function IGDBSearch({
       </Command>
     </div>
   );
-}
-
-// ============================================================================
-// Hooks
-// ============================================================================
-
-/**
- * Debounce hook to delay value updates.
- */
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = React.useState(value);
-
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [value, delay]);
-
-  return debouncedValue;
 }
 
 // ============================================================================

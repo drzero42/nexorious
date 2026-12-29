@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
 import { JobType } from '@/types';
 import { gameKeys } from './use-games';
+import { platformKeys } from './use-platforms';
 import { poolKeys } from './use-pools';
 import { tagKeys } from './use-tags';
 import { smellKeys } from './use-library-health';
@@ -13,6 +14,7 @@ import {
   markJobEnded,
   markLibraryChanged,
 } from './stale-views';
+import { priceTrackingKeys } from './use-price-tracking';
 import { SyncStorefront } from '@/types';
 
 // One cached view of each kind the events name, plus views no event names.
@@ -28,11 +30,19 @@ const views = {
   poolMemberships: poolKeys.memberships('ug-1'),
   tagList: tagKeys.lists(),
   smells: smellKeys.summary(),
+  platforms: platformKeys.lists(),
   externalGames: syncKeys.externalGames(SyncStorefront.STEAM),
   reviewBadge: jobsKeys.pendingReviewCount(),
   jobDetail: jobsKeys.detail('job-1'),
   typeStatus: jobsKeys.typeStatus(JobType.IMPORT),
   igdbSearch: gameKeys.igdbSearch('zelda'),
+  // As useSearchIGDB caches a search: with its External game and Games · DLC · All choice.
+  igdbFilteredSearch: [...gameKeys.igdbSearch('zelda'), 'eg-1', 'dlc'],
+  igdbById: gameKeys.igdbById(1022),
+  igdbDlc: gameKeys.igdbDlc(1022),
+  priceOverview: priceTrackingKeys.overview(),
+  gamePrices: priceTrackingKeys.game('ug-1'),
+  version: ['version'],
 } satisfies Record<string, QueryKey>;
 type View = keyof typeof views;
 
@@ -48,6 +58,12 @@ const library: View[] = [
   'poolMemberships',
   'tagList',
   'smells',
+  'platforms',
+  'igdbSearch',
+  'igdbFilteredSearch',
+  'igdbById',
+  'igdbDlc',
+  'priceOverview',
 ];
 const decision: View[] = ['externalGames', 'reviewBadge'];
 const jobs: View[] = ['reviewBadge', 'jobDetail', 'typeStatus'];
@@ -95,6 +111,16 @@ describe('stale-views', () => {
       expect(sorted(stale())).toEqual(sorted([...jobs, ...library]));
     },
   );
+
+  it('an ended Price check makes the prices stale, on the Wishlist too', () => {
+    markJobEnded(qc, JobType.PRICE_CHECK);
+    expect(sorted(stale())).toEqual(sorted([...jobs, 'gameList', 'gamePrices']));
+  });
+
+  it('an ended Track all also makes stale whether a game is left to track', () => {
+    markJobEnded(qc, JobType.TRACK_ALL_PRICES);
+    expect(sorted(stale())).toEqual(sorted([...jobs, 'gameList', 'gamePrices', 'priceOverview']));
+  });
 
   it('an ended Sync also makes the sync queries stale', () => {
     markJobEnded(qc, JobType.SYNC);

@@ -48,6 +48,8 @@ func TestJobKindLogLinesNameTheirUser(t *testing.T) {
 		{"generic import", models.JobTypeImport, models.JobSourceSteam, false, true, true, true},
 		{"export", models.JobTypeExport, models.JobSourceNexorious, true, false, true, false},
 		{"store-link refresh", models.JobTypeStoreLinkRefresh, models.JobSourceSystem, true, true, false, true},
+		{"price check", models.JobTypePriceCheck, models.JobSourceSystem, false, true, true, true},
+		{"track all", models.JobTypeTrackAllPrices, models.JobSourceManual, false, true, true, true},
 		{"metadata refresh", models.JobTypeMetadataRefresh, models.JobSourceSystem, true, true, false, false},
 	}
 	for _, tc := range cases {

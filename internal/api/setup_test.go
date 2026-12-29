@@ -316,7 +316,7 @@ func TestSetupAdmin_GetMeAfterSetup(t *testing.T) {
 		t.Fatal("no session_id cookie in setup response")
 	}
 
-	ah := api.NewAuthHandler(testDB, cfg)
+	ah := api.NewAuthHandler(testDB, cfg, testEncrypter)
 	meReq := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
 	meReq.AddCookie(sessionCookie)
 	meRec := httptest.NewRecorder()

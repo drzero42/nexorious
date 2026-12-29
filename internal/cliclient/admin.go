@@ -10,12 +10,14 @@ const adminUsersPath = "/api/auth/admin/users"
 
 // AdminUser is the user record returned by every admin user endpoint.
 type AdminUser struct {
-	ID        string `json:"id"`
-	Username  string `json:"username"`
-	IsActive  bool   `json:"is_active"`
-	IsAdmin   bool   `json:"is_admin"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	ID       string `json:"id"`
+	Username string `json:"username"`
+	IsActive bool   `json:"is_active"`
+	IsAdmin  bool   `json:"is_admin"`
+	// TwoFactorEnabled is whether the user has Two-factor sign-in on.
+	TwoFactorEnabled bool   `json:"two_factor_enabled"`
+	CreatedAt        string `json:"created_at"`
+	UpdatedAt        string `json:"updated_at"`
 }
 
 // DeletionImpact summarises the rows that would be cascade-deleted alongside a user.
@@ -79,6 +81,12 @@ func (c *Client) UpdateUser(ctx context.Context, key, id string, fields map[stri
 func (c *Client) ResetUserPassword(ctx context.Context, key, id, newPassword string, revokeAPIKeys bool) error {
 	body := map[string]any{"new_password": newPassword, "revoke_api_keys": revokeAPIKeys}
 	return c.doBearer(ctx, http.MethodPut, adminUsersPath+"/"+url.PathEscape(id)+"/password", key, body, nil)
+}
+
+// ResetUserTwoFactor turns the user's Two-factor sign-in off and signs them out
+// everywhere via DELETE /api/auth/admin/users/:id/two-factor.
+func (c *Client) ResetUserTwoFactor(ctx context.Context, key, id string) error {
+	return c.doBearer(ctx, http.MethodDelete, adminUsersPath+"/"+url.PathEscape(id)+"/two-factor", key, nil, nil)
 }
 
 // GetDeletionImpact returns the deletion impact summary for a user

@@ -79,21 +79,14 @@ func TestReviewResolveAndSkip(t *testing.T) {
 	user := insertUser(t)
 	jobID, its := mustCreateWithItems(t, m, user, 3)
 
-	// Item 0 completes; items 1 and 2 go to review. Still working until the
-	// last owned item leaves pending, then waiting on the user.
+	// Item 0 completes; items 1 and 2 go to review: waiting on the user.
 	end(t, m, its[0], models.JobItemStatusCompleted)
 	conf := 0.4
 	if err := m.AwaitReview(ctx, its[1].ID, *its[1].RiverJobID, Review{Candidates: json.RawMessage(`[{"igdb_id":1}]`), MatchConfidence: &conf}); err != nil {
 		t.Fatal(err)
 	}
-	if n := countEffects(t, OutcomeAwaitingReview); n != 0 {
-		t.Fatalf("awaiting-review effect queued while an item is still owned: %d", n)
-	}
 	if err := m.AwaitReview(ctx, its[2].ID, *its[2].RiverJobID, Review{}); err != nil {
 		t.Fatal(err)
-	}
-	if n := countEffects(t, OutcomeAwaitingReview); n != 1 {
-		t.Fatalf("awaiting-review effects = %d, want 1", n)
 	}
 	if s := loadJob(t, jobID).Status; s != models.JobStatusProcessing {
 		t.Fatalf("job = %s, want processing (waiting on the user)", s)
@@ -123,21 +116,13 @@ func TestReviewResolveAndSkip(t *testing.T) {
 		t.Error("resolve did not queue a river job")
 	}
 	end(t, m, r, models.JobItemStatusCompleted)
-	// A worker ending an item while another item is still in review queues the
-	// awaiting-review effect again (it is not a user action); the effect is
-	// idempotent through its dedup key.
 	if s := loadJob(t, jobID).Status; s != models.JobStatusProcessing {
-		t.Fatalf("job = %s, want processing", s)
+		t.Fatalf("job = %s, want processing (item 2 still in review)", s)
 	}
-	before := countEffects(t, OutcomeAwaitingReview)
 
-	// Skip of the last item in review completes the Job; as a user action it
-	// does not queue the awaiting-review effect.
+	// Skip of the last item in review completes the Job.
 	if err := m.Skip(ctx, its[2].ID); err != nil {
 		t.Fatal(err)
-	}
-	if n := countEffects(t, OutcomeAwaitingReview); n != before {
-		t.Errorf("skip queued an awaiting-review effect")
 	}
 	j := loadJob(t, jobID)
 	if j.Status != models.JobStatusCompleted {

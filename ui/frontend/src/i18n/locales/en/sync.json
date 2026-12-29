@@ -5,7 +5,9 @@
       "import": "Import",
       "export": "Export",
       "metadata_refresh": "Metadata Refresh",
-      "store_link_refresh": "Store Link Refresh"
+      "store_link_refresh": "Store Link Refresh",
+      "price_check": "Price Check",
+      "track_all_prices": "Track All Prices"
     },
     "status": {
       "pending": "Pending",
@@ -17,7 +19,7 @@
     "itemStatus": {
       "pending": "Pending",
       "completed": "Completed",
-      "pending_review": "Pending Review",
+      "pending_review": "Unmatched",
       "skipped": "Skipped",
       "failed": "Failed",
       "cancelled": "Cancelled"
@@ -37,11 +39,11 @@
     },
     "progress": {
       "label": "Progress",
-      "waitingForReview_one": "{{count}} waiting for your review",
-      "waitingForReview_other": "{{count}} waiting for your review",
+      "waitingForReview_one": "{{count}} Unmatched, waiting for you to match or skip it",
+      "waitingForReview_other": "{{count}} Unmatched, waiting for you to match or skip them",
       "counts": "{{done}} / {{total}} ({{percent}}%)",
       "matched": "Matched",
-      "pendingReview": "Pending Review",
+      "pendingReview": "Unmatched",
       "skipped": "Skipped",
       "failed": "Failed",
       "pending": "Pending",
@@ -53,7 +55,7 @@
     "card": {
       "started": "Started {{when}}",
       "duration": "Duration:",
-      "pendingReview": "Pending Review:",
+      "pendingReview": "Unmatched:",
       "viewDetails": "View Details"
     },
     "items": {
@@ -144,7 +146,7 @@
     },
     "sources": {
       "vglist": {
-        "description": "Migrate a vglist library export (Settings → Export Library, JSON). Games are matched to IGDB by title; ambiguous matches go to review. Requires IGDB to be configured.",
+        "description": "Migrate a vglist library export (Settings → Export Library, JSON). Games are matched to IGDB by title; those it cannot match are Unmatched, for you to match or skip. Requires IGDB to be configured.",
         "features": {
           "provenance": "Preserves rating, status, playtime & store provenance",
           "igdb": "Matches games to IGDB",
@@ -236,6 +238,7 @@
     "reauthorize": "Please re-authorize with {{service}} to continue syncing your library.",
     "noPlaytime": "<strong>Note:</strong> {{service}} does not provide playtime data.",
     "disabled": "{{service}} sync is disabled on this server. Contact your administrator to enable it.",
+    "unofficial": "This connection is unofficial and not supported by {{service}}. You sign in at {{service}} yourself, so Nexorious never sees your password. It keeps the signed-in session {{service}} gives back and uses it only to read your game library. {{service}} can change or block this at any time, so syncing may stop working without warning.",
     "signInIfPrompted": "Sign in with your {{service}} account if prompted",
     "pasteAbove": "Paste it into the field above",
     "connect": "Connect {{service}}",
@@ -282,7 +285,42 @@
       "register": "Click <strong>Register</strong> and copy the 32-character key",
       "keepPrivate": "<strong>Note:</strong> Keep your API key private. It's stored securely and only used to sync your library.",
       "verifyAndConnect": "Verify & Connect",
-      "verifying": "Verifying..."
+      "verifying": "Verifying...",
+      "store": {
+        "notSynced": "DLC is not synced.",
+        "setUp": "Set up",
+        "setUpLabel": "Set up DLC sync",
+        "title": "DLC (optional)",
+        "intro": "Your Web API key cannot list the DLC you own. Add a Steam store sign-in and each sync brings in your DLC too.",
+        "warning": "<strong>Think before you add it:</strong> unlike the Web API key, which can only read, a store sign-in is close to full access to your Steam account. Nexorious stores it encrypted and uses it only to list what you own. It lasts about 200 days.",
+        "stored": "A store sign-in is added. Each sync brings in the DLC you own.",
+        "staySignedIn": "In the tab that opens, sign in to Steam with <strong>Remember me</strong> ticked. If you are already signed in without it, sign out of Steam first.",
+        "label": "Store sign-in",
+        "required": "Paste your store sign-in",
+        "placeholder": "steamRefresh_steam=…",
+        "help": "How do I get a store sign-in?",
+        "helpIntro": "It is a cookie called <code>steamRefresh_steam</code>, which Steam sets only when you choose to stay signed in.",
+        "stepSignIn": "Sign in at <anchor>store.steampowered.com <icon /></anchor> with <strong>Remember me</strong> ticked. If you signed in without it, sign out first.",
+        "stepNetwork": "Open your browser's developer tools (F12), go to the <strong>Network</strong> tab and turn on <strong>Persist Logs</strong> (Firefox) or <strong>Preserve log</strong> (Chrome).",
+        "stepOpen": "In the same tab, go to <code>https://login.steampowered.com/</code>. It sends you on to another page.",
+        "stepCopy": "In the list, click the request to <code>login.steampowered.com</code>. Under <strong>Request Headers</strong>, copy the whole <code>Cookie</code> value and paste it into the field above. Nexorious picks out the sign-in and ignores the rest.",
+        "add": "Add store sign-in",
+        "adding": "Checking with Steam...",
+        "replace": "Replace",
+        "replaceSubmit": "Replace store sign-in",
+        "cancel": "Cancel",
+        "remove": "Remove",
+        "removing": "Removing...",
+        "removeTitle": "Remove the store sign-in?",
+        "removeDescription": "The next sync marks the DLC it brought in as no longer owned. Your games keep syncing.",
+        "removeConfirm": "Remove store sign-in",
+        "addedToast": "Store sign-in added. The next sync brings in your DLC.",
+        "removedToast": "Store sign-in removed",
+        "addFailed": "Failed to add the store sign-in",
+        "removeFailed": "Failed to remove the store sign-in",
+        "refusedTitle": "Steam no longer accepts your store sign-in",
+        "refusedDescription": "Your games still sync, but your DLC is not updated. Add a new store sign-in, or remove it."
+      }
     },
     "gog": {
       "codeRequired": "Enter the GOG URL or authorization code",
@@ -332,6 +370,41 @@
       "expiry": "<strong>Note:</strong> The sign-in expires after 15 minutes. If it does, choose “Start a new sign-in”.",
       "startNew": "Start a new sign-in"
     },
+    "itchIo": {
+      "codeRequired": "Paste the code itch.io showed you",
+      "startFailed": "Could not start an itch.io sign-in",
+      "connectDescription": "Connect your itch.io account to sync the games you own there",
+      "signInInvalid": "itch.io no longer accepts this connection",
+      "signInAgainDescription": "Access may have been removed on itch.io. Sign in to itch.io again to continue syncing your library.",
+      "signInAgain": "Sign in to itch.io again",
+      "signIn": "Sign in with itch.io",
+      "openSignIn": "<anchor>Open itch.io <icon /></anchor> and approve Nexorious",
+      "copyCode": "Copy the code itch.io shows",
+      "pasteBelow": "Paste it below",
+      "codeLabel": "Code from itch.io",
+      "help": "What does Nexorious get access to?",
+      "helpBody": "Nexorious asks only to read your profile and the list of games you own. It cannot buy, download, or change anything on your account.",
+      "expiry": "<strong>Note:</strong> The code expires after 10 minutes and works once. If it does not work, choose “Start a new sign-in”.",
+      "startNew": "Start a new sign-in",
+      "revokeNote": "Disconnecting removes the connection from Nexorious only. To remove Nexorious's access to your itch.io account, use the <anchor>API keys page <icon /></anchor> on itch.io."
+    },
+    "microsoftStore": {
+      "startFailed": "Could not start a Microsoft sign-in",
+      "connectDescription": "Connect your Microsoft account to sync the games you own on Xbox and the Microsoft Store",
+      "signInInvalid": "Microsoft no longer accepts this connection",
+      "signInAgainDescription": "The sign-in may have expired, or your password may have changed. Sign in to Microsoft again to continue syncing your games.",
+      "signInAgain": "Sign in to Microsoft again",
+      "signIn": "Sign in with Microsoft",
+      "openLink": "<anchor>Open Microsoft's sign-in page <icon /></anchor>",
+      "enterCode": "Enter this code there:",
+      "copyCode": "Copy code",
+      "codeCopied": "Code copied",
+      "approve": "Sign in with your Microsoft account and approve",
+      "waiting": "Waiting for you to enter the code…",
+      "expired": "The code expired before it was entered. Start a new sign-in.",
+      "startNew": "Start a new sign-in",
+      "scope": "<strong>Note:</strong> Only games you own digitally are synced. An Xbox 360 game you bought digitally is found only once you have played it on this account. Game Pass games and games on disc are not included, and Xbox does not provide playtime data."
+    },
     "psn": {
       "tokenLength": "NPSSO token must be exactly 64 characters",
       "tokenFormat": "NPSSO token must contain only alphanumeric characters",
@@ -347,19 +420,36 @@
       "ps3Note": "<strong>Note:</strong> PS3 games cannot be synced due to PlayStation Network API limitations. Only PS4, PS5, and PS Vita games are supported.",
       "configure": "Configure PSN",
       "configuring": "Configuring..."
+    },
+    "nintendoEShop": {
+      "connectDescription": "Connect your Nintendo Account to sync the digital Switch and Switch 2 games you own",
+      "startFailed": "Could not start a Nintendo sign-in",
+      "signInInvalid": "Nintendo no longer accepts this connection",
+      "signInAgainDescription": "The sign-in may have been removed at Nintendo. Sign in to Nintendo again to continue syncing your library.",
+      "signInAgain": "Sign in to Nintendo again",
+      "signIn": "Sign in with Nintendo",
+      "openSignIn": "<anchor>Open Nintendo <icon /></anchor> and sign in if asked",
+      "copyLink": "Right-click the <strong>Select this person</strong> button and copy its link. Clicking the button does nothing.",
+      "pasteBelow": "Paste the link below",
+      "linkLabel": "Link of “Select this person”",
+      "linkRequired": "Paste the link of the “Select this person” button",
+      "help": "Why copy a link?",
+      "helpBody": "The button's link is meant for Nintendo's phone app, so a browser cannot open it. It holds a one-time code that Nexorious exchanges for a sign-in to your Nintendo Account, which it uses only to read the game cards of your digital games. With the Browser helper, choose <strong>$t(browserHelper.getSignIn)</strong> instead and click the button: the helper takes its link for you.",
+      "expiry": "<strong>Note:</strong> The link works once. If it does not work, choose “Start a new sign-in”.",
+      "startNew": "Start a new sign-in"
     }
   },
   "overview": {
     "pageTitle": "Sync | Nexorious",
     "heading": "Sync",
-    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, and Amazon Games libraries with Nexorious.",
+    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, itch.io, Microsoft Store, and Nintendo eShop libraries with Nexorious.",
     "syncStarted": "{{storefront}} sync started successfully",
     "syncFailed": "Failed to trigger sync",
     "errorTitle": "Error",
     "loadFailed": "Failed to load sync configurations. Please try again later.",
     "about": {
       "title": "About Storefront Syncing",
-      "connect": "Connect your gaming storefronts to automatically sync your game libraries. New games will appear in your collection, and you can review pending items before they're added.",
+      "connect": "Connect your gaming storefronts to automatically sync your game libraries. New games will appear in your collection; those a sync cannot match wait under Unmatched for you to match or skip.",
       "frequency": "Configure sync frequency for each storefront individually from the storefront details page. Manual sync is always available regardless of your settings."
     }
   },
@@ -417,16 +507,41 @@
     "title": "Find IGDB Match"
   },
   "externalGames": {
-    "pendingReview": "Pending Review ({{count}})",
     "failed": "Failed ({{count}})",
     "unmatched": "Unmatched ({{count}})",
-    "unmatchedHint": "Not matched to a game yet, for example after unskipping. Find a match to add it to your library.",
+    "unmatchedHint": "These games are here because the sync could not choose a match, because you unskipped them before they were ever matched, or because a sync stopped before it reached them. Find a match or skip each one. The next sync tries to match them.",
     "matched": "Matched ({{count}})",
     "skipped": "Skipped ({{count}})",
     "findMatch": "Find Match",
     "changeMatch": "Change Match",
     "skip": "Skip",
     "unskip": "Unskip",
+    "skipRest": {
+      "button": "Skip the rest",
+      "skipping": "Skipping…",
+      "title_one": "Skip {{count}} game?",
+      "title_other": "Skip {{count}} games?",
+      "description_one": "The Unmatched game is skipped with all its editions. Later syncs won't search for it, and you can unskip it from the Skipped list.",
+      "description_other": "Every Unmatched game is skipped with all its editions. Later syncs won't search for them, and you can unskip each one from the Skipped list.",
+      "confirm_one": "Skip {{count}} game",
+      "confirm_other": "Skip {{count}} games",
+      "notSkipped_one": "{{count}} game could not be skipped.",
+      "notSkipped_other": "{{count}} games could not be skipped."
+    },
+    "unskipAll": {
+      "button": "Unskip all",
+      "unskipping": "Unskipping…",
+      "title_one": "Unskip {{count}} game?",
+      "title_other": "Unskip {{count}} games?",
+      "matchedNow_one": "{{count}} game is added to your library now.",
+      "matchedNow_other": "{{count}} games are added to your library now.",
+      "unmatchedLater_one": "{{count}} game has no match yet: it appears under Unmatched, and the next sync tries to match it.",
+      "unmatchedLater_other": "{{count}} games have no match yet: they appear under Unmatched, and the next sync tries to match them.",
+      "confirm_one": "Unskip {{count}} game",
+      "confirm_other": "Unskip {{count}} games",
+      "notUnskipped_one": "{{count}} game could not be unskipped.",
+      "notUnskipped_other": "{{count}} games could not be unskipped."
+    },
     "retry": "Retry",
     "retryAll": "Retry All",
     "matchTitle": "Match \"{{title}}\"",

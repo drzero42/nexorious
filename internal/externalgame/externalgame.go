@@ -9,10 +9,36 @@
 // internal/usergame, which owns the library.
 //
 // It also holds the library write (WriteToLibrary, WriteMatched), the ingest
-// side of a sync (Seen, AutoMatch, MatchUnderLock, PrunePlatforms,
-// MarkUnavailable), the store-link and reset writes (SetStoreLink,
-// DeleteForStorefront, DeleteForAllUsers), and the read of a game's IGDB
+// side of a sync (Seen, RecordStoreIDLookup, MatchByStoreID, AutoMatch,
+// AutoSkip, MatchDLC, MatchUnderLock, PrunePlatforms, MarkUnavailable), the
+// store-link and reset writes (SetStoreLink, DeleteForStorefront,
+// DeleteForAllUsers), the read of the stored Store links a PlayStation Store
+// sync reuses as Store IDs (StoreLinks), and the read of a game's IGDB
 // platform IDs that scopes its IGDB search (IGDBPlatformIDs).
+//
+// It owns an External game's state (#2101, ADR 0019, models.ExternalGameState):
+// Skipped, Failed, Matched or Unmatched, in that order of precedence. The
+// database generates it from is_skipped, failed_at and resolved_igdb_id, so
+// the decisions and the sync's matches change it by writing their columns,
+// and each clears failed_at. MarkFailed (a sync item of the game failed) and
+// ClearFailed (its search ended without a match) write failed_at alone. The
+// transitions:
+//
+//	From                        Event                                  To
+//	(new)                       Seen                                   Unmatched
+//	Unmatched, Failed           MatchByStoreID, AutoMatch, MatchDLC,   Matched or Skipped
+//	                            TakePrecedent, TakeMatchPrecedent,
+//	                            AutoSkip
+//	Unmatched, Failed           ClearFailed                            Unmatched
+//	Unmatched, Matched          MarkFailed                             Failed
+//	Failed                      a library write                        Matched
+//	Unmatched, Failed, Matched  Match                                  Matched
+//	Unmatched, Failed, Matched  Skip                                   Skipped
+//	Skipped                     Unskip                                 Matched if matched, else Unmatched
+//
+// The storefront list, the review badge, nexctl and MCP read the stored
+// state. Whether a sync is working on a game is not part of it: that comes
+// from the game's item, which internal/joblifecycle owns.
 //
 // The SQL condition builders (SameTitle, SameEdition, SameGame, Undecided,
 // EditionKey) are the one definition of those relations: the lock, the
@@ -65,7 +91,7 @@ type LibraryWrite struct {
 
 // WriteToLibrary turns a resolved external game into library state (#1338):
 // it ensures the games row, then acquires the user game on the game's
-// platforms with usergame.ModeUpsert, and stamps library_written_at.
+// platforms with usergame.ModeUpsert, bumps updated_at and clears failed_at.
 //
 // It locks the external_games row FOR UPDATE first and reads the match and the
 // skip flag under that lock, so a writer that loaded the game before a Match
@@ -111,14 +137,15 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	}
 
 	storefrontSlug := eg.Storefront
-	ownership := enum.OwnershipOwned
-	if eg.OwnershipStatus != nil {
-		ownership = *eg.OwnershipStatus
+	siblings, err := siblingOwnership(ctx, db, eg)
+	if err != nil {
+		return out, err
 	}
 	plats := make([]usergame.PlatformInput, 0, len(egPlatforms))
 	for _, egp := range egPlatforms {
 		egp := egp
 		available := true
+		ownership := higherOwnership(ownershipOf(eg.OwnershipStatus), siblings[egp.Platform])
 		plats = append(plats, usergame.PlatformInput{
 			Platform: &egp.Platform, Storefront: &storefrontSlug,
 			HoursPlayed: &egp.HoursPlayed, OwnershipStatus: &ownership,
@@ -137,11 +164,56 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	out.Result = res
 
 	if _, err := db.NewRaw(
-		`UPDATE external_games SET updated_at = now(), library_written_at = clock_timestamp() WHERE id = ?`, eg.ID,
+		`UPDATE external_games SET updated_at = now(), failed_at = NULL WHERE id = ?`, eg.ID,
 	).Exec(ctx); err != nil {
-		return out, fmt.Errorf("stamp library_written_at: %w", err)
+		return out, fmt.Errorf("update external game after library write: %w", err)
 	}
 	return out, nil
+}
+
+// siblingOwnership returns, per platform, the highest-ranked ownership of the
+// user's other games on eg's storefront matched to the same IGDB game: the
+// other storefront titles that write the same Copies. Only games the
+// storefront still lists and that are not skipped count. A Copy gets the
+// highest of them, so a bought title and a PS Plus title of one game keep
+// their Copy owned whichever is written last (#2099).
+func siblingOwnership(ctx context.Context, db bun.IDB, eg models.ExternalGame) (map[string]enum.OwnershipStatus, error) {
+	var rows []struct {
+		Platform        string                `bun:"platform"`
+		OwnershipStatus *enum.OwnershipStatus `bun:"ownership_status"`
+	}
+	if err := db.NewRaw(
+		`SELECT egp.platform, eg.ownership_status
+		 FROM external_games eg
+		 JOIN external_game_platforms egp ON egp.external_game_id = eg.id
+		 WHERE eg.user_id = ? AND eg.storefront = ? AND eg.resolved_igdb_id = ? AND eg.id <> ?
+		   AND eg.is_available AND NOT eg.is_skipped`,
+		eg.UserID, eg.Storefront, eg.ResolvedIGDBID, eg.ID,
+	).Scan(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("load sibling ownership: %w", err)
+	}
+	out := map[string]enum.OwnershipStatus{}
+	for _, r := range rows {
+		out[r.Platform] = higherOwnership(out[r.Platform], ownershipOf(r.OwnershipStatus))
+	}
+	return out, nil
+}
+
+// ownershipOf is a storefront title's ownership: owned when it has none.
+func ownershipOf(s *enum.OwnershipStatus) enum.OwnershipStatus {
+	if s == nil {
+		return enum.OwnershipOwned
+	}
+	return *s
+}
+
+// higherOwnership returns whichever of a and b ranks higher; an empty status
+// ranks lowest.
+func higherOwnership(a, b enum.OwnershipStatus) enum.OwnershipStatus {
+	if b.Rank() > a.Rank() {
+		return b
+	}
+	return a
 }
 
 // NeedsGameRow reports whether a Match of the user's External game id onto

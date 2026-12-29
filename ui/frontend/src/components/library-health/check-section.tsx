@@ -20,6 +20,7 @@ import { useSmellItems, useApplySmell, useApplyAllSmell, useIgnoreSmell } from '
 import { useSmellText } from '@/hooks/use-smell-text';
 import { FlaggedItemsTable } from './flagged-items-table';
 import { IgnoredItems } from './ignored-items';
+import { StoreEntriesTable } from './store-entries-table';
 
 export interface CheckSectionProps {
   check: SmellSummaryItem;
@@ -126,15 +127,25 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
             <p className="text-sm text-muted-foreground">{t('libraryHealth.check.loading')}</p>
           ) : (
             <>
-              <FlaggedItemsTable
-                items={flagged}
-                autoFixable={check.auto_fixable}
-                busy={busy}
-                onApply={handleApply}
-                onIgnore={handleIgnore}
-                onView={onView}
-                onEdit={onEdit}
-              />
+              {check.per_storefront_entry ? (
+                <StoreEntriesTable
+                  checkID={check.id}
+                  items={flagged}
+                  busy={busy}
+                  onView={onView}
+                  onChanged={() => setPage(1)}
+                />
+              ) : (
+                <FlaggedItemsTable
+                  items={flagged}
+                  autoFixable={check.auto_fixable}
+                  busy={busy}
+                  onApply={handleApply}
+                  onIgnore={handleIgnore}
+                  onView={onView}
+                  onEdit={onEdit}
+                />
+              )}
               {pages > 1 && (
                 <div className="mt-2 flex items-center justify-between">
                   <Button

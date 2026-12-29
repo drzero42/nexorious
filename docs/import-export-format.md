@@ -128,6 +128,7 @@ Removed from the previous (`1.2`) envelope and **not** present in `2.x`:
 | `updated_at`      | string \| null | no       | RFC 3339. Last user modification. Preserved on import for new games.                   |
 | `platforms`       | array          | no       | Array of [platform entries](#platform-entry). May be empty/absent.                     |
 | `tags`            | array          | no       | Array of [tag entries](#tag-entry). May be empty/absent.                               |
+| `price_tracking`  | object         | no       | The [price tracking](#price-tracking) of a wishlisted game. Absent when it has none.   |
 
 Removed from the previous (`1.2`) game entry and **not** present in `2.x`:
 
@@ -140,6 +141,8 @@ Removed from the previous (`1.2`) game entry and **not** present in `2.x`:
 - `description`, `genre`, `developer`, `publisher`, `cover_art_url`,
   `rating_average` — IGDB-sourced metadata that the old import accepted as a
   fallback but the old export never actually produced. Re-hydrated from IGDB.
+- custom covers — an image is a file, not a field, so the user sets it again
+  after an import. A backup includes them.
 
 ### Platform entry
 
@@ -193,6 +196,68 @@ that is empty after trimming or longer than 100 characters is skipped; the rest
 of the game still imports. The `color` is applied only when a new tag is
 created; an existing tag's color is left untouched.
 
+### Price tracking
+
+What the user set up to follow a wishlisted game's price. It is optional in
+version `2.1`: a release from before it ignores it.
+
+```json
+"price_tracking": {
+  "wanted_platforms": ["pc-windows"],
+  "target": {
+    "min_discount": 50,
+    "platforms": ["pc-windows"],
+    "storefronts": ["steam", "gog"],
+    "sellers": [
+      { "seller": "gog", "outcome": "not_found", "igdb_product_ids": [] },
+      { "seller": "steam", "outcome": "found", "igdb_product_ids": ["1145350"] }
+    ],
+    "listings": [
+      {
+        "seller": "steam",
+        "product_id": "1145350",
+        "title": "Hades II",
+        "url": "https://store.steampowered.com/app/1145350/",
+        "platforms": ["pc-windows", "mac"],
+        "max_price": { "amount": 1999, "currency": "EUR" }
+      }
+    ]
+  }
+}
+```
+
+| Field                | Type   | Notes                                                                                |
+|----------------------|--------|--------------------------------------------------------------------------------------|
+| `wanted_platforms`   | array  | Platform slugs the user chose for this game. Absent when it follows their defaults.   |
+| `wanted_storefronts` | array  | Storefront slugs the user chose for this game. Absent when it follows their defaults. |
+| `target`             | object | Absent when the game isn't tracked.                                                   |
+
+`target`:
+
+| Field          | Type    | Notes                                                                                        |
+|----------------|---------|----------------------------------------------------------------------------------------------|
+| `min_discount` | integer | The minimum discount in percent, 1–100.                                                       |
+| `platforms`    | array   | Platform slugs the game is tracked for, chosen for it or from the user's defaults.            |
+| `storefronts`  | array   | Storefront slugs the game is tracked on, chosen for it or from the user's defaults.           |
+| `sellers`      | array   | What was found at each `seller`: the `outcome` (`found`, `not_found` or `unanswered`; absent where it wasn't looked for) and the products IGDB names there (`igdb_product_ids`). |
+| `listings`     | array   | The products followed: `seller`, the seller's own `product_id`, `title`, `url`, the `platforms` it is for, and `max_price`, absent for none: an `amount` in hundredths of its `currency` (ISO 4217). |
+
+The file holds no prices, no state of a listing, when it was checked or what the
+user was told of. It holds no settings either: not the price tracking defaults,
+the check frequency or the deal region.
+
+On import, a value that is not valid is left out with a warning, and never fails
+the game:
+
+- an unknown platform, or a storefront Nexorious can't follow prices on;
+- anything of an unknown `seller`, and an unknown `outcome`;
+- a listing without a `product_id`, `title` or known platform, or whose `url`
+  isn't `https`;
+- a `max_price` below 0 or without a currency.
+
+An invalid `min_discount` becomes the importing user's default, as do the
+`platforms` or `storefronts` of `target` when none of them is left.
+
 ### Pool entry
 
 A pool entry is one of the user's Play Planning pools. Added in `2.1`.
@@ -214,7 +279,7 @@ against them; exporters only ever emit them.
 ### Play status values
 
 `not_started`, `in_progress`, `completed`, `mastered`, `dominated`, `shelved`,
-`dropped`, `replay`
+`dropped`, `not_interested`, `replay`
 
 ### Ownership status values
 
@@ -254,6 +319,10 @@ Per game entry:
    storefronts are stored as null.
 6. **Tags.** Merged by name (case-insensitive), found-or-created per user, then
    linked to the game if not already linked.
+7. **Price tracking.** Restored for a game that is on the user's wishlist after
+   the steps above, if it isn't tracked and has no platforms or storefronts
+   chosen for it. Otherwise what is there is left unchanged. A game in the
+   library gets none. Neither IGDB nor a seller is asked for products.
 
 Unknown/extra fields in the input are ignored (forward tolerance). Missing
 optional fields take their documented defaults.
@@ -263,7 +332,8 @@ entry is usable: every entry is malformed, or has neither `igdb_id` nor
 `title`. An unusable entry among usable ones is left out and counted in the
 upload response's `skipped_count`. An entry repeating an earlier entry's
 `igdb_id` is merged into that entry: the earlier entry's fields win, and the
-repeat adds the platform entries and tags the earlier one lacks.
+repeat adds the platform entries and tags the earlier one lacks. Its price
+tracking is ignored.
 
 These per-field rules are the same for every Import source (CSV, vglist and
 this format); each logs a warning when it changes a value.
@@ -276,6 +346,12 @@ items are retried and the import completes a second time, so a pool you
 deleted in the meantime is not recreated. The cost: a game that only imports
 on a retry is not added to its pools, and if applying the pools keeps failing
 they are not applied at all (the server logs an error).
+
+**Prices** are looked up after the import, when it has restored listings and
+price tracking is switched on for the server, whatever the user's check
+frequency. A restored listing that is already on target is not notified, as for
+any first price in a deal region. A maximum price in another currency than the
+listing's price is kept but ignored until the user sets a new one.
 
 ## Relationship to sync
 
@@ -316,7 +392,8 @@ round-trips losslessly.
 ## Versioning
 
 - The current version is **`2.1`**; export always writes it. `2.1` added
-  `is_wishlisted`, `is_available` and `pools`.
+  `is_wishlisted`, `is_available` and `pools`. `price_tracking` came later, without
+  a new version: older releases ignore it, and a file without it imports as before.
 - Import **accepts `version` `"2.0"` and `"2.1"`**. Each field is read when it
   is present, whatever the version. A `2.0` file has none of the fields `2.1`
   added, so its games are not wishlisted, its copies are available, and no
@@ -325,8 +402,8 @@ round-trips losslessly.
   error message. The legacy `1.2` format is intentionally unsupported:
   it carried different (and partly broken) fields, and durable backups are the
   backup system's responsibility, not this format's.
-- Future backward-incompatible changes increment the major version; additive,
-  backward-compatible changes may increment a minor version.
+- Future backward-incompatible changes increment the major version. An optional
+  field that older releases can ignore needs no new version.
 
 ## Differences from the legacy 1.2 format (summary)
 

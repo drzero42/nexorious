@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { IGDBGameCandidate } from '@/types';
 import { IGDBSearch } from './igdb-search';
 
@@ -62,5 +63,62 @@ describe('IGDBSearch library status (#856)', () => {
 
     expect(screen.queryByText('In library')).not.toBeInTheDocument();
     expect(screen.queryByText('In wishlist')).not.toBeInTheDocument();
+  });
+});
+
+describe('IGDBSearch Games · DLC · All choice (#2097)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function lastShow(): unknown {
+    const calls = mockUseSearchIGDB.mock.calls;
+    return (calls[calls.length - 1][1] as { show?: string }).show;
+  }
+
+  it('starts on the choice it is given and searches with it', () => {
+    mockResults([candidate()]);
+    render(<IGDBSearch onSelect={vi.fn()} initialShow="dlc" />);
+
+    expect(screen.getByRole('radio', { name: 'DLC' })).toBeChecked();
+    expect(lastShow()).toBe('dlc');
+  });
+
+  it('re-runs the search with the new choice', async () => {
+    const user = userEvent.setup();
+    mockResults([candidate()]);
+    render(<IGDBSearch onSelect={vi.fn()} initialShow="games" />);
+
+    expect(screen.getByRole('radio', { name: 'Games' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'All' }));
+
+    expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
+    expect(lastShow()).toBe('all');
+  });
+
+  it.each([
+    ['games', 'No games found for "Halo"'],
+    ['dlc', 'No DLC found for "Halo"'],
+  ] as const)(
+    'says what a search of %s was for and offers to show all results',
+    async (show, message) => {
+      const user = userEvent.setup();
+      mockResults([]);
+      render(<IGDBSearch onSelect={vi.fn()} initialQuery="Halo" initialShow={show} />);
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Show all results' }));
+
+      expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
+      expect(lastShow()).toBe('all');
+    },
+  );
+
+  it('does not offer to show all results when All found nothing', async () => {
+    mockResults([]);
+    render(<IGDBSearch onSelect={vi.fn()} initialQuery="Halo" initialShow="all" />);
+
+    expect(await screen.findByText('Nothing found for "Halo"')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all results' })).not.toBeInTheDocument();
   });
 });

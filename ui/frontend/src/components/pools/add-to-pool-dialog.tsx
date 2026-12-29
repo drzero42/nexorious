@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
@@ -66,7 +66,10 @@ export function AddToPoolDialog({ userGameId, open, onOpenChange }: AddToPoolDia
     );
   };
 
-  const handleCreate = async () => {
+  const isCreating = createPool.isPending || addGame.isPending;
+
+  const handleCreate = async (e: SubmitEvent) => {
+    e.preventDefault();
     const name = newName.trim();
     if (!name) return;
     try {
@@ -104,17 +107,25 @@ export function AddToPoolDialog({ userGameId, open, onOpenChange }: AddToPoolDia
             ))
           )}
         </div>
-        <div className="flex items-center gap-2 border-t pt-3">
+        <form
+          onSubmit={(e) => void handleCreate(e)}
+          className="flex items-center gap-2 border-t pt-3"
+        >
           <Input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder={t('addToPool.newPlaceholder')}
             maxLength={100}
           />
-          <Button variant="outline" size="sm" onClick={handleCreate} disabled={!newName.trim()}>
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            disabled={isCreating || !newName.trim()}
+          >
             <Plus className="mr-1 h-4 w-4" /> {t('addToPool.create')}
           </Button>
-        </div>
+        </form>
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>{t('addToPool.done')}</Button>
         </DialogFooter>

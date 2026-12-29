@@ -24,8 +24,8 @@ func TestMain(m *testing.M) {
 // their diff rows, user games and External games.
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	if _, err := testDB.ExecContext(context.Background(), `TRUNCATE users, games CASCADE`); err != nil {
-		t.Fatalf("truncate: %v", err)
+	if err := testdb.Empty(context.Background(), testDB, "users", "games"); err != nil {
+		t.Fatalf("empty tables: %v", err)
 	}
 }
 

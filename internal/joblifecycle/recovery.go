@@ -186,7 +186,7 @@ func (m *Module) recoverJob(ctx context.Context, tx bun.Tx, st *txState, jobID s
 			r.Requeued++
 		}
 	}
-	return m.evaluate(ctx, tx, st, k, job, false)
+	return m.evaluate(ctx, tx, st, k, job)
 }
 
 // recoverDispatch applies the recovery rule to a Job whose dispatch is not

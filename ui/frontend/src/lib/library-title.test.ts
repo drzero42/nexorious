@@ -18,6 +18,12 @@ describe('buildLibraryTitle', () => {
     );
   });
 
+  it('names the achievement filter', () => {
+    expect(
+      buildLibraryTitle({ achievements: { achievements_missing_max: 0 } }, 'title', 'asc'),
+    ).toBe('Achievements: 100% — Library | Nexorious');
+  });
+
   it('uses platform display names from the lookup', () => {
     const title = buildLibraryTitle(
       { status: ['not_started'], platforms: ['pc-windows'] },

@@ -26,3 +26,12 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	}
 	return err
 }
+
+// GetOwnedExtras implements storefrontadapter.ExtraLister.
+func (a *Adapter) GetOwnedExtras(ctx context.Context) ([]storefrontadapter.OwnedExtra, error) {
+	extras, err := a.client.GetOwnedExtras(ctx, a.npssoToken)
+	if errors.Is(err, ErrInvalidNPSSOToken) {
+		return nil, fmt.Errorf("%w: %v", storefrontadapter.ErrCredentials, err)
+	}
+	return extras, err
+}

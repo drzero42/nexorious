@@ -4,8 +4,6 @@
   "createUser": "Create User",
   "userManagement": "User Management",
   "backToUsersLabel": "Back to users",
-  "showPassword": "Show password",
-  "hidePassword": "Hide password",
   "cannotDeactivateSelf": "You cannot deactivate your own account",
   "usernameRequired": "Username is required",
   "createdAt": "Created {{date}}",
@@ -18,6 +16,7 @@
     "inactive": "Inactive",
     "user": "User"
   },
+  "twoFactorOn": "Two-factor",
   "dashboard": {
     "pageTitle": "Admin | Nexorious",
     "title": "Admin Dashboard",
@@ -143,7 +142,7 @@
     "saveChanges": "Save Changes",
     "reset": "Reset",
     "actionsTitle": "Account Actions",
-    "actionsDescription": "Password reset and account deletion",
+    "actionsDescription": "Password reset, Two-factor sign-in and account deletion",
     "resetPassword": "Reset Password",
     "resetPasswordHint": "Generate a new password for this user. They will need to log in again with the new password.",
     "newPassword": "New Password",
@@ -151,6 +150,17 @@
     "passwordTooShort": "Password must be at least {{min}} characters long",
     "revokeApiKeys": "Also revoke all of this user's API keys",
     "revokeApiKeysHint": "Do this if someone else may have had access to the account. The user's scripts and tools stop working until they create new keys.",
+    "twoFactor": {
+      "title": "Two-factor sign-in",
+      "off": "Off. Only the user can turn it on.",
+      "on": "On. If the user has lost both the authenticator app and the Recovery codes, turn it off so they can sign in with their password.",
+      "onSelf": "On. Turn it off in your profile.",
+      "reset": "Turn off",
+      "confirmTitle": "Turn off Two-factor sign-in for {{username}}?",
+      "confirmDescription": "Their password alone will then be enough to sign in. They are signed out everywhere; their API keys keep working.",
+      "resetDone": "Two-factor sign-in turned off",
+      "resetFailed": "Failed to turn off Two-factor sign-in"
+    },
     "deleteUser": "Delete User",
     "deleteUserHint": "Permanently delete this user account and all associated data. This action cannot be undone.",
     "notFoundDetail": "The user with ID \"{{id}}\" could not be found.",
@@ -239,7 +249,14 @@
     "typeToConfirmIrreversible": "Type <strong>{{word}}</strong> to confirm. This action is irreversible.",
     "typeToConfirm": "Type <strong>{{word}}</strong> to confirm:",
     "typeToConfirmPlaceholder": "Type {{word}} to confirm",
-    "resetting": "Resetting..."
+    "resetting": "Resetting...",
+    "priceTracking": {
+      "title": "Price tracking",
+      "description": "Lets users track the prices of games on their wishlist.",
+      "label": "Track prices on this server",
+      "detail": "Turning it off hides price tracking from everyone and stops the price checks. What users track is kept for when you turn it on again.",
+      "failed": "Could not change price tracking."
+    }
   },
   "backups": {
     "pageTitle": "Backups | Nexorious",

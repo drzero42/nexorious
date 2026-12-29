@@ -17,13 +17,15 @@ const (
 	JobTypeExport           = "export"
 	JobTypeMetadataRefresh  = "metadata_refresh"
 	JobTypeStoreLinkRefresh = "store_link_refresh"
+	JobTypePriceCheck       = "price_check"
+	JobTypeTrackAllPrices   = "track_all_prices"
 )
 
 // JobTypes returns every Job type.
 func JobTypes() []string {
 	return []string{
 		JobTypeSync, JobTypeImport, JobTypeExport,
-		JobTypeMetadataRefresh, JobTypeStoreLinkRefresh,
+		JobTypeMetadataRefresh, JobTypeStoreLinkRefresh, JobTypePriceCheck, JobTypeTrackAllPrices,
 	}
 }
 
@@ -32,10 +34,12 @@ const (
 	JobSourceSteam          = "steam"
 	JobSourceEpicGamesStore = "epic-games-store"
 	JobSourceHumbleBundle   = "humble-bundle"
+	JobSourceNintendoEShop  = "nintendo-eshop"
 	JobSourceNexorious      = "nexorious"
 	JobSourceVglist         = "vglist"
 	JobSourceCSV            = "csv"
 	JobSourceSystem         = "system"
+	JobSourceManual         = "manual"
 )
 
 // JobStatus is a value of jobs.status. The jobs_status_check constraint lists

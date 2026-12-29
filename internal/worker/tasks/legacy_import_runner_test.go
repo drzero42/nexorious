@@ -9,6 +9,8 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
+	"github.com/drzero42/nexorious/internal/pricetracking"
+	"github.com/drzero42/nexorious/internal/pricetracking/seller"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -38,8 +40,26 @@ func newLegacyImportRunner(t *testing.T, lc *joblifecycle.Module) *legacyImportR
 		t:        t,
 		adapter:  &tasks.ImportItemWorker{DB: testDB, LC: lc},
 		match:    &tasks.ImportMatchWorker{DB: testDB, LC: lc, IGDBClient: client},
-		finalize: &tasks.ImportFinalizeWorker{DB: testDB, LC: lc, IGDBClient: client},
+		finalize: &tasks.ImportFinalizeWorker{DB: testDB, LC: lc, IGDBClient: client, Prices: restorePrices()},
 	}
+}
+
+// restorePrices is price tracking for an import to restore into, on Steam and
+// GOG. Asking IGDB or a Seller for anything panics.
+func restorePrices() *pricetracking.Module {
+	return pricetracking.New(testDB, nil, []seller.Seller{
+		unaskedSeller{Seller: &shelfSeller{name: "steam", source: 1}}, unaskedSeller{Seller: &shelfSeller{name: "gog", source: 5}},
+	}, func(string, float64, int) ratelimit.Limiter { return ratelimit.NewLocal(1000, 1000) })
+}
+
+type unaskedSeller struct{ seller.Seller }
+
+func (unaskedSeller) Search(context.Context, *seller.Client, string, string) ([]seller.Product, error) {
+	panic("an import searched a Seller")
+}
+
+func (unaskedSeller) Prices(context.Context, *seller.Client, []string, string) ([]seller.Product, error) {
+	panic("an import asked a Seller for prices")
 }
 
 func (r *legacyImportRunner) Work(ctx context.Context, job *river.Job[tasks.ImportItemArgs]) error {

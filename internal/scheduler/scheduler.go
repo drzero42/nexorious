@@ -13,7 +13,9 @@ import (
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/driver/pgdriver"
 
+	"github.com/drzero42/nexorious/internal/backup"
 	"github.com/drzero42/nexorious/internal/config"
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
@@ -23,6 +25,7 @@ import (
 	"github.com/drzero42/nexorious/internal/loginlimit"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/storefront"
+	"github.com/drzero42/nexorious/internal/twofactor"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -57,6 +60,33 @@ type CleanupExportsWorker struct {
 func (w *CleanupExportsWorker) Work(ctx context.Context, _ *river.Job[CleanupExportsArgs]) error {
 	CleanupExports(ctx, w.DB, w.StoragePath)
 	return nil
+}
+
+// ── CleanupCustomCovers ───────────────────────────────────────────────────────
+
+type CleanupCustomCoversArgs struct{}
+
+func (CleanupCustomCoversArgs) Kind() string { return "cleanup_custom_covers" }
+
+type CleanupCustomCoversWorker struct {
+	river.WorkerDefaults[CleanupCustomCoversArgs]
+	DB          *bun.DB
+	BackupSvc   *backup.Service
+	StoragePath string
+}
+
+// Work runs CleanupCustomCovers under the backup lock: a running backup holds
+// the rows as they were when it began, and may still have to copy a cover that
+// has since been replaced. While the lock is held the job waits and tries again.
+func (w *CleanupCustomCoversWorker) Work(ctx context.Context, _ *river.Job[CleanupCustomCoversArgs]) error {
+	err := w.BackupSvc.Exclusive(func() error {
+		CleanupCustomCovers(ctx, w.DB, w.StoragePath)
+		return nil
+	})
+	if errors.Is(err, backup.ErrOperationInProgress) {
+		return river.JobSnooze(10 * time.Minute)
+	}
+	return err
 }
 
 // ── CleanupUnreferencedGames ──────────────────────────────────────────────────
@@ -206,9 +236,11 @@ func MaintenanceJobKinds() []string {
 		CheckScheduledBackupArgs{}.Kind(),
 		CleanupOldJobsArgs{}.Kind(),
 		CleanupExportsArgs{}.Kind(),
+		CleanupCustomCoversArgs{}.Kind(),
 		CleanupUnreferencedGamesArgs{}.Kind(),
 		CleanupExpiredSessionsArgs{}.Kind(),
 		CheckPendingSyncsArgs{}.Kind(),
+		CheckPendingPriceChecksArgs{}.Kind(),
 		CleanupDiffArgs{}.Kind(),
 		joblifecycle.RecoveryArgs{}.Kind(),
 	}
@@ -236,6 +268,11 @@ func BuildPeriodicJobs(cfg *config.Config) []*river.PeriodicJob {
 			&river.PeriodicJobOpts{RunOnStart: false},
 		),
 		river.NewPeriodicJob(
+			mustCron("30 4 * * *"),
+			func() (river.JobArgs, *river.InsertOpts) { return CleanupCustomCoversArgs{}, nil },
+			&river.PeriodicJobOpts{RunOnStart: false},
+		),
+		river.NewPeriodicJob(
 			mustCron("0 5 * * *"),
 			func() (river.JobArgs, *river.InsertOpts) { return CleanupUnreferencedGamesArgs{}, nil },
 			&river.PeriodicJobOpts{RunOnStart: false},
@@ -248,6 +285,11 @@ func BuildPeriodicJobs(cfg *config.Config) []*river.PeriodicJob {
 		river.NewPeriodicJob(
 			mustCron("*/15 * * * *"),
 			func() (river.JobArgs, *river.InsertOpts) { return CheckPendingSyncsArgs{}, nil },
+			&river.PeriodicJobOpts{RunOnStart: false},
+		),
+		river.NewPeriodicJob(
+			mustCron("*/15 * * * *"),
+			func() (river.JobArgs, *river.InsertOpts) { return CheckPendingPriceChecksArgs{}, nil },
 			&river.PeriodicJobOpts{RunOnStart: false},
 		),
 		// The Job lifecycle's recovery rule, for the kinds on the module
@@ -315,9 +357,10 @@ func CleanupOldJobs(ctx context.Context, lc *joblifecycle.Module) {
 	}
 }
 
-// exportOrphanAge is how old a file in the exports directory that no Job
-// refers to must be before the sweep removes it: older than any export can run.
-const exportOrphanAge = 24 * time.Hour
+// orphanAge is how old a file in storage that nothing in the database refers
+// to must be before a sweep removes it: older than any export can run, or any
+// upload can take to be recorded.
+const orphanAge = 24 * time.Hour
 
 // CleanupExports deletes expired export files (>24h) and clears their
 // file_path, then removes files in the exports directory that no Job refers
@@ -327,8 +370,30 @@ const exportOrphanAge = 24 * time.Hour
 func CleanupExports(ctx context.Context, db *bun.DB, storagePath string) {
 	cleanupExpiredExports(ctx, db)
 	if storagePath != "" {
-		sweepExportsDir(ctx, db, filepath.Join(storagePath, "exports"))
+		sweepDir(ctx, filepath.Join(storagePath, "exports"), "export files", func() ([]string, error) {
+			var paths []string
+			err := db.NewRaw(
+				`SELECT file_path FROM jobs WHERE job_type = ? AND file_path IS NOT NULL`, models.JobTypeExport,
+			).Scan(ctx, &paths)
+			return paths, err
+		})
 	}
+}
+
+// CleanupCustomCovers removes the Custom covers no user game refers to and
+// that are older than a day: replaced or removed ones, and those whose game or
+// user was deleted.
+func CleanupCustomCovers(ctx context.Context, db *bun.DB, storagePath string) {
+	sweepDir(ctx, customcover.Dir(storagePath), "custom covers", func() ([]string, error) {
+		var names []string
+		if err := db.NewRaw(`SELECT custom_cover FROM user_games WHERE custom_cover IS NOT NULL`).Scan(ctx, &names); err != nil {
+			return nil, err
+		}
+		for i, name := range names {
+			names[i] = customcover.Path(storagePath, name)
+		}
+		return names, nil
+	})
 }
 
 func cleanupExpiredExports(ctx context.Context, db *bun.DB) {
@@ -371,23 +436,23 @@ func cleanupExpiredExports(ctx context.Context, db *bun.DB) {
 	slog.InfoContext(ctx, "cleanup: cleaned expired exports", "count", len(jobs))
 }
 
-func sweepExportsDir(ctx context.Context, db *bun.DB, dir string) {
+// sweepDir removes the files in dir that are older than orphanAge and not among
+// the paths referenced returns. what names them in the log.
+func sweepDir(ctx context.Context, dir, what string, referenced func() ([]string, error)) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			slog.WarnContext(ctx, "cleanup: read exports directory", "path", dir, logging.KeyErr, err)
+			slog.WarnContext(ctx, "cleanup: read directory of "+what, "path", dir, logging.KeyErr, err)
 		}
 		return
 	}
-	var referenced []string
-	if err := db.NewRaw(
-		`SELECT file_path FROM jobs WHERE job_type = ? AND file_path IS NOT NULL`, models.JobTypeExport,
-	).Scan(ctx, &referenced); err != nil {
-		slog.ErrorContext(ctx, "cleanup: query export file paths", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
+	paths, err := referenced()
+	if err != nil {
+		slog.ErrorContext(ctx, "cleanup: query the paths of "+what, logging.Cat(logging.CategoryDB), logging.KeyErr, err)
 		return
 	}
-	keep := make(map[string]bool, len(referenced))
-	for _, p := range referenced {
+	keep := make(map[string]bool, len(paths))
+	for _, p := range paths {
 		keep[filepath.Clean(p)] = true
 	}
 	removed := 0
@@ -400,17 +465,17 @@ func sweepExportsDir(ctx context.Context, db *bun.DB, dir string) {
 			continue
 		}
 		info, err := e.Info()
-		if err != nil || time.Since(info.ModTime()) < exportOrphanAge {
+		if err != nil || time.Since(info.ModTime()) < orphanAge {
 			continue
 		}
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			slog.WarnContext(ctx, "cleanup: remove unreferenced export file", "path", path, logging.KeyErr, err)
+			slog.WarnContext(ctx, "cleanup: remove unreferenced file", "path", path, logging.KeyErr, err)
 			continue
 		}
 		removed++
 	}
 	if removed > 0 {
-		slog.InfoContext(ctx, "cleanup: removed unreferenced export files", "count", removed)
+		slog.InfoContext(ctx, "cleanup: removed unreferenced "+what, "count", removed)
 	}
 }
 
@@ -437,13 +502,20 @@ func isForeignKeyViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Field('C') == "23503"
 }
 
-// CleanupExpiredSessions deletes expired user_sessions rows, and the login
-// attempt counts whose window has passed (internal/loginlimit).
+// CleanupExpiredSessions deletes expired user_sessions rows, the login attempt
+// counts whose window has passed (internal/loginlimit) and the expired pending
+// logins (internal/twofactor).
 func CleanupExpiredSessions(ctx context.Context, db *bun.DB) {
 	if n, err := loginlimit.DeleteExpired(ctx, db); err != nil {
 		slog.ErrorContext(ctx, "cleanup: failed to delete expired login attempt counts", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
 	} else if n > 0 {
 		slog.InfoContext(ctx, "cleanup: deleted expired login attempt counts", "count", n)
+	}
+
+	if n, err := twofactor.DeleteExpired(ctx, db); err != nil {
+		slog.ErrorContext(ctx, "cleanup: failed to delete expired pending logins", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
+	} else if n > 0 {
+		slog.InfoContext(ctx, "cleanup: deleted expired pending logins", "count", n)
 	}
 
 	result, err := db.NewRaw(

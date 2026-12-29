@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Dialog,
@@ -45,12 +45,13 @@ function PoolFormBody({ editing, onOpenChange, onSubmit, pending }: PoolFormBody
   const [useColor, setUseColor] = useState(editing?.color != null);
   const [color, setColor] = useState<string>(editing?.color ?? COLOR_PALETTE[0]);
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e: SubmitEvent) => {
+    e.preventDefault();
     await onSubmit({ name: name.trim(), color: useColor ? color : null });
   };
 
   return (
-    <>
+    <form onSubmit={(e) => void handleSubmit(e)} className="grid gap-4">
       <DialogHeader>
         <DialogTitle>{editing ? t('poolForm.editTitle') : t('poolForm.createTitle')}</DialogTitle>
         <DialogDescription>{t('poolForm.description')}</DialogDescription>
@@ -79,15 +80,15 @@ function PoolFormBody({ editing, onOpenChange, onSubmit, pending }: PoolFormBody
         </div>
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={() => onOpenChange(false)}>
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
           {t('cancel', { ns: 'common' })}
         </Button>
-        <Button onClick={handleSubmit} disabled={pending || !name.trim()}>
+        <Button type="submit" disabled={pending || !name.trim()}>
           {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {editing ? t('poolForm.save') : t('poolForm.create')}
         </Button>
       </DialogFooter>
-    </>
+    </form>
   );
 }
 

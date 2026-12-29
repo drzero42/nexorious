@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,22 +22,14 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import {
-  ArrowLeft,
-  AlertCircle,
-  Loader2,
-  Check,
-  Eye,
-  EyeOff,
-  AlertTriangle,
-  Trash2,
-} from 'lucide-react';
+import { ArrowLeft, AlertCircle, Loader2, Check, AlertTriangle, Trash2 } from 'lucide-react';
 import type { AdminUser, UserDeletionImpact } from '@/types';
 import {
   useAdminUser,
   useDateFormat,
   useDeleteAdminUser,
   useResetUserPassword,
+  useResetUserTwoFactor,
   useUpdateAdminUser,
   useUserDeletionImpact,
 } from '@/hooks';
@@ -62,6 +55,7 @@ type PageError =
         | 'editUser.loadFailed'
         | 'editUser.updateFailed'
         | 'editUser.passwordResetFailed'
+        | 'editUser.twoFactor.resetFailed'
         | 'editUser.deleteFailed';
     };
 
@@ -102,6 +96,7 @@ function UserStatusBadges({ user }: { user: AdminUser }) {
       ) : !user.isAdmin ? (
         <Badge variant="outline">{t('role.user')}</Badge>
       ) : null}
+      {user.twoFactorEnabled && <Badge variant="outline">{t('twoFactorOn')}</Badge>}
     </div>
   );
 }
@@ -159,7 +154,12 @@ function EditUserForm({
   const updateUser = useUpdateAdminUser();
   const resetPassword = useResetUserPassword();
   const deleteUser = useDeleteAdminUser();
-  const isSaving = updateUser.isPending || resetPassword.isPending || deleteUser.isPending;
+  const resetTwoFactor = useResetUserTwoFactor();
+  const isSaving =
+    updateUser.isPending ||
+    resetPassword.isPending ||
+    resetTwoFactor.isPending ||
+    deleteUser.isPending;
 
   const [error, setError] = useState<PageError | null>(
     loadError ? { kind: 'failed', err: loadError, fallback: 'editUser.loadFailed' } : null,
@@ -173,8 +173,9 @@ function EditUserForm({
   // Password reset state
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [newPassword, setNewPassword] = useState('');
-  const [showNewPassword, setShowNewPassword] = useState(false);
   const [revokeApiKeys, setRevokeApiKeys] = useState(false);
+
+  const [showTwoFactorDialog, setShowTwoFactorDialog] = useState(false);
 
   // Delete state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -269,6 +270,19 @@ function EditUserForm({
       setTimeout(() => setSuccessKey(null), 5000);
     } catch (err) {
       setError({ kind: 'failed', err, fallback: 'editUser.passwordResetFailed' });
+    }
+  };
+
+  const handleTwoFactorReset = async () => {
+    if (!user) return;
+    try {
+      setError(null);
+      await resetTwoFactor.mutateAsync(user.id);
+      toast.success(t('editUser.twoFactor.resetDone'));
+    } catch (err) {
+      setError({ kind: 'failed', err, fallback: 'editUser.twoFactor.resetFailed' });
+    } finally {
+      setShowTwoFactorDialog(false);
     }
   };
 
@@ -468,27 +482,14 @@ function EditUserForm({
                   <div className="space-y-3">
                     <div>
                       <Label htmlFor="newPassword">{t('editUser.newPassword')}</Label>
-                      <div className="relative mt-1">
-                        <Input
+                      <div className="mt-1">
+                        <PasswordInput
                           id="newPassword"
-                          type={showNewPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder={t('editUser.newPasswordPlaceholder')}
-                          className="pr-10"
                         />
-                        <button
-                          type="button"
-                          onClick={() => setShowNewPassword(!showNewPassword)}
-                          className="absolute inset-y-0 right-0 flex items-center pr-3"
-                          aria-label={showNewPassword ? t('hidePassword') : t('showPassword')}
-                        >
-                          {showNewPassword ? (
-                            <EyeOff className="h-4 w-4 text-muted-foreground" />
-                          ) : (
-                            <Eye className="h-4 w-4 text-muted-foreground" />
-                          )}
-                        </button>
                       </div>
                     </div>
                     <div className="flex items-start space-x-3">
@@ -537,6 +538,28 @@ function EditUserForm({
                 )}
               </div>
 
+              {/* Two-factor sign-in */}
+              <div className="border rounded-lg p-4">
+                <h2 className="font-medium mb-2">{t('editUser.twoFactor.title')}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {!user.twoFactorEnabled
+                    ? t('editUser.twoFactor.off')
+                    : isEditingSelf
+                      ? t('editUser.twoFactor.onSelf')
+                      : t('editUser.twoFactor.on')}
+                </p>
+                {user.twoFactorEnabled && !isEditingSelf && (
+                  <Button
+                    variant="outline"
+                    className="mt-4"
+                    onClick={() => setShowTwoFactorDialog(true)}
+                    disabled={isSaving}
+                  >
+                    {t('editUser.twoFactor.reset')}
+                  </Button>
+                )}
+              </div>
+
               {/* Delete User */}
               {!isEditingSelf && (
                 <div className="border border-destructive/50 rounded-lg p-4">
@@ -569,6 +592,32 @@ function EditUserForm({
           </CardContent>
         </Card>
       )}
+
+      <AlertDialog open={showTwoFactorDialog} onOpenChange={setShowTwoFactorDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('editUser.twoFactor.confirmTitle', { username: user?.username })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('editUser.twoFactor.confirmDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void handleTwoFactorReset();
+              }}
+              disabled={resetTwoFactor.isPending}
+            >
+              {resetTwoFactor.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t('editUser.twoFactor.reset')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

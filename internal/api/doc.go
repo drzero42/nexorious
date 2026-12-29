@@ -12,8 +12,8 @@
 //     /api/auth/setup and /api/migrate;
 //  4. maintenance mode during a restore (internal/middleware).
 //
-// /health, /metrics and /static/app.css pass every gate, and the brand icons
-// every gate but the first; the script of each standalone page passes the gate
+// /health, /metrics, /static/app.css and the help at /help/ pass every gate,
+// and the brand icons every gate but the first; the script of each standalone page passes the gate
 // that shows that page. An API request a gate stops gets a JSON state answer
 // instead of a redirect. The tests in router_test.go pin what each gate lets
 // through.
@@ -28,6 +28,9 @@
 //
 //   - migration zone (/migrate, /api/migrate): reachable whenever the database
 //     is (gate 1 still applies).
+//   - help (/help/): the guides this install was built with (docs.FS, ADR
+//     0016), no auth, in every state, under its own Content-Security-Policy
+//     that allows the pages' inline scripts by hash (help.go).
 //   - setup zone (/api/auth/setup): no auth, for creating the first admin or
 //     restoring a backup while no user exists.
 //   - API zone: auth.AuthMiddleware where a route needs a user, plus

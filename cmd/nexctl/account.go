@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 
 	"github.com/spf13/cobra"
 
@@ -34,7 +35,9 @@ func newLoginCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "Authenticate to a Nexorious server and store an API key",
-		Long: "Log in with your password and store a fresh API key in the profile.\n\n" +
+		Long: "Log in with your password and store a fresh API key in the profile.\n" +
+			"With Two-factor sign-in on, it also asks for an Authenticator code or a\n" +
+			"Recovery code; scripts use an API key instead.\n\n" +
 			"--scope read stores a read-only key: the profile can list and show but\n" +
 			"not change anything. Use a separate profile for it (e.g. --profile agent)\n" +
 			"to run an MCP agent through `nexctl mcp serve` read-only.",
@@ -91,7 +94,15 @@ func runLogin(cmd *cobra.Command, urlFlag, usernameFlag, scope string) error {
 		return errPasswordRequired
 	}
 
-	return cliauth.LoginAndStoreKey(cmd.Context(), out, cliclient.New(url), cfg, name, url, username, password, scope)
+	return cliauth.LoginAndStoreKey(cmd.Context(), out, cliclient.New(url), cfg, name, url, username, password, scope, askSignInCode(in, out))
+}
+
+// askSignInCode returns the prompt for the second step of signing in. It reads
+// from in, after whatever the login already read there.
+func askSignInCode(in *bufio.Reader, out io.Writer) func() (string, error) {
+	return func() (string, error) {
+		return cliui.Prompt(in, out, "Authenticator code (or Recovery code): ")
+	}
 }
 
 func newLogoutCmd() *cobra.Command {

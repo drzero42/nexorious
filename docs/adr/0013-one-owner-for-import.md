@@ -22,6 +22,7 @@ Each rule logs a warning when it changes a value, and none fails the item: an Im
 - **Invalid Ownership status in an export: owned.** Owned is what every other source imports. Rejected: failing the item; rejected: leaving the Copy out, since the user listed it as theirs.
 - **A repeated IGDB id in an export merges into its first entry:** the first entry's fields win, and the repeat adds the Copies and tags the first lacks. Rejected: refusing the whole file (what the export path did): one duplicate cost the user the whole Import. Rejected: one item per entry, merged by Acquire as CSV rows are: an export's items are keyed and counted per game, and the second item would report a game the first already added.
 - **An export entry without an IGDB id is matched by title**, like a CSV row. Rejected: failing the item: the title is enough to try, and review catches a bad match. An entry with neither id nor title is skipped and counted, as a CSV row without a title is.
+- **An invalid value in an export's price tracking is left out**, down to one Listing or maximum price (#2200). An invalid minimum discount is the user's default, since a tracked Game must have one. Rejected: dropping the Game's price tracking over one value.
 
 ## Considered options
 

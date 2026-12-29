@@ -2,7 +2,8 @@ package storefront
 
 import (
 	"encoding/json"
-	"fmt"
+
+	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 )
 
 // The stored credential shape of each storefront with a typed Connection. The
@@ -14,6 +15,12 @@ type SteamCredentials struct {
 	WebAPIKey   string `json:"web_api_key"`
 	SteamID     string `json:"steam_id"`
 	DisplayName string `json:"display_name"`
+	// StoreRefreshToken is the optional store sign-in, which only the Owned
+	// extras are read with; empty without one.
+	StoreRefreshToken string `json:"store_refresh_token,omitempty"`
+	// StoreSignInRefused: the last sign-in a sync found refused is the store
+	// sign-in, not the key. It tells which one credentials_error is about.
+	StoreSignInRefused bool `json:"store_sign_in_refused,omitempty"`
 }
 
 // PlayStationStoreCredentials is a stored PlayStation Store Connection. Older
@@ -60,25 +67,12 @@ func gogAccount(plain []byte) (string, error) {
 	return creds.Username, err
 }
 
-// epicGamesStoreAccount reads displayName from the user.json in legendary's
-// stored sign-in files (a map of relative path to file content). A sign-in
-// without user.json has no name.
+// epicGamesStoreAccount reads the display name from Epic's stored sign-in.
+// A value stored by a version that synced through legendary has none.
 func epicGamesStoreAccount(plain []byte) (string, error) {
-	var snapshot map[string]string
-	if err := json.Unmarshal(plain, &snapshot); err != nil {
-		return "", err
-	}
-	userJSON, ok := snapshot["user.json"]
-	if !ok {
-		return "", nil
-	}
-	var user struct {
-		DisplayName string `json:"displayName"`
-	}
-	if err := json.Unmarshal([]byte(userJSON), &user); err != nil {
-		return "", fmt.Errorf("user.json: %w", err)
-	}
-	return user.DisplayName, nil
+	var signIn epicgamesstoresvc.SignIn
+	err := json.Unmarshal(plain, &signIn)
+	return signIn.DisplayName, err
 }
 
 // amazonGamesAccount reads customer_info.given_name from nile's user data.

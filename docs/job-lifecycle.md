@@ -12,6 +12,8 @@ Every Job kind follows this document; the code was moved onto it one kind at a t
 | Generic import (registry sources, CSV) | yes |
 | Nexorious import | yes |
 | Sync | yes |
+| Price check | yes |
+| Track all | yes |
 
 ## What the lifecycle guarantees
 
@@ -58,7 +60,7 @@ The module does not import the workers.
 | `pending_review` | The user acts next (Resolve or Skip) |
 | `completed` | Ended: the work was done |
 | `failed` | Ended by an error; can be retried |
-| `skipped` | Ended: the user, or a standing skip on the game, said not to do it |
+| `skipped` | Ended: the user, a standing skip on the game, or the sync's own Skip of a title it judges not to be a game, said not to do it |
 | `cancelled` | Ended because its Job was cancelled or failed |
 
 `pending` and `pending_review` are *open*. The status of an open item only says who acts next. It never records a decision: the IGDB game chosen for an item is kept in `resolved_igdb_id`.
@@ -89,13 +91,12 @@ stateDiagram-v2
     [*] --> pending : dispatch creates the item
     [*] --> completed : created already ended
     pending --> pending : next stage
-    pending --> pending_review : worker cannot match
+    pending --> pending_review : import worker cannot match
     pending --> completed : worker, or sync Match through another edition
     pending --> failed : worker, or recovery
-    pending --> skipped : worker (standing skip) or Skip
+    pending --> skipped : worker (standing skip, or its own Skip) or Skip
     pending_review --> pending : Resolve
     pending_review --> skipped : Skip
-    pending_review --> completed : sync Match, or sync settle
     failed --> pending : Retry
     pending --> cancelled : Job cancelled or failed
     pending_review --> cancelled : Job cancelled or failed
@@ -110,14 +111,12 @@ stateDiagram-v2
 | (new) | `pending` | Dispatch | River job inserted and recorded as owner |
 | (new) | `completed` | Dispatch | Nothing. Used for an item that carries data for an ending effect (a Nexorious export's pools) |
 | `pending` | `pending` | The owner hands the item to its next stage | The owner's own writes for that step; new River job inserted; it replaces the old owner |
-| `pending` | `pending_review` | The owner cannot match the item | Owner cleared; candidates stored; completion evaluated |
-| `pending` | `completed`, `failed` or `skipped` | The owner | The owner's own result (invariant 8); owner cleared; completion evaluated |
+| `pending` | `pending_review` | The owner cannot match the item (imports: a sync item ends instead, and its game is Unmatched) | Owner cleared; candidates stored; completion evaluated |
+| `pending` | `completed`, `failed` or `skipped` | The owner, unless its divert hands the item to a next stage instead (the work was done meanwhile) | The owner's own result (invariant 8); owner cleared; completion evaluated |
 | `pending` | `failed` | Recovery: the owner ended without changing the item | Owner cleared; completion evaluated |
 | `pending_review` | `pending` | Resolve (imports) | Chosen IGDB game stored; River job inserted and recorded |
-| `pending_review` | `completed` | Sync Match of a game in Pending review | The library write itself (see [Outside the lifecycle](#outside-the-lifecycle)); completion evaluated |
-| `pending_review` | `completed` | Sync settle: a search matched a same-title game of the Job with confidence, and this game takes that match (no user action) | The library write for this game; completion evaluated |
 | `pending` | `completed` | Sync Match through another edition of its game | The library write for this game too; owning River job cancelled, if any; completion evaluated |
-| `pending_review` | `skipped` | Skip | Completion evaluated |
+| `pending_review` | `skipped` | Skip (imports) | Completion evaluated |
 | `pending` | `skipped` | Skip of the game or one of its editions (sync only); with `only_this_edition` only the game's own items | Owning River job cancelled, if any; completion evaluated |
 | `failed` | `pending` | Retry | Job reopened if it was `completed`; River job inserted and recorded |
 | `pending` or `pending_review` | `cancelled` | Cancel or Fail of the Job | The Job's queued River jobs cancelled, its running ones signalled |
@@ -147,7 +146,7 @@ stateDiagram-v2
 | (new) | `pending` | Create with a dispatch | Duplicate check under an advisory lock; `dispatch_complete` written as `false`; dispatch River job inserted and recorded |
 | (new) | `processing` | Create with all items, when the creator inserts every item itself | Duplicate check under the lock; items and their River jobs inserted; dispatch marked done; completion evaluated |
 | `pending` | `processing` | The dispatch owner starts the dispatch | Refused when the Job is not active, when the caller is not the dispatch owner, or when the dispatch is already done. A dispatch that is run again finds the Job `processing` and continues |
-| `processing` | `processing` | The dispatch owner adds items, or marks the dispatch done | Items and their River jobs inserted; on "done": the owner's own writes, dispatch owner cleared, completion evaluated |
+| `processing` | `processing` | The dispatch owner adds items, or marks the dispatch done | Items and their River jobs inserted; on "done": the owner's own writes and the River jobs it queues that are not Job work, dispatch owner cleared, completion evaluated |
 | `processing` | `completed` | Completion (below). Never requested by a caller | Ending effects queued |
 | active | `failed` | Fail, by the dispatch owner or by recovery | The caller's own writes; open items cancelled; River jobs cancelled or signalled, except the calling River job itself; ending effects queued |
 | active | `cancelled` | Cancel, by the user | Open items cancelled; River jobs cancelled or signalled |
@@ -188,21 +187,21 @@ Completion is not an operation callers perform. The module evaluates it inside e
 | Outcome | Condition | Effect |
 |---|---|---|
 | Still working | The dispatch is not done, or a `pending` item has an owner | None |
-| Waiting on the user | The dispatch is done, no `pending` item has an owner, and at least one item is `pending_review` | The Job stays `processing`. When any transition other than a user action (Resolve, Skip, Retry, Match) produces this outcome, the kind's *awaiting review* effect is queued; a user action that leaves the Job still waiting does not queue it again |
+| Waiting on the user | The dispatch is done, no `pending` item has an owner, and at least one item is `pending_review` | The Job stays `processing`; no effect is queued |
 | Completed | The dispatch is done and no item is `pending` or `pending_review` | The Job becomes `completed`; ending effects are queued |
 
 One combination is left: the dispatch is done, the only `pending` items have no owner, and nothing is in Pending review. No transition produces it: a `pending` item always gets an owner in the transaction that makes it `pending`. It means orphans, left over from an older version or by a defect, and the Job stays `processing` until recovery queues them.
 
-A Job waiting on the user stays `processing` for as long as it takes. For sync this means a storefront with games in **Pending review** does not start a new sync until they are resolved or skipped.
+A Job waiting on the user stays `processing` for as long as it takes. Only an import waits on the user: an import with Unmatched items does not complete, and a new import from the same source is refused, until they are resolved or skipped. A sync never waits: a game it cannot match ends its item, and the game stays Unmatched outside any Job (#2101).
 
 ## Ending effects
 
-Notifications, the sync diff, the store-link refresh that follows a sync, and applying imported pools are *ending effects*. They are not run inline. The transaction that completes or fails a Job, or that finds it waiting on the user, inserts one River job that runs them, so a shutdown right after the transition cannot lose them. A kind with no effects for an outcome gets no River job.
+Notifications, the sync diff, the store-link refresh that follows a sync, applying imported pools and checking the prices of restored Listings are *ending effects*. They are not run inline. The transaction that completes or fails a Job inserts one River job that runs them, so a shutdown right after the transition cannot lose them. A kind with no effects for an outcome gets no River job.
 
-- The effects River job carries the Job id, the outcome (`completed`, `failed` or `awaiting_review`), whether this is the Job's first end, and a small piece of kind data given to Fail.
-- Effects can run more than once (a River retry, or a Job that is retried and completes again), so each must be idempotent for its Job. Notifications are, through their dedup key.
+- The effects River job carries the Job id, the outcome (`completed` or `failed`), whether this is the Job's first end, and a small piece of kind data given to Fail. A job with an outcome its kind has no effects for does nothing, such as an `awaiting_review` one an older version queued.
+- Effects can run more than once (a River retry, or a Job that is retried and completes again), so each must be idempotent for its Job. Notifications are, through their dedup key; a Price check's and a Track all's are sent in the transaction that takes what there is to tell, so a second run finds nothing left.
 - An effect that fails returns its error so River retries the job. The effects River job has several attempts. If they are all used up the failure is logged as an error, which alerting picks up; the Job's status is not changed.
-- An effect whose Job no longer exists does nothing. The awaiting-review effect also does nothing when its Job is no longer active (it was queued just before a Cancel).
+- An effect whose Job no longer exists does nothing.
 
 Cancel has no ending effects.
 
@@ -216,7 +215,7 @@ Metrics are in-process counters, and a counter must not be incremented twice for
 ## Transactions and locks
 
 - **Every module operation locks the Job row first** (`SELECT … FOR UPDATE`), checks what it expects, writes, and evaluates completion before it commits.
-- **The caller's own writes that record an outcome go inside that transaction.** Every operation that a worker or handler calls accepts them: the library write with an ended item, the resolution with a next-stage hand-over, the credentials flag with Fail, `last_synced_at` with the end of a dispatch. They commit or roll back with the transition.
+- **The caller's own writes that record an outcome go inside that transaction.** Every operation that a worker or handler calls accepts them: the library write with an ended item, the resolution with a next-stage hand-over, the credentials flag with Fail, `last_synced_at` with the end of a dispatch. A kind can also have its own write whenever one of its items fails, by its worker or by recovery: a failed sync item makes its External game Failed. They commit or roll back with the transition.
 - **Callers enter the module before they write an outcome.** A handler or worker that needs both a transition and its own outcome writes does them inside the module's transaction, never before it. This keeps one lock order everywhere (Job row, then anything else) and so rules out deadlocks between a worker and a user action on the same game.
 - **Nothing slow happens inside.** Calls to IGDB or a storefront, cover-art downloads and file writes happen before the transaction. The Job row lock serialises the item transitions of one Job, so what is inside must be a handful of statements.
 - **Progress writes may be committed on their own, before the transition.** These are writes that are safe to repeat and do not record the outcome of an item or Job: a store-link item saving each link as it resolves it, the sync dispatch upserting the games of a batch, the sweeps at the end of a dispatch, ensuring a `games` row, saving cover art. They must not take the place of the outcome write. A dispatch makes each batch of them conditional on its Job still being active, and one that also writes a row referring to the Job (a `changes` row) takes a share lock on the Job row first, which keeps the lock order below.
@@ -305,8 +304,10 @@ What is left is handled by the rule. River jobs queued by the older version are 
 | Store-link refresh | Triggered by an admin: with a dispatch. After a sync: by the dispatch River job itself, with all items | Source `system`: one in all. A storefront source: one per user | One (an item is one user's storefront, not one game) | No | None |
 | Export | With a dispatch. It has no items; its worker is its dispatch, and marking the dispatch done completes it | None | None | No | Export completed / failed notification |
 | Generic import (every import source except `nexorious`) | By the upload handler, with all items | User and source | Match, then finalize | Yes | Completed: import completed, or import failed when any item failed. Failed (by recovery only): import failed |
-| Nexorious import | By the upload handler, with all items | User and source | One | No | Completed: the notification as for the generic import, then, on the Job's first end only, apply the imported pools |
-| Sync | With a dispatch, which adds items in batches while it reads the library | User and storefront | Match, then write | Yes | Completed: sync completed (or completed with errors), sync diff, store-link refresh. Failed: sync failed or auth expired. Awaiting review: needs-review notification |
+| Nexorious import | By the upload handler, with all items | User and source | One | No | Completed: the notification as for the generic import, then, on the Job's first end only, apply the imported pools, then, when an item restored Listings, start a Price check |
+| Sync | With a dispatch, which adds items in batches while it reads the library, and queues the store-link refresh when it marks the dispatch done | User and storefront | Match, then write | No: a game it cannot match ends its item and is Unmatched | Completed: sync completed (or completed with errors), sync diff, needs-review notification when it left games newly Unmatched, store-link refresh. Failed: sync failed or auth expired |
+| Price check | With all items: on the user's schedule or after an import that restored Listings (source `system`), or when the user asks for one or changes their Deal region (source `manual`). With no Listing to check, no Job is created | User and source, so a manual check never joins a scheduled one. A change of Deal region cancels an active manual check and starts a new one. Switching price tracking off cancels every active check; while it is off, none is created or retried | One (an item is one Seller) | No | Completed: records which Sellers answered and, for source `system`, sends price target met, Listing Gone and Seller status. Nothing sent is keyed to the Job, so what a Retry finds is sent too |
+| Track all | With all items, one per wishlisted game that isn't tracked, when the user asks for it (source `manual`). With none, no Job is created | User. Switching price tracking off cancels every active one; while it is off, none is created or retried | One (an item is one game; one that has left the Wishlist or is tracked by then completes) | No | Completed: sends one price target met for the games that were on target when it started tracking them. Not keyed to the Job, as for a Price check |
 
 A River job names the Job or item it works on in its args (`job_id` for a dispatch, `job_item_id` for an item). Recovery uses that to adopt River jobs it has no record of, looking only at the kind's own River kinds.
 
@@ -318,8 +319,8 @@ A River job names the Job or item it works on in its args (`job_id` for a dispat
 
 ## Outside the lifecycle
 
-- **Sync Match and Unskip are not Job work** (see [ADR 0002](adr/0002-rematch-and-unskip-are-not-job-work.md)). A Match updates the library in its own transaction. It touches items in one case only: when the game or one of its editions has an open item in an active Job. Then it runs inside the module's transaction for that Job, and completes every open item of the set, cancelling their owners. The handler names those items; the game need not have an item of its own. A Match or Skip with `only_this_edition=true` touches only the game's own items (#1452). It is refused (409) only while the game's own item is `pending`: the sync is not done with it. Unskip writes the library directly when the game is already matched; an unmatched game waits for the user to match it, or for the next sync. Sync **settle** also completes items in Pending review that no user chose: after a search matched a game with confidence, the match worker completes, through the same module operation (`CompleteItems`), the Pending review items of the game's same-title games in that Job that take the match.
-- **The storefront view** reads a game's status from its newest item only, never from older items. An item's status counts only while nothing has written the game to the library since. One exception: an item in Pending review in an active Job (an older Job that Retry reopened) shows the game for review, because it keeps that Job from completing.
+- **Sync Match and Unskip are not Job work** (see [ADR 0002](adr/0002-rematch-and-unskip-are-not-job-work.md)). A Match updates the library in its own transaction. It touches items in one case only: when the game or one of its editions has an open item in an active Job. Then it runs inside the module's transaction for that Job, and completes every open item of the set, cancelling their owners. The handler names those items; the game need not have an item of its own. A Match or Skip with `only_this_edition=true` touches only the game's own items (#1452). It is refused (409) only while the game's own item is `pending`: the sync is not done with it. Unskip writes the library directly when the game is already matched; an unmatched game waits for the user to match it, or for the next sync. Sync **settle** writes games that no user chose: after a search matched a game with confidence, the match worker gives that match to the game's same-title games the sync left Unmatched in that Job, in the module's transaction for the Job (`InActiveJob`: their items have ended).
+- **The storefront view** reads each game's stored state, which `internal/externalgame` owns (ADR 0019). Only two facts come from the game's newest item: whether a sync is working on it (a `pending` item in an active Job hides it), and whether Retry can reach its failed item.
 - **Restoring a backup** replaces the whole database. River is stopped first and running work is cancelled; in the restored database the queue is emptied and the module fails every active Job, of every kind, with its open items cancelled and no owner left recorded (`FailAllAfterRestore`). It queues no ending effects, so a restore sends no notifications, and it needs no River client, since it runs before River starts, possibly in `nexorious migrate`. Nothing in flight survives a restore, so there is nothing to recover afterwards (#1341).
 - **Reset sync data** cancels the storefront's active sync through the module, then deletes the storefront's games. Items of older Jobs lose their link to a game and stay as history.
 - **Deleting Jobs** (the 30-day cleanup, deleting an ended Job, clear library, admin reset, deleting a user) removes rows outright, and only through the module: `Delete` (one ended Job of one user, refused while the Job is active), `DeleteEndedBefore` (the cleanup), and `DeleteForUser` and `DeleteAll`, which run in the caller's transaction (clear library and deleting a user use `DeleteForUser`, admin reset `DeleteAll`). Each cancels the dispatch and item River jobs of the Jobs it deletes as Cancel does: queued ones at once, running ones signalled. It leaves ending-effects River jobs and River jobs that belong to no Job alone, queues no ending effects and sends no notification. Clearing a user's library deletes only that user's Jobs: an item for that user in another user's Job (an admin's store-link refresh) keeps running. A worker whose item or Job is gone owns nothing and exits.

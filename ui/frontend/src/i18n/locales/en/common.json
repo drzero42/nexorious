@@ -1,11 +1,20 @@
 {
   "close": "Close",
   "loading": "Loading...",
+  "visibility": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "showKey": "Show key",
+    "hideKey": "Hide key"
+  },
   "theme": {
     "system": "System",
     "light": "Light",
     "dark": "Dark"
   },
+  "storeSearch": "Search {{storefront}} for {{title}}",
+  "storeSearchThisGame": "Search {{storefront}} for this game",
+  "storeSearchUnnamed": "Search the store for {{title}}",
   "unknown": "Unknown",
   "hoursShort": "{{hours}}h",
   "playStatus": {
@@ -16,7 +25,8 @@
     "dominated": "Dominated",
     "shelved": "Shelved",
     "dropped": "Dropped",
-    "replay": "Replay"
+    "not_interested": "Not Interested",
+    "replay": "Replaying"
   },
   "ownershipStatus": {
     "owned": "Owned",
@@ -32,6 +42,8 @@
     "personal_rating": "My Rating",
     "release_date": "Release Date",
     "hours_played": "Hours Played",
+    "achievement_pct": "Achievements (%)",
+    "achievements_missing": "Achievements Missing",
     "rating_average": "IGDB Rating",
     "ascending": "Ascending",
     "descending": "Descending",
@@ -54,7 +66,7 @@
       "failed": "Sync failed",
       "recovered": "Sync working again",
       "auth_expired": "Storefront needs reconnect",
-      "needs_review": "Sync has items needing review",
+      "needs_review": "Sync left games unmatched",
       "diff": "Game changes digest per sync"
     },
     "import": {
@@ -64,6 +76,11 @@
     "export": {
       "completed": "Export completed",
       "failed": "Export failed"
+    },
+    "wishlist": {
+      "target_met": "Price target met",
+      "listing_gone": "Listing needs attention",
+      "seller_status": "Seller not answering"
     },
     "admin": {
       "backup": {
@@ -82,11 +99,13 @@
   "eventCategories": {
     "sync": "Sync",
     "import_export": "Import / Export",
+    "wishlist": "Wishlist",
     "backups": "Backups",
     "maintenance": "Maintenance",
     "updates": "Updates"
   },
   "relativeTime": {
     "justNow": "Just now"
-  }
+  },
+  "clearSearch": "Clear search"
 }

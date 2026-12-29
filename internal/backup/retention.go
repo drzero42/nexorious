@@ -35,19 +35,14 @@ func isSafetyKind(backupType string) bool {
 // CreatePreMigrationBackup takes a pre-migration backup, then prunes the
 // older pre-migration backups down to the newest keptPerSafetyKind. It
 // returns the backup's ID and archive path. Like CreateBackup it returns
-// ErrOperationInProgress while another operation holds the service lock, and
-// a *NoClientError without a usable client for the database server. A failed
-// prune is logged, not returned: the backup was taken.
+// ErrOperationInProgress while another operation holds the service lock. A
+// failed prune is logged, not returned: the backup was taken.
 func (s *Service) CreatePreMigrationBackup(ctx context.Context) (id, path string, err error) {
 	if !s.mu.TryLock() {
 		return "", "", ErrOperationInProgress
 	}
 	defer s.mu.Unlock()
-	client, err := s.Client(ctx)
-	if err != nil {
-		return "", "", fmt.Errorf("pre-migration backup: %w", err)
-	}
-	id, err = s.createBackupLocked(TypePreMigration, client)
+	id, err = s.createBackupLocked(ctx, TypePreMigration)
 	if err != nil {
 		return "", "", fmt.Errorf("pre-migration backup: %w", err)
 	}

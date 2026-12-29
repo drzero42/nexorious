@@ -77,9 +77,16 @@ var (
 	// storefrontadapter.ErrSiteChanged in a Humble Bundle sync: Humble
 	// changed its site, and the sync cannot work until Nexorious is updated.
 	HumbleSiteChanged = define("humble_site_changed")
+	// storefrontadapter.ErrSiteChanged in a Nintendo eShop sync: Nintendo no
+	// longer accepts the API key Nexorious ships for its card list (error
+	// 5202), and the sync cannot work until Nexorious is updated.
+	NintendoAPIKeyChanged = define("nintendo_api_key_changed")
 	// storefrontadapter.ErrRateLimited in an Epic Games Store sync: Epic kept
-	// rate-limiting legendary after every retry.
+	// rate-limiting the sync for as long as it waits.
 	EpicRateLimited = define("epic_rate_limited")
+	// storefrontadapter.ErrNameLookup in an Epic Games Store sync: DNS did not
+	// answer for one of Epic's servers, or refused to.
+	EpicNameLookup = define("epic_name_lookup_failed")
 	// externalgame.ErrNotFound in the sync's library write.
 	ExternalGameRemoved = define("external_game_removed")
 	// The game row was removed while its metadata was refreshed.
@@ -116,6 +123,19 @@ var (
 	// Every Job that was active when a backup was restored.
 	InterruptedByRestore = fixed("interrupted_by_restore", "interrupted by a restore")
 )
+
+// SellerNoAnswer is the code of SellerDidNotAnswer.
+var SellerNoAnswer = define("seller_no_answer")
+
+// SellerDidNotAnswer is a Price check's item whose Seller (its display name)
+// did not answer, as cause says.
+func SellerDidNotAnswer(seller string, cause error) Reason {
+	return Reason{
+		Message: fmt.Sprintf("%s: %v", seller, cause),
+		Code:    SellerNoAnswer,
+		Params:  map[string]any{"seller": seller},
+	}
+}
 
 var emptyLibraryFetch = define("empty_library_fetch")
 

@@ -61,7 +61,7 @@ func TestJobStatusCheckMigration(t *testing.T) {
 	job("active", "processing")
 	item("active-pending", "active", "pending", nil)
 
-	if _, err := migrations.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
+	if _, err := migrations.NewMigrator(db, migrationsThrough(jobStatusCheckMigration)).Migrate(ctx); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 

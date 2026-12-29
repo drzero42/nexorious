@@ -12,6 +12,17 @@ export async function getAllPlatforms(): Promise<Platform[]> {
 }
 
 /**
+ * Turn the platforms named on or off for the user. Answers with all platforms
+ * as they are after it.
+ */
+export async function choosePlatforms(choices: Record<string, boolean>): Promise<Platform[]> {
+  const response = await api.patch<{ platforms: Platform[] }>('/platforms/choices', {
+    platforms: choices,
+  });
+  return response.platforms;
+}
+
+/**
  * Get the active storefronts: the first page of up to 100, which holds them all.
  */
 export async function getAllStorefronts(): Promise<Storefront[]> {

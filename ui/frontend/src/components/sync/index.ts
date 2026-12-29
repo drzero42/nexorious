@@ -1,9 +1,13 @@
 export { SyncServiceCard } from './sync-service-card';
 export { SteamConnectionCard } from './steam-connection-card';
+export { SteamDlcHint } from './steam-store-sign-in';
 export { EpicGamesStoreConnectionCard } from './epic-games-store-connection-card';
 export { GOGConnectionCard } from './gog-connection-card';
 export { PlaystationStoreConnectionCard } from './playstation-store-connection-card';
 export { HumbleConnectionCard } from './humble-connection-card';
 export { AmazonGamesConnectionCard } from './amazon-games-connection-card';
+export { ItchIOConnectionCard } from './itch-io-connection-card';
+export { NintendoEShopConnectionCard } from './nintendo-eshop-connection-card';
+export { MicrosoftStoreConnectionCard } from './microsoft-store-connection-card';
 export { ExternalGamesSection } from './external-games-section';
 export { ConnectionBadge, connectionState, type ConnectionStatus } from './connection';

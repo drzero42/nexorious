@@ -7,31 +7,48 @@ name: Race Detector
 # `CI Gate` required check (see test.yaml) — a red run here pings via an
 # auto-opened issue rather than blocking a merge.
 #
-# Triggered on every push to main (attributes a race to the single squash
-# commit, caught within minutes) and on demand before a risky merge. It is also
-# the only post-merge Go test run: test.yaml runs the plain suite on PRs only.
-#
-# It also builds (without running) the plain test binaries and saves them as
-# the build cache PR Go Tests restore, since nothing else on main builds them.
+# Triggered on every push to main that changes a Go input (attributes a race
+# to the single squash commit, caught within minutes) and on demand before a
+# risky merge. It is also the only post-merge Go test run: test.yaml runs the
+# plain suite on PRs only. The paths below are test.yaml's Go area, less the
+# lint config: a merge outside them leaves everything the previous run tested
+# unchanged.
 on:
   push:
     branches: [main]
+    paths:
+      - "**.go"
+      - go.mod
+      - go.sum
+      - "cmd/**"
+      - "internal/**"
+      - "ui/**"
+      - "!ui/frontend/**"
+      # SPA files Go tests read (see test.yaml's changes job).
+      - "ui/frontend/src/i18n/locales/en/**"
+      - ui/frontend/src/i18n/languages.ts
+      - ui/frontend/src/lib/deal-regions.ts
+      - ".github/actions/**"
+      - .github/workflows/race.yaml
   workflow_dispatch:
 
 permissions:
   contents: read
-  issues: write
-  # The Go test build cache step deletes the entries its new one replaces.
-  actions: write
 
 jobs:
   race:
     name: Go Tests (-race)
     runs-on: ubuntu-latest
+    # Read-only: this job runs the test suite and everything it imports. The
+    # `report` job below files the issue.
+    outputs:
+      kind: ${{ steps.classify.outputs.kind }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go and Postgres test dependencies
         uses: ./.github/actions/go-pg-setup
@@ -51,38 +68,6 @@ jobs:
           # `go test` exit non-zero, but only a race prints "DATA RACE".
           go test -race -timeout 600s ./... 2>&1 | tee race-output.log
 
-      # PR Go Tests' build cache (.github/actions/go-test-build-cache): the
-      # plain suite doesn't run on main, and -race builds can't serve a plain
-      # build. So compile the plain test binaries without running them
-      # (-exec /bin/true, which also keeps go test from caching results), with
-      # the env PR Go Tests use. A failing race run doesn't stop this: the build
-      # still holds. Only on main, which PRs read caches from.
-      # continue-on-error: these steps feed a cache, and a failure here must
-      # not open a race-lane issue.
-      - name: Restore Go test build cache
-        id: test-build-cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.race.outcome != 'skipped' }}
-        continue-on-error: true
-        uses: ./.github/actions/go-test-build-cache
-        with:
-          mode: restore
-          seed: "false"
-
-      - name: Build plain test binaries
-        id: test-build
-        if: ${{ !cancelled() && steps.test-build-cache.outcome == 'success' }}
-        continue-on-error: true
-        env:
-          GOCACHE: ${{ steps.test-build-cache.outputs.dir }}
-        run: go test -exec /bin/true ./...
-
-      - name: Save Go test build cache
-        if: ${{ !cancelled() && steps.test-build.outcome == 'success' }}
-        continue-on-error: true
-        uses: ./.github/actions/go-test-build-cache
-        with:
-          mode: save
-
       - name: Classify failure (data race vs. test failure vs. setup failure)
         id: classify
         if: failure()
@@ -90,7 +75,7 @@ jobs:
           RACE_OUTCOME: ${{ steps.race.outcome }}
         run: |
           # If the test step itself didn't fail, an earlier setup step did
-          # (e.g. a network blip installing the Postgres client, #1241) and no
+          # (e.g. a network blip pulling an image) and no
           # test ran — don't report that as a test failure.
           if [ "$RACE_OUTCOME" != "failure" ]; then
             echo "kind=setup" >> "$GITHUB_OUTPUT"
@@ -103,10 +88,22 @@ jobs:
             echo "kind=test" >> "$GITHUB_OUTPUT"
           fi
 
+  # Files the failure issue. Its own job, so the token that can write issues
+  # never reaches a job that runs repository or dependency code: this one
+  # checks nothing out.
+  report:
+    name: Report failure
+    needs: race
+    if: ${{ always() && needs.race.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+
+    steps:
       - name: Open or update a failure issue
-        if: failure()
         env:
-          FAILURE_KIND: ${{ steps.classify.outputs.kind }}
+          # Empty if the job died before its classify step ran.
+          FAILURE_KIND: ${{ needs.race.outputs.kind || 'setup' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |

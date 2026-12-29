@@ -26,7 +26,7 @@ func syncDecisionServer(t *testing.T, requests *[]string) *mcp.ClientSession {
 	})
 	mux.HandleFunc("/api/sync/steam/external-games", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode([]map[string]any{{
-			"id": syncRepID, "title": "Spider-Man", "igdb_title": "Marvel's Spider-Man", "external_id": "100", "sync_status": "needs_review",
+			"id": syncRepID, "title": "Spider-Man", "igdb_title": "Marvel's Spider-Man", "external_id": "100", "sync_status": "unmatched",
 			"platforms": []string{"pc-linux", "pc-windows"},
 			"editions": []map[string]any{
 				{"id": syncRepID, "external_id": "100", "platforms": []string{"pc-windows"}},

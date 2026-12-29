@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/drzero42/nexorious/internal/observability"
@@ -147,7 +148,13 @@ func NewPSNResolver(client PSNConceptClient, npsso string) Resolver {
 	return &psnConceptResolver{client: client, npsso: npsso}
 }
 
+// Resolve returns no link for imported DLC. Its external ID is an entitlement
+// ID (EP9000-PPSA01521_00-BURNINGSHORESPS5), and the concepts endpoint takes
+// only title IDs (PPSA01521_00), which have no hyphen.
 func (p *psnConceptResolver) Resolve(ctx context.Context, externalID string, _ map[string]string) (string, error) {
+	if strings.Contains(externalID, "-") {
+		return "", nil
+	}
 	p.once.Do(func() { p.token, p.authErr = p.client.Authenticate(ctx, p.npsso) })
 	if p.authErr != nil {
 		return "", p.authErr

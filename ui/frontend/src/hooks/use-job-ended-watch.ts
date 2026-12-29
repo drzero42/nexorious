@@ -4,7 +4,7 @@ import type { JobType, JobTypeStatus } from '@/types';
 import { jobTypeStatusQueryOptions } from './use-jobs';
 import { markJobEnded } from './stale-views';
 
-// The layout polls each watched kind at this rate, and no faster while a Job is
+// Each watched kind is polled at this rate, and no faster while a Job is
 // active: a Sync waiting on the user stays active for as long as that takes.
 const WATCH_INTERVAL_MS = 30_000;
 
@@ -54,8 +54,8 @@ function useJobEndEffect(status: JobTypeStatus | undefined, onEnd: () => void) {
 }
 
 /**
- * Watches a Job kind from the layout and names Job ended (stale-views) when one
- * ends, on whichever page the user is.
+ * Watches a Job kind while the caller is mounted, and names Job ended
+ * (stale-views) when one ends. In the layout, it watches on every page.
  */
 export function useJobEndedWatch(kind: JobType) {
   const queryClient = useQueryClient();

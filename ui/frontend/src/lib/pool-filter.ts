@@ -1,4 +1,5 @@
 import type { FilterCard, PoolFilter } from '@/types';
+import { achievementFacetsActive, pickAchievementFacets } from '@/lib/achievements';
 
 /** True if the card constrains at least one facet (mirrors FilterCard.HasFacets in Go). */
 export function cardHasFacets(c: FilterCard): boolean {
@@ -16,7 +17,8 @@ export function cardHasFacets(c: FilterCard): boolean {
     (c.player_perspective?.length ?? 0) > 0 ||
     (c.q != null && c.q !== '') ||
     c.time_to_beat_min != null ||
-    c.time_to_beat_max != null
+    c.time_to_beat_max != null ||
+    achievementFacetsActive(c)
   );
 }
 
@@ -37,7 +39,7 @@ function cleanCard(c: FilterCard): FilterCard {
   if (c.q) out.q = c.q;
   if (c.time_to_beat_min != null) out.time_to_beat_min = c.time_to_beat_min;
   if (c.time_to_beat_max != null) out.time_to_beat_max = c.time_to_beat_max;
-  return out;
+  return { ...out, ...pickAchievementFacets(c) };
 }
 
 /** Clean each card and drop those left with no facets. */

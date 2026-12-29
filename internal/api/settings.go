@@ -15,9 +15,11 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/dealregion"
+	"github.com/drzero42/nexorious/internal/joblifecycle"
+	"github.com/drzero42/nexorious/internal/pricetracking"
+	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
-const defaultDealRegion = "us"
 const defaultDateFormat = "auto"
 const defaultTheme = "system"
 const defaultLanguage = "auto"
@@ -37,14 +39,28 @@ var validThemes = map[string]bool{"system": true, "light": true, "dark": true}
 // of languages differ.
 var validLanguage = regexp.MustCompile(`^(auto|[a-z]{2,3}(-[A-Z]{2})?)$`)
 
+// validDashboardSections is the closed set accepted in dashboard_sections by
+// PATCH /api/settings. The SPA owns the default order (dashboard-sections.ts).
+var validDashboardSections = map[string]bool{
+	"currently_playing":     true,
+	"figures":               true,
+	"status_breakdown":      true,
+	"almost_there":          true,
+	"achievements_complete": true,
+	"loved":                 true,
+	"top_genres":            true,
+	"personal_stats":        true,
+}
+
 // SettingsHandler handles /api/settings endpoints.
 type SettingsHandler struct {
 	db *bun.DB
+	lc *joblifecycle.Module
 }
 
 // NewSettingsHandler constructs a SettingsHandler.
-func NewSettingsHandler(db *bun.DB) *SettingsHandler {
-	return &SettingsHandler{db: db}
+func NewSettingsHandler(db *bun.DB, lc *joblifecycle.Module) *SettingsHandler {
+	return &SettingsHandler{db: db, lc: lc}
 }
 
 type settingsResponse struct {
@@ -52,6 +68,11 @@ type settingsResponse struct {
 	DateFormat string `json:"date_format"`
 	Theme      string `json:"theme"`
 	Language   string `json:"language"`
+	// The dashboard's sections in the user's order; empty is the default. A
+	// section it lacks, such as one added later, is shown.
+	DashboardSections []models.DashboardSection `json:"dashboard_sections"`
+	// Whether the SPA's keyboard shortcuts work, the Command menu's aside.
+	KeyboardShortcuts bool `json:"keyboard_shortcuts"`
 }
 
 // defaultUserSettings is a new settings row for userID: every preference at its
@@ -59,19 +80,21 @@ type settingsResponse struct {
 // gets its default in one place rather than the zero value Bun would insert.
 func defaultUserSettings(userID string, now time.Time) models.UserSettings {
 	return models.UserSettings{
-		UserID:     userID,
-		DealRegion: defaultDealRegion,
-		DateFormat: defaultDateFormat,
-		Theme:      defaultTheme,
-		Language:   defaultLanguage,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		UserID:            userID,
+		DealRegion:        dealregion.Default,
+		DateFormat:        defaultDateFormat,
+		Theme:             defaultTheme,
+		Language:          defaultLanguage,
+		DashboardSections: []models.DashboardSection{},
+		KeyboardShortcuts: true,
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}
 }
 
 // toSettingsResponse maps a settings row to its API shape.
 func toSettingsResponse(s models.UserSettings) settingsResponse {
-	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language}
+	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language, DashboardSections: s.DashboardSections, KeyboardShortcuts: s.KeyboardShortcuts}
 }
 
 // HandleGet handles GET /api/settings, returning defaults when no row exists.
@@ -96,9 +119,13 @@ type updateSettingsRequest struct {
 	DateFormat *string `json:"date_format"`
 	Theme      *string `json:"theme"`
 	Language   *string `json:"language"`
+	// Replaces the stored list.
+	DashboardSections *[]models.DashboardSection `json:"dashboard_sections"`
+	KeyboardShortcuts *bool                      `json:"keyboard_shortcuts"`
 }
 
 // HandlePatch handles PATCH /api/settings, upserting the caller's settings row.
+// A changed deal region forgets the tracked prices and has them checked again.
 func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	ctx := c.Request().Context()
@@ -123,6 +150,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		return apierror.New(apierror.DatabaseError)
 	}
 
+	oldRegion := s.DealRegion
 	if req.DealRegion != nil {
 		if !dealregion.Valid(*req.DealRegion) {
 			return echo.NewHTTPError(http.StatusUnprocessableEntity, "invalid deal_region")
@@ -151,16 +179,50 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		s.Language = *req.Language
 	}
 
-	_, err = h.db.NewInsert().Model(&s).
-		On("CONFLICT (user_id) DO UPDATE").
-		Set("deal_region = EXCLUDED.deal_region").
-		Set("date_format = EXCLUDED.date_format").
-		Set("theme = EXCLUDED.theme").
-		Set("language = EXCLUDED.language").
-		Set("updated_at = EXCLUDED.updated_at").
-		Exec(context.WithoutCancel(ctx))
+	if req.DashboardSections != nil {
+		seen := map[string]bool{}
+		for _, d := range *req.DashboardSections {
+			if !validDashboardSections[d.Section] || seen[d.Section] {
+				return echo.NewHTTPError(http.StatusUnprocessableEntity, "invalid dashboard_sections")
+			}
+			seen[d.Section] = true
+		}
+		s.DashboardSections = *req.DashboardSections
+	}
+
+	if req.KeyboardShortcuts != nil {
+		s.KeyboardShortcuts = *req.KeyboardShortcuts
+	}
+
+	regionChanged := s.DealRegion != oldRegion
+	writeCtx := context.WithoutCancel(ctx)
+	err = h.db.RunInTx(writeCtx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewInsert().Model(&s).
+			On("CONFLICT (user_id) DO UPDATE").
+			Set("deal_region = EXCLUDED.deal_region").
+			Set("date_format = EXCLUDED.date_format").
+			Set("theme = EXCLUDED.theme").
+			Set("language = EXCLUDED.language").
+			Set("dashboard_sections = EXCLUDED.dashboard_sections").
+			Set("keyboard_shortcuts = EXCLUDED.keyboard_shortcuts").
+			Set("updated_at = EXCLUDED.updated_at").
+			Exec(ctx); err != nil {
+			return err
+		}
+		if !regionChanged {
+			return nil
+		}
+		return pricetracking.ForgetPrices(ctx, tx, userID)
+	})
 	if err != nil {
-		return dbWriteGenericError(c.Request().Context(), "settings: save failed", err)
+		return dbWriteGenericError(ctx, "settings: save failed", err)
+	}
+	if regionChanged {
+		// The region is saved; without this check the next scheduled one
+		// fills in the prices.
+		if err := tasks.RestartPriceCheck(writeCtx, h.db, h.lc, userID); err != nil {
+			warnDBError(ctx, "settings: start price check failed", err)
+		}
 	}
 	return c.JSON(http.StatusOK, toSettingsResponse(s))
 }

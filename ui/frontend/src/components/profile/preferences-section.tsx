@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { DealRegionSelect } from '@/components/deal-region-select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import {
@@ -8,10 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useSettings, useThemePreference, useUpdateSettings } from '@/hooks';
 import { LANGUAGES } from '@/i18n/languages';
 import { resolveSavedLanguage } from '@/i18n/resolve';
-import { DEAL_REGIONS } from '@/lib/deal-regions';
 import { DATE_FORMAT_OPTIONS, type DateFormatPref } from '@/lib/format-date';
 import { THEME_OPTIONS, type ThemePref } from '@/lib/theme';
 
@@ -52,21 +53,11 @@ export function PreferencesSection() {
         <div>
           <Label htmlFor="dealRegion">{t('preferences.dealRegion.label')}</Label>
           <p className="mb-2 text-sm text-muted-foreground">{t('preferences.dealRegion.help')}</p>
-          <Select
+          <DealRegionSelect
+            id="dealRegion"
             value={settings?.dealRegion ?? 'us'}
-            onValueChange={(code) => updateSettings.mutate({ dealRegion: code })}
-          >
-            <SelectTrigger id="dealRegion" className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DEAL_REGIONS.map((code) => (
-                <SelectItem key={code} value={code}>
-                  {t(`dealRegions.${code}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(dealRegion) => updateSettings.mutate({ dealRegion })}
+          />
         </div>
         <div>
           <Label htmlFor="dateFormat">{t('preferences.dateFormat.label')}</Label>
@@ -104,6 +95,18 @@ export function PreferencesSection() {
               ))}
             </SelectContent>
           </Select>
+        </div>
+        <div>
+          <Label htmlFor="keyboardShortcuts">{t('preferences.keyboardShortcuts.label')}</Label>
+          <p id="keyboardShortcutsHelp" className="mb-2 text-sm text-muted-foreground">
+            {t('preferences.keyboardShortcuts.help')}
+          </p>
+          <Switch
+            id="keyboardShortcuts"
+            aria-describedby="keyboardShortcutsHelp"
+            checked={settings?.keyboardShortcuts ?? true}
+            onCheckedChange={(keyboardShortcuts) => updateSettings.mutate({ keyboardShortcuts })}
+          />
         </div>
       </CardContent>
     </Card>

@@ -3,32 +3,13 @@ import * as React from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useUserGame, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
+import { useUserGame, useUserGameDlc, useUserGameVersions } from '@/hooks';
 import { Button } from '@/components/ui/button';
 import { StatusLabel } from '@/components/games/status-label';
 import { statusColor } from '@/lib/play-status';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogFooter,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog';
 import {
   ArrowLeft,
   Edit,
@@ -42,6 +23,18 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AddToPoolDialog } from '@/components/pools/add-to-pool-dialog';
+import { ChangeCoverDialog } from '@/components/games/change-cover-dialog';
+import { MoveToLibraryDialog } from '@/components/games/move-to-library-dialog';
+import { PriceTrackingPanel } from '@/components/price-tracking/price-tracking-panel';
+import { RemoveGameDialog } from '@/components/games/remove-game-dialog';
+import { AddDlcButton, GameDlcSection, ParentGameLink } from '@/components/games/game-dlc-section';
+import { GameVersionsSection, RemakeOfLink } from '@/components/games/game-versions-section';
+import {
+  AchievementBar,
+  AchievementCount,
+  AchievementCountText,
+} from '@/components/games/achievement-progress';
+import { achievementPercent } from '@/lib/achievements';
 import { StarRating } from '@/components/ui/star-rating';
 import { StorefrontLabel } from '@/components/storefront-link';
 import { PlatformIcon } from '@/components/ui/platform-icon';
@@ -53,18 +46,11 @@ import {
   resolveImageUrl,
 } from '@/lib/game-utils';
 import { OwnershipStatus } from '@/types';
-import { PlatformSelector, type PlatformSelection } from '@/components/ui/platform-selector';
 import { TagBadge } from '@/components/ui/tag-selector';
-import {
-  PlatformDetailFields,
-  type PlatformDetail,
-} from '@/components/games/platform-detail-fields';
-import { useAllPlatforms, useSettings, useDateFormat } from '@/hooks';
+import { useSettings, useDateFormat } from '@/hooks';
 import { buildDealLinks } from '@/lib/deal-links';
 import { sanitizeNotes } from '@/lib/sanitize-notes';
 import { navigateToGameReturn, useGameReturnBackText } from '@/lib/game-return';
-import { errorText } from '@/api/error-text';
-import type { UserGamePlatformData } from '@/api/games';
 
 export const Route = createFileRoute('/_authenticated/games/$id/')({
   head: () => ({ meta: [{ title: i18n.t('detail.pageTitle', { ns: 'games' }) }] }),
@@ -75,124 +61,6 @@ export const Route = createFileRoute('/_authenticated/games/$id/')({
 const ITAD_NAME = 'IsThereAnyDeal';
 const PSPRICES_NAME = 'PSprices';
 
-// ============================================================================
-// Move to Library dialog
-// ============================================================================
-
-function MoveToLibraryDialog({
-  userGameId,
-  open,
-  onOpenChange,
-}: {
-  userGameId: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { t } = useTranslation('games');
-  const { data: allPlatforms = [] } = useAllPlatforms();
-  const moveToLibrary = useMoveToLibrary();
-
-  const [selections, setSelections] = React.useState<PlatformSelection[]>([]);
-  const [detail, setDetail] = React.useState<PlatformDetail>({
-    ownershipStatus: OwnershipStatus.OWNED,
-    acquiredDate: '',
-    hoursPlayed: 0,
-  });
-  const [failure, setFailure] = React.useState<unknown>(null);
-
-  const canConfirm =
-    selections.length > 0 && selections.every((s) => s.platform !== '') && !moveToLibrary.isPending;
-
-  const handleConfirm = async () => {
-    if (!canConfirm) return;
-    setFailure(null);
-
-    // Build platforms array — one PlatformDetailFields drives shared ownership/hours/acquired
-    // for all selected rows; each row contributes its own platform + storefront.
-    const platforms: UserGamePlatformData[] = selections.map((s) => ({
-      platform: s.platform,
-      storefront: s.storefront,
-      ownershipStatus: detail.ownershipStatus,
-      hoursPlayed: detail.hoursPlayed > 0 ? detail.hoursPlayed : undefined,
-      acquiredDate: detail.acquiredDate !== '' ? detail.acquiredDate : undefined,
-    }));
-
-    try {
-      await moveToLibrary.mutateAsync({ userGameId, platforms });
-      onOpenChange(false);
-    } catch (err) {
-      setFailure(err);
-    }
-  };
-
-  const firstSelection = selections[0];
-  const firstPlatform = firstSelection
-    ? allPlatforms.find((p) => p.name === firstSelection.platform)
-    : undefined;
-  const detailLabel =
-    selections.length > 1
-      ? t('detail.move.detailLabelMany', { count: selections.length })
-      : firstSelection?.platform !== ''
-        ? (firstPlatform?.display_name ?? firstSelection?.platform ?? t('detail.move.platform'))
-        : t('detail.move.platform');
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t('detail.move.title')}</DialogTitle>
-          <DialogDescription>{t('detail.move.description')}</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 py-2">
-          <div>
-            <p className="text-sm font-medium mb-2">{t('detail.move.platform')}</p>
-            <PlatformSelector
-              selectedPlatforms={selections}
-              availablePlatforms={allPlatforms}
-              onChange={setSelections}
-              disabled={moveToLibrary.isPending}
-              placeholder={t('detail.move.platformPlaceholder')}
-            />
-          </div>
-
-          {selections.length > 0 && selections[0].platform !== '' && (
-            <PlatformDetailFields
-              label={detailLabel}
-              value={detail}
-              onChange={setDetail}
-              disabled={moveToLibrary.isPending}
-            />
-          )}
-
-          {failure != null && (
-            <p className="text-sm text-destructive">
-              {errorText(failure, t('detail.move.failed'))}
-            </p>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={moveToLibrary.isPending}
-          >
-            {t('cancel', { ns: 'common' })}
-          </Button>
-          <Button onClick={handleConfirm} disabled={!canConfirm}>
-            {moveToLibrary.isPending ? t('detail.move.moving') : t('detail.move.confirm')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ============================================================================
-// Main detail page
-// ============================================================================
-
 export function GameDetailPage() {
   const { t } = useTranslation('games');
   const { ownershipStatusLabel } = useStatusLabels();
@@ -202,16 +70,14 @@ export function GameDetailPage() {
   const [showPoolDialog, setShowPoolDialog] = React.useState(false);
 
   const { data: game, isLoading, error } = useUserGame(gameId);
-  const deleteGame = useDeleteUserGame();
+  // The DLC section, the parent link and Add DLC come with this query, apart
+  // from the page: if it fails, the page still renders without them.
+  const { data: dlcInfo } = useUserGameDlc(gameId);
+  const { data: versionsInfo } = useUserGameVersions(gameId);
   const { data: settings } = useSettings();
   const { formatDate } = useDateFormat();
 
-  const backLabel = useGameReturnBackText();
-
-  const handleDelete = async () => {
-    await deleteGame.mutateAsync(gameId);
-    navigateToGameReturn(navigate);
-  };
+  const backLabel = useGameReturnBackText(gameId);
 
   if (isLoading) {
     return <GameDetailSkeleton />;
@@ -224,7 +90,7 @@ export function GameDetailPage() {
           <h1 className="mt-4 text-heading-lg">{t('notFound.title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
           <div className="mt-6">
-            <Button onClick={() => navigateToGameReturn(navigate)}>
+            <Button onClick={() => navigateToGameReturn(navigate, gameId)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               {backLabel}
             </Button>
@@ -422,14 +288,15 @@ export function GameDetailPage() {
           {t('detail.moveToLibrary')}
         </Button>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-6">
         {/* Move-to-library dialog — remounts on each open so state is always fresh */}
         <MoveToLibraryDialog
           key={String(moveDialogOpen)}
-          userGameId={game.id}
+          game={game}
           open={moveDialogOpen}
           onOpenChange={setMoveDialogOpen}
         />
+        <PriceTrackingPanel userGameId={game.id} title={game.game.title} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <a
             href={dealLinks.itad}
@@ -488,43 +355,51 @@ export function GameDetailPage() {
       </CardHeader>
       <CardContent>
         <ul className="divide-y divide-border">
-          {game.platforms.map((p) => (
-            <li
-              key={p.id}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0"
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  {p.platform_details && (
-                    <PlatformIcon platform={p.platform_details} size="sm" decorative />
+          {game.platforms.map((p) => {
+            const achievements = p.achievements_total
+              ? { unlocked: p.achievements_unlocked ?? 0, total: p.achievements_total }
+              : null;
+            return (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    {p.platform_details && (
+                      <PlatformIcon platform={p.platform_details} size="sm" decorative />
+                    )}
+                    {p.platform_details?.display_name ||
+                      p.platform ||
+                      t('unknown', { ns: 'common' })}
+                  </span>
+                  {p.storefront_details && (
+                    <StorefrontLabel
+                      storefront={p.storefront_details}
+                      storeUrl={p.store_url}
+                      storeSearchUrl={p.store_search_url}
+                    />
                   )}
-                  {p.platform_details?.display_name || p.platform || t('unknown', { ns: 'common' })}
-                </span>
-                {p.storefront_details && (
-                  <StorefrontLabel storefront={p.storefront_details} storeUrl={p.store_url} />
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {p.achievements_total != null && p.achievements_total > 0 && (
-                  <span className="flex items-center gap-1 text-caption text-muted-foreground tabular-nums">
-                    <Trophy className="h-3 w-3" aria-hidden="true" />
-                    {t('detail.achievements', {
-                      unlocked: p.achievements_unlocked ?? 0,
-                      total: p.achievements_total,
-                    })}
-                  </span>
-                )}
-                <Badge variant="outline">
-                  {ownershipStatusLabel(p.ownership_status ?? OwnershipStatus.OWNED)}
-                </Badge>
-                {p.acquired_date && (
-                  <span className="text-caption text-muted-foreground">
-                    {formatDate(p.acquired_date)}
-                  </span>
-                )}
-              </div>
-            </li>
-          ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {achievements && (
+                    <div className="flex items-center gap-2 text-caption text-muted-foreground tabular-nums">
+                      <AchievementCount progress={achievements} />
+                      <AchievementBar progress={achievements} />
+                    </div>
+                  )}
+                  <Badge variant="outline">
+                    {ownershipStatusLabel(p.ownership_status ?? OwnershipStatus.OWNED)}
+                  </Badge>
+                  {p.acquired_date && (
+                    <span className="text-caption text-muted-foreground">
+                      {formatDate(p.acquired_date)}
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </CardContent>
     </Card>
@@ -556,7 +431,7 @@ export function GameDetailPage() {
           variant="ghost"
           size="sm"
           aria-label={backLabel}
-          onClick={() => navigateToGameReturn(navigate)}
+          onClick={() => navigateToGameReturn(navigate, gameId)}
         >
           <ArrowLeft className="h-4 w-4" />
           {backLabel}
@@ -583,27 +458,30 @@ export function GameDetailPage() {
         <div className="flex flex-col gap-4 p-4 md:min-h-[240px] md:flex-row md:items-end md:gap-6 md:p-6">
           <div className="flex min-w-0 flex-1 items-start gap-4 md:items-end md:gap-6">
             {/* Sharp cover, with the play-status spine on its left edge */}
-            <div className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-md bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)] md:w-40">
-              {coverUrl ? (
-                <img
-                  src={coverUrl}
-                  alt={game.game.title}
-                  loading="lazy"
-                  className="h-full w-full object-cover object-center"
-                />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
-                  <Gamepad2 className="h-6 w-6 md:h-8 md:w-8" aria-hidden="true" />
-                  <p className="text-caption">{t('detail.noCover')}</p>
-                </div>
-              )}
-              {!game.is_wishlisted && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-0 left-0 w-[5px]"
-                  style={{ backgroundColor: statusColor(game.play_status) }}
-                />
-              )}
+            <div className="w-24 shrink-0 space-y-2 md:w-40">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-md bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)]">
+                {coverUrl ? (
+                  <img
+                    src={coverUrl}
+                    alt={game.game.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover object-center"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
+                    <Gamepad2 className="h-6 w-6 md:h-8 md:w-8" aria-hidden="true" />
+                    <p className="text-caption">{t('detail.noCover')}</p>
+                  </div>
+                )}
+                {!game.is_wishlisted && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-[5px]"
+                    style={{ backgroundColor: statusColor(game.play_status) }}
+                  />
+                )}
+              </div>
+              <ChangeCoverDialog game={game} />
             </div>
 
             <div className="min-w-0 flex-1 space-y-2 md:space-y-3">
@@ -620,6 +498,19 @@ export function GameDetailPage() {
                 </div>
                 {game.game.developer && (
                   <p className="mt-1 text-sm text-foreground/85">{game.game.developer}</p>
+                )}
+                {dlcInfo?.parent && (
+                  <ParentGameLink
+                    parent={dlcInfo.parent}
+                    canAdd={dlcInfo.igdb_configured}
+                    from={{ userGameId: game.id, title: game.game.title }}
+                  />
+                )}
+                {versionsInfo?.remake_of && (
+                  <RemakeOfLink
+                    remakeOf={versionsInfo.remake_of}
+                    from={{ userGameId: game.id, title: game.game.title }}
+                  />
                 )}
               </div>
 
@@ -652,12 +543,33 @@ export function GameDetailPage() {
                   </span>
                   <span className="sr-only">{t('detail.hoursPlayed')}</span>
                 </div>
+                {game.achievement_progress && (
+                  <div className="flex min-w-0 items-center gap-1">
+                    <Trophy className="h-4 w-4 text-foreground/85" aria-hidden="true" />
+                    <span className="font-medium tabular-nums">
+                      <AchievementCountText progress={game.achievement_progress} />
+                    </span>
+                    <span className="text-foreground/85 tabular-nums">
+                      {t('achievementProgress.percent', {
+                        percent: achievementPercent(game.achievement_progress),
+                      })}
+                    </span>
+                    <AchievementBar progress={game.achievement_progress} className="ml-1 shrink" />
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:self-start">
+            {dlcInfo?.igdb_configured && dlcInfo.has_dlc && !dlcInfo.parent && (
+              <AddDlcButton
+                igdbId={game.game.id}
+                title={game.game.title}
+                parentUserGameId={game.id}
+              />
+            )}
             <Button variant="outline" onClick={() => setShowPoolDialog(true)}>
               <ListPlus className="h-4 w-4" />
               {t('detail.addToPool')}
@@ -669,28 +581,17 @@ export function GameDetailPage() {
               <Edit className="h-4 w-4" />
               {t('edit', { ns: 'common' })}
             </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
+            <RemoveGameDialog
+              userGameId={game.id}
+              title={game.game.title}
+              onRemoved={() => navigateToGameReturn(navigate, gameId)}
+              trigger={
                 <Button variant="destructive" className="[html:not(.dark)_&]:text-foreground">
                   <Trash2 className="h-4 w-4" />
                   {t('remove', { ns: 'common' })}
                 </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t('detail.removeTitle')}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t('detail.removeDescription', { title: game.game.title })}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDelete} variant="destructive-solid">
-                    {t('remove', { ns: 'common' })}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+              }
+            />
           </div>
         </div>
       </section>
@@ -720,6 +621,15 @@ export function GameDetailPage() {
           {aboutPanel}
         </div>
       </div>
+      {versionsInfo && (
+        <GameVersionsSection
+          info={versionsInfo}
+          from={{ userGameId: game.id, title: game.game.title }}
+        />
+      )}
+      {dlcInfo && (
+        <GameDlcSection info={dlcInfo} from={{ userGameId: game.id, title: game.game.title }} />
+      )}
     </div>
   );
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/pricetracking"
 )
 
 // ClearWishlist is the exported bulk counterpart of clearWishlistOnAcquire: it
@@ -17,46 +19,51 @@ func ClearWishlist(ctx context.Context, db *bun.DB, userID string, userGameIDs [
 	if len(userGameIDs) == 0 {
 		return 0, nil
 	}
-	var updated int
+	var cleared []string
 	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		res, err := tx.NewRaw(
+		if err := tx.NewRaw(
 			`UPDATE user_games
 			 SET is_wishlisted = false, updated_at = now()
 			 WHERE id IN (?)
 			   AND user_id = ?
 			   AND is_wishlisted
-			   AND EXISTS (SELECT 1 FROM user_game_platforms WHERE user_game_id = user_games.id)`,
+			   AND EXISTS (SELECT 1 FROM user_game_platforms WHERE user_game_id = user_games.id)
+			 RETURNING id`,
 			bun.List(userGameIDs), userID,
-		).Exec(ctx)
-		if err != nil {
+		).Scan(ctx, &cleared); err != nil {
 			return fmt.Errorf("clear wishlist: %w", err)
 		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("rows affected: %w", err)
-		}
-		updated = int(n)
-		return nil
+		return pricetracking.LeaveWishlist(ctx, tx, cleared...)
 	})
-	return updated, err
+	if err != nil {
+		return 0, err
+	}
+	return len(cleared), nil
 }
 
 // clearWishlistOnAcquire promotes a wishlisted user game to a library entry by
 // clearing its is_wishlisted flag, once the game has at least one platform.
 //
-// It is the wishlist counterpart to promoteToInProgressIfPlayed: the usergame
+// It is the wishlist counterpart to promoteIfHoursRose: the usergame
 // operations invoke it right after inserting user_game_platforms rows. The
 // EXISTS guard keeps the invariant safe — it never clears a wishlisted row that
 // somehow has no platforms — and makes the call idempotent. Accepts bun.IDB so
 // it runs inside a caller's transaction when one is present.
+//
+// A game that leaves the wishlist is no longer price tracked, and the platforms
+// and storefronts chosen for it are forgotten (ADR 0024).
 func clearWishlistOnAcquire(ctx context.Context, db bun.IDB, userGameID string) error {
-	_, err := db.NewRaw(
+	var cleared []string
+	if err := db.NewRaw(
 		`UPDATE user_games
 		 SET is_wishlisted = false, updated_at = now()
 		 WHERE id = ?
 		   AND is_wishlisted
-		   AND EXISTS (SELECT 1 FROM user_game_platforms WHERE user_game_id = ?)`,
+		   AND EXISTS (SELECT 1 FROM user_game_platforms WHERE user_game_id = ?)
+		 RETURNING id`,
 		userGameID, userGameID,
-	).Exec(ctx)
-	return err
+	).Scan(ctx, &cleared); err != nil {
+		return err
+	}
+	return pricetracking.LeaveWishlist(ctx, db, cleared...)
 }

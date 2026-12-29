@@ -72,7 +72,7 @@ test("the background tells the content script whether its exact origin is paired
   const tab = (url) => ({ url, tab: /** @type {chrome.tabs.Tab} */ ({ id: 1 }) });
 
   assert.deepEqual(await askPairingStatus(browser, tab("http://nas.home.arpa:8000/games")), {
-    storefronts: ["humble-bundle", "playstation-store", "epic-games-store", "gog", "amazon-games"],
+    storefronts: ["humble-bundle", "playstation-store", "epic-games-store", "gog", "amazon-games", "nintendo-eshop", "steam"],
   });
   assert.equal(await askPairingStatus(browser, tab("http://nas.home.arpa:9000/games")), null);
   assert.equal(await askPairingStatus(browser, tab("https://games.example.com/")), null);
@@ -92,14 +92,20 @@ const NEXORIOUS = "http://nas.home.arpa:8000";
 
 /**
  * Loads the popup's pairing code and routes its messages to the background,
- * from the popup page, as the browser does.
+ * from the popup page, as the browser does. Firefox for Android opens the
+ * popup as a tab, and its messages then name that tab (`asTab`).
  *
  * @param {ReturnType<typeof createFakeBrowser>} browser
+ * @param {{ asTab?: boolean }} [options]
  */
-function loadPopup(browser) {
+function loadPopup(browser, { asTab = false } = {}) {
   browser.runtime.answerMessage = (message) =>
     new Promise((resolve) => {
-      const sender = { id: browser.runtime.id, url: browser.runtime.getURL("popup.html") };
+      const sender = {
+        id: browser.runtime.id,
+        url: browser.runtime.getURL("popup.html"),
+        ...(asTab ? { tab: /** @type {chrome.tabs.Tab} */ ({ id: 2 }) } : {}),
+      };
       const handled = browser.runtime.onMessage.dispatch(message, sender, resolve);
       if (!handled.includes(true)) resolve(undefined);
     });
@@ -231,6 +237,16 @@ test("the popup pairs at once when the host permission is already held", async (
   await assertPaired(browser, background);
 });
 
+test("the popup opened as a tab (Firefox for Android) pairs like the toolbar's popup", async () => {
+  const browser = createFakeBrowser();
+  browser.permissions.granted.add("http://nas.home.arpa/*");
+  browser.tabs.list = [{ id: 1, url: `${NEXORIOUS}/games` }];
+  const background = loadBackground(browser);
+
+  assert.equal(await loadPopup(browser, { asTab: true })(`requestPairing(${JSON.stringify(NEXORIOUS)})`), true);
+  await assertPaired(browser, background);
+});
+
 test("only the popup may ask the background to pair an origin", async () => {
   const browser = createFakeBrowser();
   browser.permissions.granted.add("https://store.example/*");
@@ -285,4 +301,70 @@ test("the popup may close once the background holds its request, and the origin 
   clock.tick();
   await settle();
   await assertPaired(browser, background);
+});
+
+test("after an update clears the content script registrations, each Pairing's host is registered and its open tabs run the script again", async () => {
+  const browser = createFakeBrowser();
+  browser.tabs.list = [
+    { id: 1, url: "http://nas.home.arpa:8000/games" },
+    { id: 2, url: "https://games.example.com/" },
+  ];
+  const evaluate = loadBackground(browser);
+  await grantAndPair(evaluate, "http://nas.home.arpa:8000");
+  browser.scripting.registered.clear();
+  browser.scripting.injected.length = 0;
+
+  browser.runtime.onInstalled.dispatch({ reason: "update" });
+  await settle();
+
+  assert.deepEqual([...browser.scripting.registered.keys()], ["pairing:http://nas.home.arpa/*"]);
+  assert.deepEqual(browser.scripting.injected, [{ tabId: 1, files: ["browser-api.js", "protocol.js", "content.js"] }]);
+});
+
+test("after an update, a stored Pairing that the rules now refuse is not registered again", async () => {
+  const browser = createFakeBrowser();
+  await browser.storage.local.set({ pairings: ["http://games.example.com"] });
+  loadBackground(browser);
+
+  browser.runtime.onInstalled.dispatch({ reason: "update" });
+  await settle();
+
+  assert.equal(browser.scripting.registered.size, 0);
+});
+
+test("after an update, a Pairing whose host refuses the registration does not stop another Pairing's", async () => {
+  const browser = createFakeBrowser();
+  const evaluate = loadBackground(browser);
+  await grantAndPair(evaluate, "http://nas.home.arpa:8000");
+  await grantAndPair(evaluate, "https://games.example.com");
+  browser.scripting.registered.clear();
+  const register = browser.scripting.registerContentScripts.bind(browser.scripting);
+  browser.scripting.registerContentScripts = async (scripts) => {
+    if (scripts.some(({ id }) => id === "pairing:http://nas.home.arpa/*")) throw new Error("Missing host permission");
+    return register(scripts);
+  };
+
+  browser.runtime.onInstalled.dispatch({ reason: "update" });
+  await settle();
+
+  assert.deepEqual([...browser.scripting.registered.keys()], ["pairing:https://games.example.com/*"]);
+});
+
+test("after an update, two Pairings on one host share one registration, and the open tabs of both run the script again", async () => {
+  const browser = createFakeBrowser();
+  browser.tabs.list = [
+    { id: 1, url: "http://nas.home.arpa:8000/games" },
+    { id: 2, url: "http://nas.home.arpa:9000/" },
+  ];
+  const evaluate = loadBackground(browser);
+  await grantAndPair(evaluate, "http://nas.home.arpa:8000");
+  await grantAndPair(evaluate, "http://nas.home.arpa:9000");
+  browser.scripting.registered.clear();
+  browser.scripting.injected.length = 0;
+
+  browser.runtime.onInstalled.dispatch({ reason: "update" });
+  await settle();
+
+  assert.deepEqual([...browser.scripting.registered.keys()], ["pairing:http://nas.home.arpa/*"]);
+  assert.deepEqual(browser.scripting.injected.map(({ tabId }) => tabId).sort(), [1, 2]);
 });

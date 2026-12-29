@@ -27,13 +27,13 @@
   },
   "sync_completed_with_errors_body_fallback": "La sincronización de {{.Storefront}} terminó con algunos elementos fallidos.",
 
-  "sync_needs_review_title": "La sincronización necesita revisión",
+  "sync_needs_review_title": "Juegos sin emparejar",
   "sync_needs_review_body": {
-    "one": "La sincronización de {{.Storefront}} tiene {{.Count}} elemento pendiente de revisión.",
-    "many": "La sincronización de {{.Storefront}} tiene {{.Count}} de elementos pendientes de revisión.",
-    "other": "La sincronización de {{.Storefront}} tiene {{.Count}} elementos pendientes de revisión."
+    "one": "La sincronización de {{.Storefront}} no pudo emparejar {{.Count}} juego. Empareja u omite el juego en la página Sincronización.",
+    "many": "La sincronización de {{.Storefront}} no pudo emparejar {{.Count}} de juegos. Empareja u omite los juegos en la página Sincronización.",
+    "other": "La sincronización de {{.Storefront}} no pudo emparejar {{.Count}} juegos. Empareja u omite los juegos en la página Sincronización."
   },
-  "sync_needs_review_body_fallback": "La sincronización de {{.Storefront}} tiene elementos pendientes de revisión.",
+  "sync_needs_review_body_fallback": "La sincronización de {{.Storefront}} no pudo emparejar algunos juegos. Empareja u omite los juegos en la página Sincronización.",
 
   "sync_diff_title": "Cambios en la biblioteca de juegos",
   "sync_diff_title_storefront": "Cambios en la biblioteca de {{.Storefront}}",
@@ -57,6 +57,26 @@
   "export_failed_title": "Exportación fallida",
   "export_failed_body": "Tu exportación falló",
 
+  "word_seller": "el vendedor",
+  "wishlist_target_met_title": "Precio objetivo alcanzado",
+  "wishlist_target_met_body_fallback": "Un juego de tu lista de deseos alcanzó su precio objetivo.",
+  "wishlist_listing": "{{.Game}} en {{.Seller}}",
+  "wishlist_listing_priced": "{{.Game}} en {{.Seller}}: {{.Price}}",
+  "wishlist_listing_discounted": "{{.Game}} en {{.Seller}}: {{.Price}} ({{.Discount}} % de descuento)",
+  "wishlist_listing_free": "{{.Game}} en {{.Seller}}: gratis",
+  "wishlist_more": {
+    "one": "y {{.Count}} más en tu lista de deseos",
+    "many": "y {{.Count}} más en tu lista de deseos",
+    "other": "y {{.Count}} más en tu lista de deseos"
+  },
+  "wishlist_listing_gone_title": "Ya no está a la venta",
+  "wishlist_listing_gone_body": "Sustitúyelo o quítalo en la página del juego:",
+  "wishlist_listing_gone_body_fallback": "Un producto que sigues ya no está a la venta. Sustitúyelo o quítalo en la página del juego.",
+  "wishlist_seller_not_answering_title": "{{.Seller}} no responde",
+  "wishlist_seller_not_answering_body": "Nexorious no pudo comprobar tus precios en {{.Seller}}. Se te avisará cuando vuelva a responder.",
+  "wishlist_seller_answering_title": "{{.Seller}} vuelve a responder",
+  "wishlist_seller_answering_body": "Tus precios en {{.Seller}} se están comprobando de nuevo.",
+
   "backup_completed_title": "Copia de seguridad completada",
   "backup_completed_body": "Una copia de seguridad programada se completó correctamente.",
   "backup_failed_title": "Copia de seguridad fallida",
@@ -77,12 +97,15 @@
   "failure_storefront_credentials_rejected": "la tienda no aceptó el inicio de sesión guardado. Vuelve a conectar la tienda.",
   "failure_steam_library_incomplete": "Steam devolvió una biblioteca incompleta. Comprueba que los detalles de los juegos de tu perfil de Steam sean públicos y vuelve a intentarlo.",
   "failure_humble_site_changed": "Humble Bundle cambió su sitio web y Nexorious ya no puede leer tu biblioteca. La sincronización volverá a funcionar cuando se actualice Nexorious.",
+  "failure_nintendo_api_key_changed": "Nintendo cambió la forma de acceder a su lista de tarjetas de juego y Nexorious ya no puede leer tu biblioteca. La sincronización volverá a funcionar cuando se actualice Nexorious.",
   "failure_epic_rate_limited": "Epic Games Store siguió limitando las solicitudes de Nexorious mientras leía tu biblioteca, así que esta sincronización se detuvo. Su progreso se conserva: la próxima sincronización continúa donde se detuvo esta.",
+  "failure_epic_name_lookup_failed": "Nexorious no pudo resolver la dirección de un servidor de Epic Games Store, así que esta sincronización se detuvo. Es posible que tu servidor DNS no funcione o limite el número de consultas que responde. El progreso se conserva: la próxima sincronización continúa donde se detuvo esta.",
   "failure_empty_library_fetch": {
     "one": "la tienda devolvió una biblioteca vacía mientras se conoce {{.count}} juego, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
     "many": "la tienda devolvió una biblioteca vacía mientras se conocen {{.count}} de juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
     "other": "la tienda devolvió una biblioteca vacía mientras se conocen {{.count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala."
   },
+  "failure_seller_no_answer": "{{.seller}} no respondió.",
   "failure_external_game_removed": "el juego se eliminó mientras la sincronización estaba en curso.",
   "failure_game_removed": "el juego se eliminó mientras se actualizaban sus metadatos.",
   "failure_igdb_game_removed": "IGDB ya no incluye este juego, así que no se pudieron actualizar sus metadatos.",

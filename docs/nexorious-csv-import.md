@@ -12,7 +12,7 @@ lands).
 
 Every row carries the **`igdb_id`** column — Nexorious's IGDB-keyed `games.id`.
 Re-import uses it for a **direct id match**: the game is hydrated from IGDB by
-id, skipping title matching and the `pending_review` surface entirely (the #1022
+id, skipping title matching and the Unmatched (`pending_review`) surface entirely (the #1022
 path). As with every import, **IGDB must be configured** (hydration by id still
 calls the IGDB API) or the import is refused up front.
 
@@ -26,9 +26,9 @@ title, igdb_id, play_status, personal_rating, is_loved, hours_played, personal_n
 
 - **`title`** → game title (fallback only; matching is by id).
 - **`igdb_id`** → direct IGDB-id match (#1022).
-- **`play_status`** → one of the eight canonical values
+- **`play_status`** → one of the nine canonical values
   (`not_started`, `in_progress`, `completed`, `mastered`, `dominated`,
-  `shelved`, `dropped`, `replay`), round-tripped verbatim via an identity value
+  `shelved`, `dropped`, `not_interested`, `replay`), round-tripped verbatim via an identity value
   map. An empty or unrecognized value imports as `not_started`.
 - **`personal_rating`** → whole `1`–`5` (scale 5).
 - **`is_loved`** → `true`/`false`.

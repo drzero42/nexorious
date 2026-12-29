@@ -83,6 +83,14 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
     },
   },
+  // The service worker runs in a service worker global, served as is.
+  {
+    files: ['public/sw.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { self: 'readonly', URL: 'readonly' },
+    },
+  },
   // Test utilities are not production components
   {
     files: ['src/test/**/*.tsx', 'src/test/**/*.ts'],

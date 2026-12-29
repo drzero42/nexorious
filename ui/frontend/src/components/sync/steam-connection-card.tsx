@@ -3,10 +3,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Trans, useTranslation } from 'react-i18next';
 import { useConnectSteam } from '@/hooks';
-import { SyncStorefront } from '@/types';
+import { SyncStorefront, type StoreSignIn } from '@/types';
 import { ApiErrorException } from '@/api/client';
 import { i18n } from '@/i18n';
 import {
@@ -20,6 +21,7 @@ import {
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
+import { SteamStoreSignIn } from './steam-store-sign-in';
 
 const steamCredentialsSchema = z.object({
   // A SteamID64, a profile address or a custom URL name: the server reads
@@ -53,7 +55,17 @@ function fieldOf(err: unknown): (typeof FIELD_ERRORS)[keyof typeof FIELD_ERRORS]
   return FIELD_ERRORS[err.code as keyof typeof FIELD_ERRORS];
 }
 
-export function SteamConnectionCard({ state, connected, account }: ConnectionCardProps) {
+interface SteamConnectionCardProps extends ConnectionCardProps {
+  /** The optional store sign-in's state; undefined when none is stored. */
+  storeSignIn?: StoreSignIn;
+}
+
+export function SteamConnectionCard({
+  state,
+  connected,
+  account,
+  storeSignIn,
+}: SteamConnectionCardProps) {
   const { t } = useTranslation('sync');
   const {
     name: service,
@@ -61,7 +73,9 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.STEAM);
-  const { status, showForm, signInError } = state;
+  const { status, signInError } = state;
+  // A refused store sign-in is asked for in its own section: the key still works.
+  const showForm = state.showForm && storeSignIn !== 'refused';
 
   const {
     register,
@@ -112,6 +126,7 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {disconnectButton}
+            <SteamStoreSignIn storeSignIn={storeSignIn} />
           </div>
         ) : (
           <div className="space-y-4">
@@ -160,9 +175,9 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
 
               <div className="space-y-2">
                 <Label htmlFor="webApiKey">{t('cards.steam.apiKey')}</Label>
-                <Input
+                <PasswordInput
                   id="webApiKey"
-                  type="password"
+                  variant="secret"
                   placeholder={API_KEY_MASK}
                   {...webApiKeyField}
                   disabled={isConnecting}

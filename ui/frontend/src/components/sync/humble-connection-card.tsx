@@ -19,6 +19,7 @@ import {
   HandoffControls,
   helpMarkup,
   UnavailableNotice,
+  UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -104,6 +105,7 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
                 description={t('cards.humble.pasteFresh')}
               />
             )}
+            {status === 'notConnected' && <UnofficialConnectionNote service={service} />}
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isConnecting} />

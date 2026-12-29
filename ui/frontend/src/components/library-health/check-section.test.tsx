@@ -157,4 +157,43 @@ describe('CheckSection', () => {
     await user.click(await screen.findByRole('button', { name: /cancel/i }));
     expect(mutateAsync).not.toHaveBeenCalled();
   });
+
+  it("lists a check of storefront entries with the store's game and no Apply to all", async () => {
+    const hooks = vi.mocked(await import('@/hooks'));
+    hooks.useSmellItems.mockReturnValue({
+      data: {
+        items: [
+          {
+            user_game_id: 'ug-1',
+            game_id: 1,
+            title: 'GRID (2019)',
+            external_game_id: 'eg-1',
+            storefront: 'steam',
+            storefront_name: 'Steam',
+            external_title: 'GRID',
+            store_igdb_id: 2,
+            store_igdb_title: 'GRID (2008)',
+          },
+        ],
+        total: 1,
+        page: 1,
+        per_page: 25,
+        pages: 1,
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof hooks.useSmellItems>);
+    renderInAccordion({
+      id: 'store-disagrees-with-match',
+      title: 'Matched to another game than its store',
+      description: 'd',
+      tier: 'inconsistency',
+      auto_fixable: false,
+      per_storefront_entry: true,
+      count: 1,
+    });
+    await userEvent.click(screen.getByRole('button', { name: /matched to another game/i }));
+    expect(screen.getByRole('button', { name: /use the store's game/i })).toBeInTheDocument();
+    expect(screen.getByText(/the store says GRID \(2008\)/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /apply to all/i })).not.toBeInTheDocument();
+  });
 });

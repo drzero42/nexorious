@@ -108,7 +108,7 @@ func (e *Editions) Match(ctx context.Context, req MatchRequest) (map[string]Libr
 		return nil, err
 	}
 	if _, err := e.tx.NewRaw(
-		`UPDATE external_games SET resolved_igdb_id = ?, is_skipped = false, updated_at = now() WHERE id IN (?)`,
+		`UPDATE external_games SET resolved_igdb_id = ?, is_skipped = false, failed_at = NULL, updated_at = now() WHERE id IN (?)`,
 		req.IGDBID, bun.List(changed),
 	).Exec(ctx); err != nil {
 		return nil, fmt.Errorf("set match: %w", err)
@@ -125,21 +125,22 @@ func (e *Editions) Skip(ctx context.Context, onlyThis bool) error {
 		return err
 	}
 	if _, err := e.tx.NewRaw(
-		`UPDATE external_games SET is_skipped = true, updated_at = now() WHERE id IN (?)`, bun.List(changed),
+		`UPDATE external_games SET is_skipped = true, failed_at = NULL, updated_at = now() WHERE id IN (?)`, bun.List(changed),
 	).Exec(ctx); err != nil {
 		return fmt.Errorf("skip: %w", err)
 	}
 	return nil
 }
 
-// Unskip clears the skip on the changed games and, when the set is matched,
+// Unskip clears the skip on the changed games, so the sync no longer skips
+// them by their name (AutoSkip), and, when the set is matched,
 // writes them to the library. It returns the match it wrote, nil for an
 // unmatched set: that one shows as unmatched until the user or the next sync
 // matches it.
 func (e *Editions) Unskip(ctx context.Context, onlyThis bool) (*int32, error) {
 	changed := e.Changed(onlyThis)
 	if _, err := e.tx.NewRaw(
-		`UPDATE external_games SET is_skipped = false, updated_at = now() WHERE id IN (?)`, bun.List(changed),
+		`UPDATE external_games SET is_skipped = false, skip_cleared = true, failed_at = NULL, updated_at = now() WHERE id IN (?)`, bun.List(changed),
 	).Exec(ctx); err != nil {
 		return nil, fmt.Errorf("unskip: %w", err)
 	}

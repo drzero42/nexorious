@@ -24,9 +24,13 @@ on:
 permissions:
   contents: read
 
+# Runs for one PR take turns instead of cancelling each other: release-please
+# force-pushes and rewrites the description within a second, and a cancelled
+# run leaves a cancelled check on the PR's head. A repeated run applies the same
+# labels.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   label:

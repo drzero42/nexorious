@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -41,12 +43,36 @@ var storefrontCreds = map[string][]storefrontCredField{
 	"humble-bundle": {
 		{bodyKey: "session_cookie", flagName: "session-cookie", label: "Humble session cookie", secret: true},
 	},
-	// amazon-games is two steps: without --attempt-id, connect first starts a
-	// sign-in (startAmazonGamesLogin) and fills it in.
+	// amazon-games, itch-io and nintendo-eshop are two steps: without --attempt-id, connect
+	// first starts a sign-in (startSignIn) and fills it in.
 	"amazon-games": {
 		{bodyKey: "attempt_id", flagName: "attempt-id", label: "Sign-in attempt id", secret: false},
 		{bodyKey: "redirect_url", flagName: "redirect-url", label: "Address Amazon took you to", secret: false},
 	},
+	"itch-io": {
+		{bodyKey: "attempt_id", flagName: "attempt-id", label: "Sign-in attempt id", secret: false},
+		{bodyKey: "auth_code", flagName: "auth-code", label: "Code itch.io showed you", secret: true},
+	},
+	"nintendo-eshop": {
+		{bodyKey: "attempt_id", flagName: "attempt-id", label: "Sign-in attempt id", secret: false},
+		{bodyKey: "link", flagName: "link", label: "Link of the \"Select this person\" button", secret: true},
+	},
+}
+
+// twoStepSignIn is how connect starts a two-step sign-in: the flag the
+// second step reads, what to tell the user to do at the address, and how
+// long the attempt lasts.
+type twoStepSignIn struct {
+	name      string // the store, for messages
+	finish    string // the flag holding what the user brings back
+	what      string // placeholder for it in the printed command
+	afterOpen string // what to do at the address
+}
+
+var twoStepSignIns = map[string]twoStepSignIn{
+	"amazon-games":   {name: "Amazon", finish: "redirect-url", what: "<address>", afterOpen: "sign in to Amazon, then copy the address of the page you land on"},
+	"itch-io":        {name: "itch.io", finish: "auth-code", what: "<code>", afterOpen: "approve Nexorious on itch.io, then copy the code it shows"},
+	"nintendo-eshop": {name: "Nintendo", finish: "link", what: "<link>", afterOpen: "sign in to Nintendo, then right-click the \"Select this person\" button and copy its link"},
 }
 
 func newSyncCmd() *cobra.Command {
@@ -70,7 +96,15 @@ Flag reference by storefront:
   gog                --auth-code
   humble-bundle      --session-cookie
   amazon-games       --redirect-url (and --attempt-id from an earlier run);
-                     without --attempt-id it prints the Amazon sign-in address first`,
+                     without --attempt-id it prints the Amazon sign-in address first
+  itch-io            --auth-code (and --attempt-id from an earlier run);
+                     without --attempt-id it prints the itch.io address first
+  nintendo-eshop     --link (and --attempt-id from an earlier run);
+                     without --attempt-id it prints the Nintendo address first
+  microsoft-store    no flags: it prints a code to enter at microsoft.com/link
+                     and waits for you to enter it; off a terminal it prints
+                     the command that finishes the sign-in instead
+                     (--attempt-id)`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
@@ -83,13 +117,17 @@ Flag reference by storefront:
 				return err
 			}
 
+			if sf == microsoftStore {
+				return connectMicrosoftStore(cmd, c, p.Key)
+			}
+
 			fields, ok := storefrontCreds[sf]
 			if !ok {
 				return fmt.Errorf("no credential fields defined for storefront %q", sf)
 			}
 
-			if sf == "amazon-games" {
-				done, err := startAmazonGamesLogin(cmd, c, p.Key)
+			if two, ok := twoStepSignIns[sf]; ok {
+				done, err := startSignIn(cmd, c, p.Key, sf, two)
 				if err != nil || done {
 					return err
 				}
@@ -120,57 +158,115 @@ Flag reference by storefront:
 			if err != nil {
 				return fmt.Errorf("connect failed: %w", err)
 			}
-			// An older server answers a refused Steam sign-in with 200 and no
-			// connected field, so only connected: true means connected.
-			if !conn.Connected {
-				return errors.New("connect failed: the server did not report the storefront as connected")
-			}
-			if conn.Account != "" {
-				fmt.Fprintf(out, "connected %s as %s\n", sf, conn.Account)
-				return nil
-			}
-			fmt.Fprintf(out, "connected %s\n", sf)
-			return nil
+			return reportConnected(out, sf, conn)
 		},
 	}
 	f := cmd.Flags()
 	f.String("steam-id", "", "Steam profile address, custom URL name or SteamID64 (steam only)")
 	f.String("api-key", "", "Steam Web API key (steam only)")
 	f.String("npsso", "", "PSN npsso token (playstation-store only)")
-	f.String("auth-code", "", "Auth code (epic-games-store, gog)")
+	f.String("auth-code", "", "Auth code (epic-games-store, gog, itch-io)")
 	f.String("session-cookie", "", "Session cookie (humble-bundle only)")
-	f.String("attempt-id", "", "Sign-in attempt id from an earlier run (amazon-games only)")
+	f.String("attempt-id", "", "Sign-in attempt id from an earlier run (amazon-games, itch-io, microsoft-store, nintendo-eshop)")
 	f.String("redirect-url", "", "Address Amazon took you to after signing in (amazon-games only)")
+	f.String("link", "", "Link of Nintendo's \"Select this person\" button (nintendo-eshop only)")
 	return cmd
 }
 
-// startAmazonGamesLogin starts an Amazon sign-in unless --attempt-id names one,
+// reportConnected prints the outcome of a connect. An older server answers a
+// refused Steam sign-in with 200 and no connected field, so only connected:
+// true means connected.
+func reportConnected(out io.Writer, sf string, conn cliclient.Connection) error {
+	if !conn.Connected {
+		return errors.New("connect failed: the server did not report the storefront as connected")
+	}
+	if conn.Account != "" {
+		fmt.Fprintf(out, "connected %s as %s\n", sf, conn.Account)
+		return nil
+	}
+	fmt.Fprintf(out, "connected %s\n", sf)
+	return nil
+}
+
+const microsoftStore = "microsoft-store"
+
+// microsoftStorePoll turns the server's polling interval, in seconds, into
+// the wait between two tries.
+func microsoftStorePoll(seconds int) time.Duration {
+	if seconds <= 0 {
+		seconds = 5
+	}
+	return time.Duration(seconds) * time.Second
+}
+
+// connectMicrosoftStore signs in to the Microsoft Store: the user enters a
+// code on Microsoft's site, with nothing to bring back. On a terminal it
+// waits for them; off one it prints the command that finishes the sign-in,
+// which --attempt-id runs.
+func connectMicrosoftStore(cmd *cobra.Command, c *cliclient.Client, key string) error {
+	out := cmd.OutOrStdout()
+	attempt, _ := cmd.Flags().GetString("attempt-id") //nolint:errcheck // absent flag yields ""
+	if attempt != "" {
+		conn, pending, err := c.ConnectMicrosoftStore(cmd.Context(), key, attempt)
+		if err != nil {
+			return fmt.Errorf("connect failed: %w", err)
+		}
+		if pending {
+			return errors.New("connect failed: the code has not been entered yet; enter it, then run this again")
+		}
+		return reportConnected(out, microsoftStore, conn)
+	}
+	login, err := c.StartMicrosoftStoreSignIn(cmd.Context(), key)
+	if err != nil {
+		return fmt.Errorf("start Microsoft sign-in failed: %w", err)
+	}
+	minutes := login.ExpiresIn / 60
+	fmt.Fprintf(out, "Open %s and enter this code within %d minutes:\n\n  %s\n\n", login.VerificationURI, minutes, login.UserCode)
+	if !interactive(cmd) {
+		fmt.Fprintf(out, "Then run:\n  nexctl%s sync connect %s --attempt-id %s\n", profileFlag(cmd), microsoftStore, login.AttemptID)
+		return nil
+	}
+	fmt.Fprintln(out, "Waiting for you to enter the code...")
+	conn, err := clientops.WaitForMicrosoftStore(cmd.Context(), c, key, login.AttemptID, microsoftStorePoll(login.Interval))
+	if err != nil {
+		return fmt.Errorf("connect failed: %w", err)
+	}
+	return reportConnected(out, microsoftStore, conn)
+}
+
+// profileFlag is the --profile flag to repeat in a printed command. A
+// sign-in attempt is encrypted with the key of the server this profile
+// points at, so the command that finishes it must name the same profile.
+func profileFlag(cmd *cobra.Command) string {
+	name, _ := cmd.Flags().GetString("profile") //nolint:errcheck // absent flag yields ""
+	if name == "" {
+		return ""
+	}
+	return " --profile '" + strings.ReplaceAll(name, "'", `'\''`) + "'"
+}
+
+// startSignIn starts a two-step sign-in unless --attempt-id names one,
 // prints the address to open, and sets --attempt-id for the field loop, which
-// then prompts for the address. Off a TTY there is nothing to read the address
-// from, so it prints the command that finishes the sign-in and reports done.
-func startAmazonGamesLogin(cmd *cobra.Command, c *cliclient.Client, key string) (done bool, err error) {
+// then prompts for what the user brings back. Off a TTY there is nothing to
+// read it from, so it prints the command that finishes the sign-in and
+// reports done.
+func startSignIn(cmd *cobra.Command, c *cliclient.Client, key, sf string, two twoStepSignIn) (done bool, err error) {
 	out := cmd.OutOrStdout()
 	attempt, _ := cmd.Flags().GetString("attempt-id") //nolint:errcheck // absent flag yields ""
 	if attempt != "" {
 		return false, nil
 	}
-	if redirect, _ := cmd.Flags().GetString("redirect-url"); redirect != "" { //nolint:errcheck // absent flag yields ""
-		// An address only finishes the attempt it was signed in for.
-		return false, errors.New("--redirect-url needs the --attempt-id printed with its sign-in address; run without --redirect-url to start one")
+	if v, _ := cmd.Flags().GetString(two.finish); v != "" { //nolint:errcheck // absent flag yields ""
+		// What the user brings back only finishes the attempt it was made for.
+		return false, fmt.Errorf("--%s needs the --attempt-id printed with its sign-in address; run without --%s to start one", two.finish, two.finish)
 	}
-	login, err := c.StartAmazonGamesLogin(cmd.Context(), key)
+	login, err := c.StartSignIn(cmd.Context(), key, sf)
 	if err != nil {
-		return false, fmt.Errorf("start Amazon sign-in failed: %w", err)
+		return false, fmt.Errorf("start %s sign-in failed: %w", two.name, err)
 	}
-	fmt.Fprintf(out, "Open this address, sign in to Amazon, then copy the address of the page you land on:\n\n  %s\n\n", login.LoginURL)
+	fmt.Fprintf(out, "Open this address, %s:\n\n  %s\n\n", two.afterOpen, login.LoginURL)
 	if !interactive(cmd) {
-		// The attempt is encrypted with the key of the server this profile
-		// points at, so the finish command must name the same profile.
-		profile := ""
-		if name, _ := cmd.Flags().GetString("profile"); name != "" { //nolint:errcheck // absent flag yields ""
-			profile = " --profile '" + strings.ReplaceAll(name, "'", `'\''`) + "'"
-		}
-		fmt.Fprintf(out, "Then, within 15 minutes, run:\n  nexctl%s sync connect amazon-games --attempt-id %s --redirect-url '<address>'\n", profile, login.AttemptID)
+		fmt.Fprintf(out, "Then, within 15 minutes, run:\n  nexctl%s sync connect %s --attempt-id %s --%s '%s'\n", profileFlag(cmd), sf, login.AttemptID, two.finish, two.what)
 		return true, nil
 	}
 	return false, cmd.Flags().Set("attempt-id", login.AttemptID)
@@ -475,9 +571,8 @@ func newSyncResolveCmd() *cobra.Command {
 		Short: "Manually match an external game to an IGDB id",
 		Long: `Manually match an external game to an IGDB id.
 
-Works on any game in the storefront's list: one in Pending review, an
-unmatched one (for example after unskipping it), or a matched one whose
-match is wrong. The game and its other editions are written to the library
+Works on any game in the storefront's list: an Unmatched one, or a matched
+one whose match is wrong. The game and its other editions are written to the library
 at once. The server refuses while a sync is still working on the game;
 run it again once the sync is done.
 
@@ -606,8 +701,12 @@ func newSyncRetryCmd() *cobra.Command {
 func newSyncReviewCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "review <storefront>",
-		Short: "Interactively review external games that need attention",
-		Args:  cobra.ExactArgs(1),
+		Short: "Interactively match or skip a storefront's Unmatched games",
+		Long: `Walk through a storefront's Unmatched games: find each one's IGDB match
+or skip it. A game is Unmatched when no sync could match it, when you
+unskipped it before it was ever matched, or when a sync stopped before it
+reached it. The next sync tries to match them again.`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !interactive(cmd) {
 				return fmt.Errorf("review is interactive; use 'sync resolve'/'sync skip' off a terminal")
@@ -626,14 +725,12 @@ func newSyncReviewCmd() *cobra.Command {
 				return fmt.Errorf("list external games failed: %w", err)
 			}
 			var pending []reviewItem
-			for _, eg := range all {
-				if eg.SyncStatus == "needs_review" {
-					it := reviewItem{id: eg.ID, title: eg.Title}
-					if eg.StoreURL != nil {
-						it.detail = *eg.StoreURL
-					}
-					pending = append(pending, it)
+			for _, eg := range clientops.Unmatched(all) {
+				it := reviewItem{id: eg.ID, title: eg.Title}
+				if eg.StoreURL != nil {
+					it.detail = *eg.StoreURL
 				}
+				pending = append(pending, it)
 			}
 			if len(pending) == 0 {
 				fmt.Fprintln(out, "Nothing to review.")

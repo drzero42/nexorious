@@ -17,6 +17,7 @@ const (
 
 	defaultTokenBase = "https://auth.gog.com" //nolint:gosec // public GOG endpoint URL, not a credential
 	defaultEmbedBase = "https://embed.gog.com"
+	defaultAPIBase   = "https://api.gog.com"
 )
 
 // TokenResponse holds the tokens and account identity returned by GOG auth.

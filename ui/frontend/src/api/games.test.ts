@@ -5,6 +5,8 @@ import { PlayStatus, OwnershipStatus, type GameId } from '@/types';
 import {
   getUserGames,
   getUserGame,
+  getUserGameDlc,
+  getIGDBDlc,
   getUserGameIds,
   createUserGame,
   updateUserGame,
@@ -186,6 +188,33 @@ describe('games.ts', () => {
       });
     });
 
+    it('passes the achievement facets under their API names, zero included', async () => {
+      let query = '';
+      server.use(
+        http.get(`${API_URL}/user-games`, ({ request }) => {
+          query = new URL(request.url).search;
+          return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 25, pages: 0 });
+        }),
+      );
+
+      await getUserGames({
+        achievements: {
+          has_achievements: true,
+          achievements_missing_min: 0,
+          achievements_missing_max: 5,
+          achievement_pct_min: 0.5,
+          achievement_pct_max: 100,
+        },
+      });
+
+      const params = new URLSearchParams(query);
+      expect(params.get('has_achievements')).toBe('true');
+      expect(params.get('achievements_missing_min')).toBe('0');
+      expect(params.get('achievements_missing_max')).toBe('5');
+      expect(params.get('achievement_pct_min')).toBe('0.5');
+      expect(params.get('achievement_pct_max')).toBe('100');
+    });
+
     it.each([
       ['platform', 'platform', ['windows', 'playstation_5']],
       ['storefront', 'storefront', ['steam', 'epic-games-store']],
@@ -210,6 +239,31 @@ describe('games.ts', () => {
       const result = await getUserGames({ [optionKey]: values });
       expect(result).toBeDefined();
       expect(result.items).toEqual([]);
+    });
+
+    it('sends the pool facet as in_pool ids and no_pool', async () => {
+      server.use(
+        http.get(`${API_URL}/user-games`, ({ request }) => {
+          const url = new URL(request.url);
+          expect(url.searchParams.getAll('in_pool')).toEqual(['pool-1', 'pool-2']);
+          expect(url.searchParams.get('no_pool')).toBe('true');
+          return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 20, pages: 0 });
+        }),
+      );
+
+      await getUserGames({ inPool: ['pool-1', 'pool-2'], noPool: true });
+    });
+
+    it('sends the games vs. DLC facet as kind', async () => {
+      server.use(
+        http.get(`${API_URL}/user-games`, ({ request }) => {
+          const url = new URL(request.url);
+          expect(url.searchParams.get('kind')).toBe('dlc');
+          return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 20, pages: 0 });
+        }),
+      );
+
+      await getUserGames({ kind: 'dlc' });
     });
 
     it('handles single platform as string', async () => {
@@ -288,6 +342,40 @@ describe('games.ts', () => {
         search: 'zelda',
       });
       expect(result).toBeDefined();
+    });
+  });
+
+  describe('getUserGameDlc', () => {
+    it("fetches a user game's DLC and parent", async () => {
+      server.use(
+        http.get(`${API_URL}/user-games/ug-1/dlc`, () =>
+          HttpResponse.json({ parent: null, dlc: [], has_dlc: false, igdb_configured: true }),
+        ),
+      );
+
+      await expect(getUserGameDlc('ug-1')).resolves.toEqual({
+        parent: null,
+        dlc: [],
+        has_dlc: false,
+        igdb_configured: true,
+      });
+    });
+  });
+
+  describe('getIGDBDlc', () => {
+    it("lists a game's DLC on IGDB", async () => {
+      server.use(
+        http.get(`${API_URL}/games/igdb/122133/dlc`, () =>
+          HttpResponse.json({
+            games: [{ igdb_id: 235574, title: 'Live & Spooky', user_game_id: null }],
+            total: 1,
+          }),
+        ),
+      );
+
+      await expect(getIGDBDlc(122133)).resolves.toEqual([
+        { igdb_id: 235574, title: 'Live & Spooky', user_game_id: null },
+      ]);
     });
   });
 
@@ -688,57 +776,41 @@ describe('games.ts', () => {
   });
 
   describe('bulkUpdateUserGames', () => {
-    it('bulk updates multiple games', async () => {
+    it('sends the ids and the play status, and returns how many were updated', async () => {
+      let body: unknown;
       server.use(
         http.put(`${API_URL}/user-games/bulk-update`, async ({ request }) => {
-          const body = (await request.json()) as {
-            user_game_ids: string[];
-            play_status?: string;
-            is_loved?: boolean;
-          };
-          expect(body.user_game_ids).toEqual(['game-1', 'game-2', 'game-3']);
-          expect(body.play_status).toBe(PlayStatus.COMPLETED);
-          expect(body.is_loved).toBe(true);
-
-          return HttpResponse.json({
-            message: 'Successfully updated 3 games',
-            updated_count: 3,
-            failed_count: 0,
-          });
+          body = await request.json();
+          return HttpResponse.json({ updated: 3 });
         }),
       );
 
       const result = await bulkUpdateUserGames(['game-1', 'game-2', 'game-3'], {
         playStatus: PlayStatus.COMPLETED,
-        isLoved: true,
       });
 
-      expect(result.message).toBe('Successfully updated 3 games');
-      expect(result.updatedCount).toBe(3);
-      expect(result.failedCount).toBe(0);
+      expect(body).toEqual({
+        ids: ['game-1', 'game-2', 'game-3'],
+        updates: { play_status: 'completed' },
+      });
+      expect(result).toEqual({ updated: 3 });
     });
   });
 
   describe('bulkDeleteUserGames', () => {
-    it('bulk deletes multiple games', async () => {
+    it('sends the ids and returns how many were deleted', async () => {
+      let body: unknown;
       server.use(
         http.delete(`${API_URL}/user-games/bulk-delete`, async ({ request }) => {
-          const body = (await request.json()) as { user_game_ids: string[] };
-          expect(body.user_game_ids).toEqual(['game-1', 'game-2']);
-
-          return HttpResponse.json({
-            message: 'Successfully deleted 2 games',
-            deleted_count: 2,
-            failed_count: 0,
-          });
+          body = await request.json();
+          return HttpResponse.json({ deleted: 2 });
         }),
       );
 
       const result = await bulkDeleteUserGames(['game-1', 'game-2']);
 
-      expect(result.message).toBe('Successfully deleted 2 games');
-      expect(result.deletedCount).toBe(2);
-      expect(result.failedCount).toBe(0);
+      expect(body).toEqual({ ids: ['game-1', 'game-2'] });
+      expect(result).toEqual({ deleted: 2 });
     });
   });
 
@@ -863,6 +935,20 @@ describe('games.ts', () => {
       });
 
       expect(result.platform).toBe('playstation-5');
+    });
+
+    it('sends only what changes, so the hours and availability stay as they are', async () => {
+      let body: unknown;
+      server.use(
+        http.put(`${API_URL}/user-games/user-game-123/platforms/ugp-1`, async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json(mockUserGamePlatformApi);
+        }),
+      );
+
+      await updatePlatformAssociation('user-game-123', 'ugp-1', { acquiredDate: '' });
+
+      expect(body).toEqual({ acquired_date: '' });
     });
   });
 

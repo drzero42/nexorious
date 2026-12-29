@@ -146,7 +146,9 @@ var statusSynonyms = map[string]enum.PlayStatus{
 	"notstarted": enum.PlayStatusNotStarted, "backlog": enum.PlayStatusNotStarted, "unplayed": enum.PlayStatusNotStarted,
 	"neverplayed": enum.PlayStatusNotStarted, "tobeplayed": enum.PlayStatusNotStarted, "tbp": enum.PlayStatusNotStarted, "wishlist": enum.PlayStatusNotStarted, // wishlisted = unplayed here; is_wishlisted flag handled separately
 	"dropped": enum.PlayStatusDropped, "abandoned": enum.PlayStatusDropped, "quit": enum.PlayStatusDropped, "gaveup": enum.PlayStatusDropped,
-	"shelved": enum.PlayStatusShelved, "onhold": enum.PlayStatusShelved, "hold": enum.PlayStatusShelved, "paused": enum.PlayStatusShelved, "suspended": enum.PlayStatusShelved,
+	"notinterested": enum.PlayStatusNotInterested, "wontplay": enum.PlayStatusNotInterested, "willnotplay": enum.PlayStatusNotInterested,
+	"uninterested": enum.PlayStatusNotInterested,
+	"shelved":      enum.PlayStatusShelved, "onhold": enum.PlayStatusShelved, "hold": enum.PlayStatusShelved, "paused": enum.PlayStatusShelved, "suspended": enum.PlayStatusShelved,
 	"mastered": enum.PlayStatusMastered, "platinum": enum.PlayStatusMastered, "perfected": enum.PlayStatusMastered,
 	"dominated": enum.PlayStatusDominated,
 	"replay":    enum.PlayStatusReplay, "replaying": enum.PlayStatusReplay, "revisiting": enum.PlayStatusReplay,

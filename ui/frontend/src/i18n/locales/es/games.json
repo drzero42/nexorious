@@ -6,6 +6,9 @@
       "withLead": "{{lead}} — Biblioteca | Nexorious",
       "loved": "Favoritos",
       "notLoved": "No favoritos",
+      "gamesAndDlc": "Juegos y DLC",
+      "dlcOnly": "Solo DLC",
+      "onePerGame": "Cada juego una vez",
       "more_one": "{{list}}, +{{count}} más",
       "more_many": "{{list}}, +{{count}} más",
       "more_other": "{{list}}, +{{count}} más",
@@ -21,9 +24,23 @@
   "card": {
     "coverAlt": "Portada del juego",
     "wishlisted": "En la lista de deseos",
+    "dlc": "DLC",
+    "expansion": "Expansión",
+    "versionsOwned_one": "Tienes {{count}} versión de este juego",
+    "versionsOwned_many": "Tienes {{count}} versiones de este juego",
+    "versionsOwned_other": "Tienes {{count}} versiones de este juego",
     "select": "Seleccionar {{title}}",
     "favouriteName": "{{title}}, favorito",
-    "notRated": "Sin valorar"
+    "notRated": "Sin valorar",
+    "pools": {
+      "label_one": "En {{count}} grupo",
+      "label_many": "En {{count}} grupos",
+      "label_other": "En {{count}} grupos",
+      "heading": "Grupos",
+      "playNext": "Jugar a continuación",
+      "queuePlace": "Cola n.º {{place}}",
+      "candidate": "Candidato"
+    }
   },
   "grid": {
     "empty": "No se encontraron juegos",
@@ -39,12 +56,20 @@
       "status": "Estado",
       "platforms": "Plataforma(s)",
       "hours": "Horas",
+      "achievements": "Logros",
       "timeToBeat": "Tiempo para completarlo",
       "rating": "Valoración",
       "igdb": "IGDB"
     }
   },
   "ttb": "{{main}} / {{extra}} / {{completionist}}",
+  "achievementProgress": {
+    "label": "Progreso de logros",
+    "count_one": "{{unlocked}} de {{count}} logro",
+    "count_many": "{{unlocked}} de {{count}} logros",
+    "count_other": "{{unlocked}} de {{count}} logros",
+    "percent": "{{percent}} %"
+  },
   "pagination": {
     "perPage": "Por página"
   },
@@ -63,12 +88,14 @@
     "selected_many": "{{count}} juegos seleccionados",
     "selected_other": "{{count}} juegos seleccionados",
     "changeStatus": "Cambiar estado",
+    "changeStatusFailed": "No se pudo cambiar el estado de los juegos",
     "addToPool": "Añadir al grupo",
     "poolFallback": "grupo",
     "addedToPool_one": "Se añadió {{count}} juego a {{pool}}",
     "addedToPool_many": "Se añadieron {{count}} juegos a {{pool}}",
     "addedToPool_other": "Se añadieron {{count}} juegos a {{pool}}",
     "addToPoolFailed": "No se pudieron añadir los juegos al grupo",
+    "removeFailed": "No se pudieron eliminar los juegos",
     "removeTitle": "¿Quitar de la colección?",
     "removeDescription_one": "¿Seguro que quieres quitar {{count}} juego de tu colección? Esta acción no se puede deshacer.",
     "removeDescription_many": "¿Seguro que quieres quitar {{count}} juegos de tu colección? Esta acción no se puede deshacer.",
@@ -91,6 +118,13 @@
     "allGames": "Todos los juegos",
     "lovedOnly": "Solo favoritos",
     "notLoved": "No favoritos",
+    "kindPlaceholder": "Juegos y DLC",
+    "gamesAndDlc": "Juegos y DLC",
+    "gamesOnly": "Solo juegos",
+    "dlcOnly": "Solo DLC",
+    "onePerGame": "Mostrar cada juego una vez",
+    "onePerGameChip": "Cada juego una vez",
+    "onePerGameHint": "Las versiones de un mismo juego, como una edición Game of the Year, aparecen como una sola entrada.",
     "platforms": "Plataformas",
     "storefronts": "Tiendas",
     "genres": "Géneros",
@@ -98,12 +132,38 @@
     "themes": "Temáticas",
     "perspectives": "Perspectivas",
     "tags": "Etiquetas",
+    "pools": "Grupos",
+    "notInAnyPool": "En ningún grupo",
     "gridView": "Vista de cuadrícula",
     "listView": "Vista de lista",
     "button": "Filtros",
     "buttonCount": "Filtros ({{count}})",
     "removeChip": "Quitar filtro: {{name}}",
-    "clearAll": "Borrar todo"
+    "clearAll": "Borrar todo",
+    "achievements": {
+      "title": "Logros",
+      "hasData": "Juegos con logros",
+      "presets": "Atajos",
+      "preset": {
+        "complete": "100%",
+        "almostThere": "Casi completo",
+        "barelyStarted": "Apenas empezado"
+      },
+      "missingMin": "Pendientes, al menos",
+      "missingMax": "Pendientes, como mucho",
+      "pctMin": "% desbloqueado, al menos",
+      "pctMax": "% desbloqueado, como mucho",
+      "invalid": "Los logros pendientes son números enteros desde 0, los porcentajes van de 0 a 100, y cada \"al menos\" no puede superar su \"como mucho\".",
+      "chip": "Logros: {{range}}",
+      "chipHasData": "Juegos con logros",
+      "rangeMissing": "{{min}}–{{max}} pendientes",
+      "rangeMissingMin": "{{min}}+ pendientes",
+      "rangeMissingMax": "≤ {{max}} pendientes",
+      "rangePct": "{{min}}–{{max}} %",
+      "rangePctMin": "≥ {{min}} %",
+      "rangePctMax": "≤ {{max}} %",
+      "notApplied": "{{label}} (sin aplicar)"
+    }
   },
   "igdbSearch": {
     "coverAlt": "Portada de {{title}}",
@@ -115,8 +175,19 @@
     "hint": "Busca por título o ID de IGDB",
     "searching": "Buscando en IGDB...",
     "minChars": "Escribe al menos 3 caracteres para buscar",
-    "noResults": "No se encontraron juegos para \"{{query}}\"",
+    "noResults": {
+      "games": "No se encontraron juegos para \"{{query}}\"",
+      "dlc": "No se encontraron DLC para \"{{query}}\"",
+      "all": "No se encontró nada para \"{{query}}\""
+    },
     "tryDifferent": "Prueba con otro término de búsqueda",
+    "showAllResults": "Mostrar todos los resultados",
+    "showLabel": "Mostrar",
+    "show": {
+      "games": "Juegos",
+      "dlc": "DLC",
+      "all": "Todo"
+    },
     "found_one": "Se encontró {{count}} juego",
     "found_many": "Se encontraron {{count}} juegos",
     "found_other": "Se encontraron {{count}} juegos",
@@ -158,6 +229,23 @@
     "averageHoursPerGame": "Media de horas por juego",
     "averageCompletionTime": "Tiempo medio para completar",
     "currentlyPlaying": "Jugando ahora",
+    "figures": "Cifras",
+    "allHidden": "Todas las secciones están ocultas.",
+    "allHiddenHint": "Usa Personalizar para mostrar alguna.",
+    "customize": {
+      "button": "Personalizar",
+      "title": "Personalizar el panel",
+      "help": "Arrastra las secciones para ordenarlas y desmarca las que no quieras ver.",
+      "move": "Mover {{section}}",
+      "reset": "Restablecer valores predeterminados",
+      "saveFailed": "No se pudo guardar el cambio. Inténtalo de nuevo."
+    },
+    "showAll": "Ver todos ({{total}})",
+    "shelf": {
+      "almost_there": "Casi completo",
+      "achievements_complete": "100 % de logros",
+      "loved": "Favoritos"
+    },
     "pageTitle": "Panel | Nexorious",
     "title": "Panel",
     "subtitle": "Tus estadísticas y datos de juego",
@@ -192,7 +280,8 @@
     "count_other": "{{count}} juegos",
     "addGame": "Añadir juego",
     "empty": "Tu lista de deseos está vacía.",
-    "emptyHint": "Añade los juegos que quieras desde la <link>página Añadir juego</link>."
+    "emptyHint": "Añade los juegos que quieras desde la <link>página Añadir juego</link>.",
+    "noneOnTarget": "Ningún juego de tu lista de deseos está en tu precio."
   },
   "backTo": "Volver a {{label}}",
   "notFound": {
@@ -214,19 +303,24 @@
     "pageTitle": "Detalles del juego | Nexorious",
     "move": {
       "failed": "No se pudo mover el juego a la biblioteca.",
-      "platform": "Plataforma",
       "title": "Mover a la biblioteca",
       "description": "Elige al menos una plataforma para añadir este juego a tu biblioteca.",
-      "platformPlaceholder": "Seleccionar plataforma...",
       "moving": "Moviendo…",
-      "confirm": "Mover a la biblioteca",
-      "detailLabelMany_one": "Propiedad y tiempo de juego (se aplica a la {{count}} seleccionada)",
-      "detailLabelMany_many": "Propiedad y tiempo de juego (se aplica a las {{count}} seleccionadas)",
-      "detailLabelMany_other": "Propiedad y tiempo de juego (se aplica a las {{count}} seleccionadas)"
+      "confirm": "Mover a la biblioteca"
     },
     "addToPool": "Añadir al grupo",
     "removeTitle": "¿Quitar de la colección?",
     "removeDescription": "¿Seguro que quieres quitar «{{title}}» de tu colección? Esta acción no se puede deshacer.",
+    "cover": {
+      "change": "Cambiar portada",
+      "description": "JPEG, PNG o WebP, hasta {{size}}. Solo la ves tú.",
+      "file": "Archivo de imagen",
+      "choose": "Elegir imagen",
+      "remove": "Quitar portada personalizada",
+      "save": "Guardar",
+      "saveFailed": "No se pudo guardar la portada.",
+      "removeFailed": "No se pudo quitar la portada personalizada."
+    },
     "noCover": "Sin portada",
     "igdb": "IGDB",
     "publisher": "Distribuidora",
@@ -244,7 +338,6 @@
     "pspricesLabel": "Buscar ofertas de {{title}} en PSprices (se abre en una pestaña nueva)",
     "consoleDeals": "Ofertas para consola",
     "copies": "Copias",
-    "achievements": "{{unlocked}}/{{total}}",
     "howLongToBeat": "Tiempo para completarlo",
     "mainStory": "Historia principal",
     "mainExtra": "Principal + extras",
@@ -256,7 +349,8 @@
     "hoursPlayed": "Horas jugadas",
     "tags": "Etiquetas",
     "personalNotes": "Notas personales",
-    "about": "Acerca del juego"
+    "about": "Acerca del juego",
+    "removeFailed": "No se pudo quitar el juego."
   },
   "confirm": {
     "main": "Principal:",
@@ -264,8 +358,6 @@
     "completionist": "100 %:",
     "selectPlatforms": "Selecciona tus plataformas",
     "selectPlatformsHint": "Elige en qué plataformas tienes este juego (opcional)",
-    "noPlatforms": "No hay plataformas disponibles",
-    "availableOn": "Disponible en estas plataformas",
     "detailsTitle": "Propiedad y tiempo de juego (opcional)",
     "detailsHint": "Indica la propiedad, la fecha de adquisición y las horas por plataforma. También puedes hacerlo más tarde desde la página de edición del juego.",
     "loadFailedTitle": "No se pudo cargar el juego",
@@ -285,6 +377,8 @@
     "library": "Biblioteca",
     "wishlist": "Lista de deseos",
     "wishlistHint": "Los juegos de la lista de deseos aún no tienen plataformas: las elegirás cuando muevas el juego a tu biblioteca.",
+    "copiesFromParent": "Se han seleccionado tus copias de {{title}}. Cámbialas si el DLC está en otro sitio.",
+    "severalParentCopies": "Tienes {{title}} en {{platforms}}. Marca dónde tienes el DLC.",
     "addingToWishlist": "Añadiendo a la lista de deseos...",
     "addingToLibrary": "Añadiendo a la biblioteca...",
     "addToWishlist": "Añadir a la lista de deseos",
@@ -300,5 +394,151 @@
     "otherPlatforms_other": "Otras plataformas ({{count}})"
   },
   "platformSlashStorefront": "{{platform}} / {{storefront}}",
-  "platformParenStorefront": "{{platform}} ({{storefront}})"
+  "platformParenStorefront": "{{platform}} ({{storefront}})",
+  "versions": {
+    "otherVersions": "Otras versiones que tienes",
+    "remakes": "Remakes y remasterizaciones",
+    "remakeOf": "Remake de",
+    "remasterOf": "Remasterización de"
+  },
+  "dlc": {
+    "heading": "DLC y expansiones",
+    "addDlc": "Añadir DLC",
+    "dialogDescription": "DLC y expansiones de {{title}} en IGDB.",
+    "lookingUp": "Buscando DLC…",
+    "lookupFailed": "No se pudieron buscar los DLC. Inténtalo más tarde.",
+    "noneOnIGDB": "IGDB no tiene DLC ni expansiones para este juego.",
+    "add": "Añadir",
+    "addName": "Añadir {{title}}",
+    "dlcOf": "DLC de",
+    "baseGame": "su juego base"
+  },
+  "priceTracking": {
+    "title": "Seguimiento de precios",
+    "wantedOn": "Lo quiero en",
+    "buyFrom": "Comprar en",
+    "change": "Cambiar",
+    "changePlatforms": "Cambiar las plataformas",
+    "changeStorefronts": "Cambiar las tiendas",
+    "useDefault": "Usar mis valores predeterminados",
+    "track": "Seguir precios",
+    "tracking": "Buscando en las tiendas…",
+    "trackHint": "Recibe un aviso cuando este juego esté de oferta en una tienda en la que compras.",
+    "loadFailed": "No se pudieron cargar los precios.",
+    "failed": "No se pudo guardar el cambio.",
+    "nothingSold": "Ninguna de tus tiendas vende para las plataformas en las que quieres este juego.",
+    "notFound": "No se encontró en {{storefront}}",
+    "unanswered": "No se pudo buscar este juego en {{storefront}}.",
+    "search": "Buscar",
+    "searchOn": "Buscar en {{storefront}}",
+    "chooseProduct": "Elegir un producto",
+    "findProduct": "Buscar un producto",
+    "findProductOn": "Buscar un producto en {{storefront}}",
+    "stop": "Dejar de seguir",
+    "stopTitle": "¿Dejar de seguir los precios?",
+    "stopDescription": "Se quitarán los productos que sigues de «{{title}}» y sus precios máximos.",
+    "minDiscount": "Descuento mínimo",
+    "minDiscountHint": "Avísame cuando un producto tenga al menos este descuento.",
+    "percent": "%",
+    "discountInvalid": "Introduce un número entero del 1 al 100.",
+    "discount": "-{{percent}} %",
+    "wasPrice": "Precio habitual: {{price}}",
+    "onTarget": "En tu precio",
+    "checkedAt": "Comprobado: {{time}}",
+    "state": {
+      "unchecked": "Aún sin comprobar",
+      "free": "Gratis",
+      "not_in_region": "No se vende en tu región",
+      "not_released": "Aún no ha salido",
+      "gone": "Ya no se vende. Quítalo o busca otro producto."
+    },
+    "maxPrice": "Precio máximo: {{price}}",
+    "setMaxPrice": "Fijar un precio máximo",
+    "setMaxPriceOf": "Fijar un precio máximo para {{title}}",
+    "changeMaxPriceOf": "Precio máximo de {{title}}: {{price}}. Cambiarlo",
+    "maxPriceIn": "Precio máximo de {{title}} en {{currency}}",
+    "maxPriceInvalid": "Introduce un importe, como 9,99.",
+    "maxPriceIgnored": "Tu precio máximo de {{price}} está en otra moneda. Fija uno nuevo.",
+    "removeMaxPrice": "Quitar el máximo",
+    "removeListing": "Dejar de seguir {{title}}",
+    "storePage": "{{title}} (se abre en una pestaña nueva)",
+    "check": {
+      "now": "Comprobar ahora",
+      "nowHint": "Comprueba todos los juegos que sigues.",
+      "checking": "Comprobando precios…",
+      "done": "Precios comprobados.",
+      "unanswered": "Sin respuesta de {{storefronts}}. Esos precios son de una comprobación anterior.",
+      "nothing": "No sigues ningún producto que comprobar.",
+      "failed": "No se pudo iniciar la comprobación de precios."
+    },
+    "platforms": {
+      "title": "Plataformas en las que quiero este juego",
+      "description": "Solo se siguen los productos para una de estas plataformas. Si cambias las de un juego que ya sigues, se vuelve a buscar en las tiendas.",
+      "none": "Elige al menos una plataforma.",
+      "saving": "Buscando en las tiendas…"
+    },
+    "storefronts": {
+      "title": "Tiendas en las que comprar este juego",
+      "description": "Solo se pueden elegir las tiendas que tienen el juego.",
+      "looking": "Buscando el juego en las tiendas…",
+      "failed": "No se pudo buscar el juego.",
+      "noAnswer": "{{storefront}} no respondió",
+      "retry": "Reintentar",
+      "lost": "Dejarás de seguir los productos de {{storefronts}} y se quitarán sus precios máximos."
+    },
+    "chooser": {
+      "title": "Buscar un producto en {{storefront}}",
+      "description": "Elige uno o varios productos que seguir. Son para las plataformas en las que quieres el juego.",
+      "query": "Buscar",
+      "search": "Buscar",
+      "searching": "Buscando en {{storefront}}…",
+      "empty": "No se encontró nada. Prueba con otras palabras.",
+      "failed": "No se pudo buscar en {{storefront}}.",
+      "listed": "Ya lo sigues",
+      "add_one": "Seguir {{count}} producto",
+      "add_many": "Seguir {{count}} productos",
+      "add_other": "Seguir {{count}} productos",
+      "adding": "Añadiendo…",
+      "platforms": "Para {{platforms}}"
+    },
+    "setup": {
+      "title": "Configurar el seguimiento de precios",
+      "description": "Revísalo una vez. Se aplica a los juegos que sigas a partir de ahora, y puedes cambiarlo en tu perfil.",
+      "gameDescription": "Revísalo una vez. Se aplica a los juegos que sigas a partir de ahora. Tus plataformas y tiendas predeterminadas se eligen en tu perfil.",
+      "dealRegion": "Región de ofertas",
+      "dealRegionHint": "El país cuyos precios ves.",
+      "confirm": "Guardar y seguir",
+      "saving": "Guardando…"
+    },
+    "fields": {
+      "storefronts": "Tiendas en las que compro",
+      "storefrontsNone": "Elige al menos una tienda.",
+      "platforms": "Plataformas en las que quiero juegos"
+    },
+    "save": "Guardar",
+    "noPrice": {
+      "choose_product": "Elige un producto",
+      "not_released": "Aún no ha salido",
+      "not_in_region": "No se vende en tu región",
+      "unchecked": "Aún sin comprobar",
+      "gone": "Ya no se vende",
+      "unanswered": "Una tienda no respondió",
+      "not_found": "No se encontró",
+      "nothing_sold": "No se vende para tus plataformas"
+    },
+    "onTargetOnly": "Solo juegos en tu precio",
+    "trackAll": {
+      "start": "Seguir todos",
+      "starting": "Iniciando…",
+      "hint": "Sigue los precios de todos los juegos de tu lista de deseos.",
+      "title": "Siguiendo tu lista de deseos",
+      "progress": "{{done}} de {{total}} juegos",
+      "hintRunning": "Las tiendas limitan la velocidad. Puedes salir de esta página.",
+      "cancelled": "Detenido. Los juegos que ya sigues se mantienen.",
+      "cancelFailed": "No se pudo detener.",
+      "failed": "No se pudo empezar a seguir tu lista de deseos.",
+      "incomplete": "No se pudieron seguir algunos juegos. Seguir todos lo intenta de nuevo.",
+      "confirm": "Guardar y seguir todos"
+    }
+  }
 }

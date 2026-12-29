@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { BulkActions, type BulkActionsProps } from './bulk-actions';
 import { PlayStatus } from '@/types';
+import { toast } from 'sonner';
 
 // Mock the hooks module
 vi.mock('@/hooks', () => ({
@@ -16,6 +17,7 @@ vi.mock('@/hooks', () => ({
 
 // Mock lucide-react icons
 vi.mock('lucide-react', () => ({
+  Minus: () => null,
   Trash2: ({ className }: { className?: string }) => (
     <div data-testid="trash2-icon" className={className}>
       Trash2
@@ -160,7 +162,7 @@ describe('BulkActions', () => {
         expect(screen.getByRole('option', { name: 'Dominated' })).toBeInTheDocument();
         expect(screen.getByRole('option', { name: 'Shelved' })).toBeInTheDocument();
         expect(screen.getByRole('option', { name: 'Dropped' })).toBeInTheDocument();
-        expect(screen.getByRole('option', { name: 'Replay' })).toBeInTheDocument();
+        expect(screen.getByRole('option', { name: 'Replaying' })).toBeInTheDocument();
       });
     });
 
@@ -253,9 +255,8 @@ describe('BulkActions', () => {
       });
     });
 
-    it('handles status update error gracefully', async () => {
+    it('shows an error toast and keeps the selection when the status update fails', async () => {
       const user = userEvent.setup();
-      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const mockMutateAsync = vi.fn().mockRejectedValue(new Error('Update failed'));
       const { useBulkUpdateUserGames } = vi.mocked(await import('@/hooks'));
       useBulkUpdateUserGames.mockReturnValue(
@@ -271,10 +272,10 @@ describe('BulkActions', () => {
       await user.click(screen.getByRole('option', { name: 'Completed' }));
 
       await waitFor(() => {
-        expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to update games:', expect.any(Error));
+        expect(toast.error).toHaveBeenCalledWith('Failed to change the status of the games');
       });
-
-      consoleErrorSpy.mockRestore();
+      expect(props.onClearSelection).not.toHaveBeenCalled();
+      expect(props.onSuccess).not.toHaveBeenCalled();
     });
   });
 
@@ -491,9 +492,8 @@ describe('BulkActions', () => {
       expect(mockMutateAsync).not.toHaveBeenCalled();
     });
 
-    it('handles delete error gracefully', async () => {
+    it('shows an error toast and keeps the selection when the remove fails', async () => {
       const user = userEvent.setup();
-      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const mockMutateAsync = vi.fn().mockRejectedValue(new Error('Delete failed'));
       const { useBulkDeleteUserGames } = vi.mocked(await import('@/hooks'));
       useBulkDeleteUserGames.mockReturnValue(
@@ -509,15 +509,13 @@ describe('BulkActions', () => {
       await waitFor(() => {
         expect(screen.getByRole('alertdialog')).toBeInTheDocument();
       });
-
-      const confirmButton = screen.getByRole('button', { name: 'Remove' });
-      await user.click(confirmButton);
+      await user.click(screen.getByRole('button', { name: 'Remove' }));
 
       await waitFor(() => {
-        expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to remove games:', expect.any(Error));
+        expect(toast.error).toHaveBeenCalledWith('Failed to remove the games');
       });
-
-      consoleErrorSpy.mockRestore();
+      expect(props.onClearSelection).not.toHaveBeenCalled();
+      expect(props.onSuccess).not.toHaveBeenCalled();
     });
   });
 

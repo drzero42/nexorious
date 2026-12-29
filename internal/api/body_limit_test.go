@@ -142,7 +142,6 @@ func TestBodyLimit_RefusesOversizedUploadUpFront(t *testing.T) {
 
 	t.Run("setup restore", func(t *testing.T) {
 		truncateAllTables(t) // no users, so the setup zone is open
-		useMatchingClient(t)
 		e := newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
 
 		rec := send(e, "/api/auth/setup/restore", wantRestoreLimit+1, "")
@@ -154,7 +153,6 @@ func TestBodyLimit_RefusesOversizedUploadUpFront(t *testing.T) {
 
 	t.Run("admin restore", func(t *testing.T) {
 		truncateAllTables(t)
-		useMatchingClient(t)
 		e := newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
 		_, token := loginNewUser(t, e, "bodylimit-restore", true)
 
@@ -217,7 +215,6 @@ func TestBodyLimit_RemovesUploadTempFiles(t *testing.T) {
 
 	t.Run("setup restore read by the handler", func(t *testing.T) {
 		truncateAllTables(t) // no users, so the setup zone is open
-		useMatchingClient(t)
 		e := newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
 		tmp := useTempDir(t)
 

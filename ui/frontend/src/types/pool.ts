@@ -1,4 +1,4 @@
-import type { UserGame } from './game';
+import type { AchievementFacets, UserGame } from './game';
 
 /** One row in the pools index (GET /api/pools). */
 export interface PoolListItem {
@@ -12,7 +12,7 @@ export interface PoolListItem {
 }
 
 /** A single faceted filter card. Mirrors internal/filter/pool.go FilterCard. */
-export interface FilterCard {
+export interface FilterCard extends AchievementFacets {
   play_status?: string[];
   genre?: string[];
   theme?: string[];

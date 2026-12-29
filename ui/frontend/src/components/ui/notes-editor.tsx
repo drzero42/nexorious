@@ -23,6 +23,8 @@ export interface NotesEditorProps {
   onChange?: (value: string) => void;
   placeholder?: string;
   editable?: boolean;
+  /** Starts with the cursor at the end of the text. */
+  autoFocus?: boolean;
   className?: string;
 }
 
@@ -31,6 +33,7 @@ export function NotesEditor({
   onChange,
   placeholder,
   editable = true,
+  autoFocus = false,
   className,
 }: NotesEditorProps) {
   const { t } = useTranslation('shell');
@@ -48,6 +51,7 @@ export function NotesEditor({
     ],
     content: value,
     editable,
+    autofocus: autoFocus && 'end',
     immediatelyRender: false,
     editorProps: {
       attributes: {

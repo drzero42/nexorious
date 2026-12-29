@@ -70,11 +70,17 @@ var samplePayloads = map[string]any{
 	TypeImportFailed:            ImportFailedPayload{JobID: "j1", Failed: 2, Error: "2 item(s) failed to import"},
 	TypeExportCompleted:         ExportCompletedPayload{JobID: "j1", FilePath: "/tmp/export.zip"},
 	TypeExportFailed:            ExportFailedPayload{JobID: "j1", Error: "disk full"},
-	TypeAdminBackupCompleted:    BackupCompletedPayload{BackupID: "b1"},
-	TypeAdminBackupFailed:       BackupFailedPayload{Error: "s3 unreachable"},
-	TypeAdminMaintCompleted:     MaintPayload{Action: "prune_events", Count: 5},
-	TypeAdminMaintFailed:        MaintPayload{Action: "prune_events", Error: "query failed"},
-	TypeAdminVersionAvailable:   VersionAvailablePayload{CurrentVersion: "0.9.0", AvailableVersion: "0.10.0", ReleaseURL: "https://github.com/drzero42/nexorious/releases/tag/v0.10.0"},
+	TypeWishlistTargetMet: WishlistTargetMetPayload{JobID: "j1", Listings: []WishlistListing{
+		{Game: "Celeste", Seller: "GOG", Price: new(int64(499)), Currency: "EUR", Discount: 75, URL: "https://gog.example/c"},
+		{Game: "Hades II", Edition: "Hades II - Deluxe Edition", Seller: "Steam", Price: new(int64(123450)), Currency: "EUR", URL: "https://steam.example/h"},
+	}},
+	TypeWishlistListingGone:   WishlistListingGonePayload{JobID: "j1", Listings: []WishlistListing{{Game: "Hades II", Seller: "Steam", URL: "https://steam.example/h"}}},
+	TypeWishlistSellerStatus:  WishlistSellerStatusPayload{Seller: "Steam", JobID: "j1"},
+	TypeAdminBackupCompleted:  BackupCompletedPayload{BackupID: "b1"},
+	TypeAdminBackupFailed:     BackupFailedPayload{Error: "s3 unreachable"},
+	TypeAdminMaintCompleted:   MaintPayload{Action: "prune_events", Count: 5},
+	TypeAdminMaintFailed:      MaintPayload{Action: "prune_events", Error: "query failed"},
+	TypeAdminVersionAvailable: VersionAvailablePayload{CurrentVersion: "0.9.0", AvailableVersion: "0.10.0", ReleaseURL: "https://github.com/drzero42/nexorious/releases/tag/v0.10.0"},
 }
 
 // wantRender is the exact (title, body) each sample must produce. Locks the
@@ -89,17 +95,21 @@ var wantRender = map[string]struct{ title, body string }{
 	TypeSyncFailed:              {"Sync failed", "Your Steam sync failed: bad token"},
 	TypeSyncRecovered:           {"Sync working again", "Your Steam sync is working again."},
 	TypeSyncAuthExpired:         {"Storefront needs reconnect", "Your Steam connection has expired. Open Sync settings to reconnect."},
-	TypeSyncNeedsReview:         {"Sync needs review", "Your Steam sync has 2 items needing review."},
+	TypeSyncNeedsReview:         {"Games left unmatched", "Your Steam sync could not match 2 games. Match or skip them on the Sync page."},
 	TypeSyncDiff:                {"Steam library changes", "Added (1):\n  + Hades [Steam]\nRemoved (1):\n  - Old Game [GOG]"},
 	TypeImportCompleted:         {"Import completed", "Your import finished successfully."},
 	TypeImportFailed:            {"Import failed", "Your import failed: 2 items failed to import"},
 	TypeExportCompleted:         {"Export completed", "Your export is ready."},
 	TypeExportFailed:            {"Export failed", "Your export failed: disk full"},
-	TypeAdminBackupCompleted:    {"Backup completed", "A scheduled backup completed successfully."},
-	TypeAdminBackupFailed:       {"Backup failed", "A scheduled backup failed: s3 unreachable"},
-	TypeAdminMaintCompleted:     {"Maintenance completed", "Maintenance task completed (prune_events)."},
-	TypeAdminMaintFailed:        {"Maintenance failed", "Maintenance task failed (prune_events) - query failed."},
-	TypeAdminVersionAvailable:   {"New version available", "Nexorious 0.10.0 is available (you are running 0.9.0): https://github.com/drzero42/nexorious/releases/tag/v0.10.0"},
+	TypeWishlistTargetMet: {"Price target met", "Celeste on GOG: 4.99 EUR (75% off)\nhttps://gog.example/c\n" +
+		"Hades II (Hades II - Deluxe Edition) on Steam: 1,234.50 EUR\nhttps://steam.example/h"},
+	TypeWishlistListingGone:   {"No longer sold", "Replace or remove on the game's page:\nHades II on Steam\nhttps://steam.example/h"},
+	TypeWishlistSellerStatus:  {"Steam isn't answering", "Nexorious could not check your prices on Steam. You will be told when it answers again."},
+	TypeAdminBackupCompleted:  {"Backup completed", "A scheduled backup completed successfully."},
+	TypeAdminBackupFailed:     {"Backup failed", "A scheduled backup failed: s3 unreachable"},
+	TypeAdminMaintCompleted:   {"Maintenance completed", "Maintenance task completed (prune_events)."},
+	TypeAdminMaintFailed:      {"Maintenance failed", "Maintenance task failed (prune_events) - query failed."},
+	TypeAdminVersionAvailable: {"New version available", "Nexorious 0.10.0 is available (you are running 0.9.0): https://github.com/drzero42/nexorious/releases/tag/v0.10.0"},
 }
 
 func TestFormat_AllRegisteredTypesRoundTrip(t *testing.T) {
@@ -140,7 +150,7 @@ func TestFormat_DecodeFailureSafeFallback(t *testing.T) {
 	}{
 		{"completed", TypeSyncCompleted, `{"storefront":123}`, "Your sync completed successfully."},
 		{"with_errors", TypeSyncCompletedWithErrors, `{"failed":"oops"}`, "Your library sync finished with some failed items."},
-		{"needs_review", TypeSyncNeedsReview, `{"count":"oops"}`, "Your library sync has items needing review."},
+		{"needs_review", TypeSyncNeedsReview, `{"count":"oops"}`, "Your library sync could not match some games. Match or skip them on the Sync page."},
 		{"maint_completed", TypeAdminMaintCompleted, `"notobject"`, "Maintenance task completed."},
 		{"sync_failed", TypeSyncFailed, `["not","an","object"]`, "Sync failed."},
 		{"sync_recovered", TypeSyncRecovered, `["not","an","object"]`, "A storefront sync is working again."},

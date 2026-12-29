@@ -98,13 +98,15 @@ func TestGuessRatingScale(t *testing.T) {
 }
 
 func TestGuessStatusValueMap(t *testing.T) {
-	got := GuessStatusValueMap([]string{"Beaten", "Playing", "Backlog", "Dropped", "Weird Value"})
+	got := GuessStatusValueMap([]string{"Beaten", "Playing", "Backlog", "Dropped", "Won't Play", "Not Interested", "Weird Value"})
 	want := map[string]enum.PlayStatus{
-		"Beaten":      "completed",
-		"Playing":     "in_progress",
-		"Backlog":     "not_started",
-		"Dropped":     "dropped",
-		"Weird Value": "not_started",
+		"Beaten":         "completed",
+		"Playing":        "in_progress",
+		"Backlog":        "not_started",
+		"Dropped":        "dropped",
+		"Won't Play":     "not_interested",
+		"Not Interested": "not_interested",
+		"Weird Value":    "not_started",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GuessStatusValueMap = %v, want %v", got, want)

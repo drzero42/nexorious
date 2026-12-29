@@ -14,3 +14,4 @@ func (c *Client) SetProfileURL(url string)                                      
 func (c *Client) SetGraphQLPageSize(n int)                                             { c.graphqlPageSize = n }
 func (c *Client) SetAuthFn(fn func(ctx context.Context, token string) (string, error)) { c.authFn = fn }
 func (c *Client) SetLimiter(l *rate.Limiter)                                           { c.limiter = l }
+func (c *Client) SetEntitlementPageSize(n int)                                         { c.entitlementPageSize = n }

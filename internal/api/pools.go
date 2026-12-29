@@ -420,7 +420,8 @@ func toPoolResponse(p pool.Pool) poolResponse {
 	}
 }
 
-// poolError answers an error from internal/pool. A failed check (the pool
+// poolError answers an error from internal/pool. A coded error (an
+// achievement facet internal/filter refused) is answered as it is. A failed check (the pool
 // or user game is the caller's) is a failed read, logged as "<op>: check
 // <what>". Any other database error is a failed write, answered with public
 // as its message, or the generic database error when public is empty.
@@ -428,6 +429,9 @@ func poolError(c *echo.Context, err error, op, public, logMsg string) error {
 	ctx := c.Request().Context()
 	var fe *pool.FilterError
 	var ce *pool.CheckError
+	if coded := codedError(err); coded != nil {
+		return coded
+	}
 	switch {
 	case errors.As(err, &fe):
 		return echo.NewHTTPError(http.StatusBadRequest, fe.Error())

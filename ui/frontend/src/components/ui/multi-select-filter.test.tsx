@@ -6,6 +6,7 @@ import type { MultiSelectOption } from './multi-select-filter';
 
 // Mock lucide-react icons
 vi.mock('lucide-react', () => ({
+  Minus: () => null,
   ChevronDown: () => <div data-testid="chevron-down-icon" />,
   Check: () => <div data-testid="check-icon" />,
 }));

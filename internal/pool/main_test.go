@@ -21,9 +21,10 @@ func TestMain(m *testing.M) {
 
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	if _, err := testDB.ExecContext(context.Background(),
-		`TRUNCATE users, games, user_games, pools, pool_games CASCADE`); err != nil {
-		t.Fatalf("truncate: %v", err)
+	if err := testdb.Empty(context.Background(), testDB,
+		"users", "games", "user_games", "pools", "pool_games",
+	); err != nil {
+		t.Fatalf("empty tables: %v", err)
 	}
 }
 

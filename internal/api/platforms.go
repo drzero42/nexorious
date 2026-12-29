@@ -1,16 +1,20 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/apierror"
+	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/platformchoice"
 )
 
 // PlatformsHandler handles platform and storefront endpoints.
@@ -29,21 +33,35 @@ func NewPlatformsHandler(db *bun.DB) *PlatformsHandler {
 // HandleListPlatforms handles GET /api/platforms.
 // Returns all platforms with their storefronts, ordered case-insensitively by
 // display_name (both the platforms and each platform's nested storefronts).
+// It lists those the user turned off too, as names and icons are looked up in
+// it; enabled tells which to offer.
 func (h *PlatformsHandler) HandleListPlatforms(c *echo.Context) error {
+	ctx, userID := c.Request().Context(), auth.UserIDFromContext(c)
+	states, err := platformchoice.States(ctx, h.db, userID)
+	if err != nil {
+		return dbError(ctx, "platforms: load the user's choices", err)
+	}
 	var platforms []models.Platform
-	err := h.db.NewSelect().
+	err = h.db.NewSelect().
 		Model(&platforms).
 		Relation("Storefronts", func(q *bun.SelectQuery) *bun.SelectQuery {
 			return q.OrderExpr("lower(display_name) ASC")
 		}).
+		Relation("IgdbIDs", orderIgdbIDs).
 		OrderExpr("lower(\"platform\".display_name) ASC").
-		Scan(c.Request().Context())
+		Scan(ctx)
 	if err != nil {
-		return dbError(c.Request().Context(), "platforms: list platforms", err)
+		return dbError(ctx, "platforms: list platforms", err)
 	}
-	resp := make([]platformResponse, len(platforms))
+	resp := make([]listedPlatformResponse, len(platforms))
 	for i, p := range platforms {
-		resp[i] = toPlatformResponse(p)
+		state := states[p.Name]
+		resp[i] = listedPlatformResponse{
+			platformResponse: toPlatformResponse(p),
+			Group:            p.PlatformGroup,
+			Enabled:          state.Enabled,
+			Locked:           state.Locked,
+		}
 	}
 	n := len(resp)
 	return c.JSON(http.StatusOK, map[string]any{
@@ -53,6 +71,30 @@ func (h *PlatformsHandler) HandleListPlatforms(c *echo.Context) error {
 		"per_page":  n,
 		"pages":     1,
 	})
+}
+
+type platformChoicesRequest struct {
+	Platforms map[string]bool `json:"platforms"`
+}
+
+// HandlePatchChoices handles PATCH /api/platforms/choices: it turns the
+// platforms named on or off for the user, leaves the others and those with a
+// Copy as they are, and answers with the list as HandleListPlatforms does.
+func (h *PlatformsHandler) HandlePatchChoices(c *echo.Context) error {
+	var req platformChoicesRequest
+	if err := c.Bind(&req); err != nil {
+		return apierror.New(apierror.InvalidRequestBody)
+	}
+	ctx := c.Request().Context()
+	err := platformchoice.Save(context.WithoutCancel(ctx), h.db, auth.UserIDFromContext(c), req.Platforms)
+	var unknown *platformchoice.UnknownPlatformError
+	if errors.As(err, &unknown) {
+		return apierror.New(apierror.UnknownPlatform, apierror.P("platform", strconv.Quote(unknown.Platform)))
+	}
+	if err != nil {
+		return dbWriteGenericError(ctx, "platforms: save the user's choices", err)
+	}
+	return h.HandleListPlatforms(c)
 }
 
 // simpleItem is a minimal name/display_name pair used by simple-list endpoints.
@@ -75,10 +117,20 @@ type platformResponse struct {
 	Name              string               `json:"name"`
 	DisplayName       string               `json:"display_name"`
 	Icon              *string              `json:"icon"`
-	IgdbPlatformID    *int32               `json:"igdb_platform_id"`
+	IgdbPlatformID    *int32               `json:"igdb_platform_id"`            // the main one
+	IgdbPlatformIDs   []int32              `json:"igdb_platform_ids,omitempty"` // every one it covers, ascending; only from the platforms endpoints
 	DefaultStorefront *string              `json:"default_storefront"`
 	Storefronts       []storefrontResponse `json:"storefronts,omitempty"`
 	IconURL           *string              `json:"icon_url"`
+}
+
+// listedPlatformResponse is a platform in the platforms list, with what the
+// user is offered.
+type listedPlatformResponse struct {
+	platformResponse
+	Group   string `json:"group"`
+	Enabled bool   `json:"enabled"` // offered where the user chooses a platform
+	Locked  bool   `json:"locked"`  // the user has a Copy on it, so it can't be turned off
 }
 
 // iconURL constructs the logo URL for a platform or storefront icon.
@@ -112,10 +164,18 @@ func toPlatformResponse(p models.Platform) platformResponse {
 		DefaultStorefront: p.DefaultStorefront,
 		IconURL:           iconURL("platforms", p.Name, p.Icon),
 	}
+	for _, id := range p.IgdbIDs {
+		resp.IgdbPlatformIDs = append(resp.IgdbPlatformIDs, id.IgdbPlatformID)
+	}
 	for _, sf := range p.Storefronts {
 		resp.Storefronts = append(resp.Storefronts, toStorefrontResponse(sf))
 	}
 	return resp
+}
+
+// orderIgdbIDs sorts a platform's IGDB IDs, so the response is stable.
+func orderIgdbIDs(q *bun.SelectQuery) *bun.SelectQuery {
+	return q.OrderExpr("igdb_platform_id ASC")
 }
 
 // HandleSimpleList handles GET /api/platforms/simple-list.
@@ -142,6 +202,7 @@ func (h *PlatformsHandler) HandleGetPlatform(c *echo.Context) error {
 		Model(&platform).
 		Where("\"platform\".name = ?", name).
 		Relation("Storefronts").
+		Relation("IgdbIDs", orderIgdbIDs).
 		Scan(c.Request().Context())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

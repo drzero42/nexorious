@@ -24,8 +24,8 @@ func TestStatusAccount(t *testing.T) {
 		{"playstation store", "playstation-store", PlayStationStoreCredentials{NPSSOToken: "t", OnlineID: "ana_psn"}, "ana_psn"},
 		{"gog", "gog", GOGCredentials{RefreshToken: "r", Username: "ana"}, "ana"},
 		{"humble bundle stores no name", "humble-bundle", HumbleBundleCredentials{SessionCookie: "c"}, ""},
-		{"epic", "epic-games-store", map[string]string{"user.json": `{"displayName":"Ana"}`}, "Ana"},
-		{"epic snapshot without user.json", "epic-games-store", map[string]string{"other.json": "{}"}, ""},
+		{"epic", "epic-games-store", epicgamesstoresvc.SignIn{RefreshToken: "r", DisplayName: "Ana"}, "Ana"},
+		{"epic sign-in stored by a version that ran legendary", "epic-games-store", map[string]string{"user.json": `{"displayName":"Ana"}`}, ""},
 		{"amazon", "amazon-games", json.RawMessage(`{"extensions":{"customer_info":{"given_name":"Ana"}}}`), "Ana"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -154,8 +154,6 @@ func TestCredentialsFlagged(t *testing.T) {
 		{"does not decode: the row's flag", reachable, models.UserSyncConfig{Storefront: "steam", StorefrontCredentials: encrypt(`"not an object"`)}, false},
 		{"does not decode, flagged", reachable, models.UserSyncConfig{Storefront: "steam", StorefrontCredentials: encrypt(`"not an object"`), CredentialsError: true}, true},
 		{"epic reachable, flagged", reachable, models.UserSyncConfig{Storefront: "epic-games-store", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, true},
-		{"epic disabled, flagged", disabled, models.UserSyncConfig{Storefront: "epic-games-store", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, false},
-		{"epic disabled, does not decrypt", disabled, models.UserSyncConfig{Storefront: "epic-games-store", StorefrontCredentials: &garbage}, false},
 		{"amazon reachable, flagged", reachable, models.UserSyncConfig{Storefront: "amazon-games", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, true},
 		{"amazon disabled, flagged", disabled, models.UserSyncConfig{Storefront: "amazon-games", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, false},
 		{"other storefronts ignore the epic and amazon clients", disabled, models.UserSyncConfig{Storefront: "humble-bundle", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, true},
@@ -170,13 +168,12 @@ func TestCredentialsFlagged(t *testing.T) {
 
 // reachableClients lets this server reach every storefront.
 func reachableClients(t *testing.T) Clients {
-	return Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir()), Amazon: &fakeAmazonGames{}}
+	return Clients{Epic: epicgamesstoresvc.NewClient(), Amazon: &fakeAmazonGames{}}
 }
 
-// disabledClients leaves Epic Games Store without legendary and Amazon Games
-// without nile.
+// disabledClients leaves Amazon Games without nile.
 func disabledClients() Clients {
-	return Clients{Epic: epicgamesstoresvc.NewClient(""), Amazon: &fakeAmazonGames{notInstalled: true}}
+	return Clients{Epic: epicgamesstoresvc.NewClient(), Amazon: &fakeAmazonGames{notInstalled: true}}
 }
 
 // A disabled storefront's status reports only whether a sign-in is stored,
@@ -185,7 +182,7 @@ func disabledClients() Clients {
 func TestStatusDisabled(t *testing.T) {
 	ctx := context.Background()
 	garbage := "enc:v1:not-ciphertext"
-	for _, sf := range []string{"epic-games-store", "amazon-games"} {
+	for _, sf := range []string{"amazon-games"} {
 		t.Run(sf+" with nothing stored", func(t *testing.T) {
 			truncateAllTables(t)
 			userID := seedUser(t)
@@ -223,7 +220,6 @@ func TestCanSync(t *testing.T) {
 		{"no sign-in stored", reachableClients, "steam", false, false, ErrNotConnected},
 		{"no config row", reachableClients, "steam", false, true, ErrNotConnected},
 		{"epic reachable", reachableClients, "epic-games-store", true, false, nil},
-		{"epic disabled, connected", func(*testing.T) Clients { return disabledClients() }, "epic-games-store", true, false, ErrEpicGamesStoreNotConfigured},
 		{"amazon disabled, not connected", func(*testing.T) Clients { return disabledClients() }, "amazon-games", false, true, ErrAmazonGamesNotInstalled},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

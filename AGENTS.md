@@ -41,12 +41,13 @@ To run the app and check a change in it (start, ports, reset, login, Playwright)
 
 ### Build
 ```bash
-make             # frontend → go build
+make             # frontend → guides → go build
 make frontend    # builds React SPA into ui/frontend/dist/
+make guides      # builds the help served at /help/ into docs/dist/
 make build       # compiles the Go binary
 ```
 
-`ui/frontend/dist/` is gitignored and must be populated by `make frontend` before `go build`; the binary embeds it and the other UI dirs (`ui/ui.go`).
+`ui/frontend/dist/` and `docs/dist/` are gitignored and must be populated by `make frontend` and `make guides` before `go build`; the binary embeds them (`ui/ui.go`, `docs/embed.go`). Each holds a placeholder, so `go build` works without them.
 
 ### Initial Setup
 ```bash
@@ -63,7 +64,7 @@ export DB_ENCRYPTION_KEY="<random-secret>"  # required; generate: openssl rand -
 
 One line per package: what it owns and the rule that guards it. Where a package has a doc comment (`go doc ./internal/<pkg>`), the details live there; read it before changing the package. A new package gets one line here, a new rule one sentence — never a list of its functions.
 
-- `cmd/nexorious/` — the server binary, with the commands that need direct DB access (e.g. `migrate`, `ensure-db-role`).
+- `cmd/nexorious/` — the server binary, with the commands that need direct DB access (e.g. `migrate`, `restore`, `ensure-db-role`).
 - `cmd/nexctl/` — the REST client binary; its command reference is the package doc (`cmd/nexctl/doc.go`). It talks to the server only over REST (`cliclient`), puts operations shared with MCP in `internal/clientops`, and never links the MCP SDK or `internal/mcptools` (`TestNexctlDoesNotLinkMCPSDK`).
 - `internal/clientops/` — the one implementation of operations both nexctl and MCP run. Never prompts, imports neither cobra nor the MCP SDK.
 - `internal/mcptools/` — the MCP tools at `/api/mcp`, mirroring nexctl's game/pool/tag/sync/doctor trees on `clientops`. Every tool declares its scope in `toolScopes` (`scope.go`), or `addTool` panics.
@@ -72,14 +73,15 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/api/` — Echo route handlers per domain and the request gates in `router.go`. Handlers translate HTTP to the owning modules, never own rules.
 - `internal/apierror/` — the API error codes the SPA translates, each declared once with its status and English message; a handler answers with one through `apierror.New`. `guard_test.go` fails on a declared message as a string literal elsewhere, and on a code missing from the SPA's English `errors` catalog.
 - `internal/db/` — `migrations/` (SQL, see [Migrations](#essential-workflow), and `NewMigrator`, the only constructor of a Bun migrator) and `models/` (hand-edited Bun structs).
-- `internal/migrate/` — the app state machine, the one place it is computed (`DetermineState`), and the `/migrate` handlers.
-- `internal/restoremarker/` — the restore-in-progress marker in the database: `internal/backup` sets it, `internal/migrate` reads it and clears it once the restored database is up to date, and no migration runs while it says restoring.
+- `internal/migrate/` — the app state machine, the one place it is computed (`DetermineState`), the `/migrate` handlers, and the database locks a migration run, a Ready server and `nexorious restore` hold against each other.
+- `internal/restoremarker/` — the restore-in-progress marker in the database: `internal/backup` sets it, `internal/migrate` reads it and clears it once the restored database is up to date, and no migration run touches the database while it says restoring (a restore builds the schema itself).
 - `internal/joblifecycle/` — the **only** writer of `jobs.status`, `job_items.status`, `dispatch_complete` and `river_job_id`, the creator of Jobs, items and their River jobs, and the only deleter of Jobs (spec: `docs/job-lifecycle.md`). Imports neither `internal/worker/tasks` nor `internal/api`; `guard_test.go` fails on a `jobs` delete or a raw `river_job` / `jobs.status` write outside it.
 - `internal/jobfailure/` — the job and item failure codes the SPA translates, declared once; a failure with a known cause passes its code to `internal/joblifecycle`. Its test fails on a code missing from the SPA's English `errors` catalog.
 - `internal/worker/tasks/` — the River workers that do a Job's work; every Job kind registers with the lifecycle in `tasks.RegisterLifecycleKinds`.
 - `internal/scheduler/` — periodic River jobs (`BuildPeriodicJobs`).
 - `internal/services/` — IGDB client, storefront clients, game matching.
 - `internal/usergame/` — the **only** place user games are mutated: API, sync and import all call its operations.
+- `internal/customcover/` — Custom covers: checking and converting an uploaded image, the files under `STORAGE_PATH`, and the one choice between a user's cover and IGDB's. Every read of a user's Game takes its cover through `Columns` or `Pick`; `internal/usergame` sets and removes it.
 - `internal/importer/` — owns Import: the Import source registry, the CSV rules (Preset detection, Mapping), the Nexorious export format, a Job item's metadata and the per-field rules every source shares. The import handlers only translate HTTP to it; it imports neither `internal/api` nor `internal/worker/tasks`, and no other non-test code writes the format's name, its current version or the pools item's key as a literal (`guard_test.go`).
 - `internal/notehtml/` — what a personal note may contain; `internal/usergame` cleans every note with it before storing, and it changes together with the SPA's sanitizer.
 - `internal/externalgame/` — the **only** non-test code that writes `external_games` / `external_game_platforms` or row-locks them, and the one definition of editions (ADR 0008, ADR 0009). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces the write and import rules, not the locks.
@@ -87,24 +89,32 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/igdbgame/` — the **only** non-test code that writes a `games` row, and the one mapping from IGDB metadata to it (ADR 0011). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces both.
 - `internal/jobdiff/` — the **only** non-test code that reads or writes `changes`, a Job's Diff, and the one place it lists each game once (ADR 0007). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces both.
 - `internal/pool/` — the **only** non-test code that writes `pools` / `pool_games`, and the one place their rules live (ADR 0012). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces both.
-- `internal/storefront/` — owns a storefront Connection (`user_sync_configs.storefront_credentials`): its stored shape, connecting and disconnecting it, storing and loading it, and building the library adapter from it, and its store links (ADR 0010). Read and write the stored sign-in through it: `guard_test.go` fails on a string literal naming the column outside it, and on the module importing `internal/api`, `internal/worker/tasks` or `internal/joblifecycle`. It is also the only writer of Epic's metadata cache (`epic_metadata_cache`), and the guard fails on a string literal naming that table outside it.
+- `internal/pricetracking/` — price tracking of wishlisted games: the **only** non-test code that writes `price_tracking_defaults`, `price_targets`, `price_target_sellers`, `price_listings`, `price_quotes`, `price_seller_outages`, `price_wanted_platforms`, `price_wanted_storefronts` and `price_tracking_switch`, and the one place their rules live (ADR 0024). Imports none of `internal/usergame`, `internal/joblifecycle`, `internal/worker/tasks` and `internal/api`; `guard_test.go` enforces both.
+- `internal/pricetracking/seller/` — the Sellers price tracking asks, one implementation each in the registry `All`. Prices come only from the seller itself, through the `Client` it is given, naming Nexorious, or the seller's own client where its API answers no other, and never around a bot check (ADR 0023); every Seller passes `TestSellerContract` on recorded answers.
+- `internal/platformchoice/` — which Platforms a user is offered: the **only** non-test code that writes `user_platform_choices` (`guard_test.go`), and the one place the server decides whether a Platform is on or locked for a user. It is a display preference: no other server code asks it.
+- `internal/storefront/` — owns a storefront Connection (`user_sync_configs.storefront_credentials`): its stored shape, connecting and disconnecting it, storing and loading it, and building the library adapter from it, and its store links (ADR 0010). Read and write the stored sign-in through it: `guard_test.go` fails on a string literal naming the column outside it, and on the module importing `internal/api`, `internal/worker/tasks` or `internal/joblifecycle`.
+- `internal/dlcimport/` — imports the DLC a storefront says the user owns: stores its Owned extras (the **only** writer of `owned_extras`) and imports those IGDB has as DLC, outside Job work. Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces both.
+- `internal/gamedlc/` — a game's DLC as the user sees it, and a DLC's parent game, read from the database alone: a game's page never asks IGDB. Which IGDB game types count as DLC is `enum.DLCGameTypes`.
+- `internal/gameversion/` — a game's Versions as the user sees them: listing each game once, and a game's page's versions, remakes and remasters, read from the database alone. Which steps lead from a version to its original is `enum.NextVersionStep`; the IGDB fetch follows them and stores the original.
 - `internal/librarysmells/` — library health: the Checks and their fixes, which go through `internal/usergame`.
 - `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go` (`TestScopeAllowsRequest`).
-- `internal/loginlimit/` — the failed-login attempt limit: the **only** writer of `login_failures` (`guard_test.go`); the login handler counts each attempt before checking the password.
+- `internal/loginlimit/` — the failed-login attempt limit: the **only** writer of `login_failures` (`guard_test.go`); both steps of signing in count each attempt before checking the password or code.
+- `internal/twofactor/` — Two-factor sign-in: the **only** writer of `user_two_factor`, `recovery_codes` and `pending_logins` (`guard_test.go`). Whatever changes a password or disables a user calls its `VoidPendingLogins` in the same transaction.
 - `internal/dbrole/` — keeps the app's DB role unprivileged.
-- `internal/filter/` — Bun query builder for user-game list filters, and the one place the list's sort rules live.
+- `internal/filter/` — Bun query builder for user-game list filters, and the one place the list's sort rules and the title-matching rule (`TitleMatches`, for every search of the Collection) live.
 - `internal/ratelimit/` — limiter interface: local (`x/time/rate`) and PostgreSQL (`SELECT FOR UPDATE`, multi-instance, opt-in).
-- `internal/backup/` — backup and restore. Every operation runs under the service lock, and a restore always ends by restarting the process.
+- `internal/backup/` — backup and restore. A Backup holds rows and no schema: a restore builds the schema from the migrations and runs no SQL from the archive (ADR 0022), so an applied migration is never edited. Every operation runs under the service lock, and a restore in the server always ends by restarting the process.
 - `internal/notify/` — notification events: the event-type registry, emitting events and delivering them to subscribed channels. An event that must commit with a change is emitted inside the caller's transaction.
 - `internal/logging/` — the slog handler, `Key*` constants and error categories ([docs/logging-conventions.md](docs/logging-conventions.md)). Correlation ids come from `ctx`, never by hand (`TestNoCodeAddsCorrelationIDsByHand`).
 - `internal/observability/` — the OpenTelemetry metrics and tracing setup.
 - `internal/config/`, `internal/enum/`, `internal/middleware/`, `internal/crypto/`, `internal/dbutil/` — env config, shared enums, maintenance-mode middleware, at-rest encryption of secrets, and SQL `LIKE` escaping.
 - `internal/repotest/` — what a guard test needs to check a rule across the repository or against the SPA's catalogs; a new guard uses it rather than finding the module root itself.
-- `internal/testdb/` — the PostgreSQL test container and the one place its image is named. Only test code imports it (its guard test).
+- `internal/testdb/` — the PostgreSQL test container and the one place its image is named; the `crossversion` build tag adds one of the oldest supported version. Only test code imports it (its guard test).
 - `internal/changelog/`, `internal/dealregion/` — the embedded CHANGELOG parsed for the in-app changelog, and the psprices.com deal regions.
 - `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages, embedded into the binary (`ui/ui.go`).
 - `extension/` — the Browser helper add-on for Firefox and Chrome (`extension/README.md`): plain JavaScript with JSDoc types and no bundler, so the files shipped are the source files; every source reaches the browser's API through `api` (`src/browser-api.js`), which tests replace with a fake.
-- `docs/` — guides and reference docs. Only `user-guide.md` and `admin-guide.md` are embedded and served in-app (`/help/:slug`).
+- `site/` — the public site, nexorious.org (Astro Starlight). It publishes the guides (a page per file in `docs/user/` and `docs/admin/`) and the Browser helper privacy policy from their single source in `docs/` (`site/scripts/sync-docs.mjs`), so those files carry no front-matter beyond a guide page's `sidebar`, and builds them a second time (`NEXORIOUS_SITE=help`, pages in `site/src-help/`) as the help the binary embeds. A nexorious.org page link anywhere else in the repository must reach a page and section of the build, and its file must be in the site job's path filter (`site/test-dist/`).
+- `docs/` — guides (`user/`, `admin/`) and reference docs. The guides and the Browser helper privacy policy are built by `site/` into `docs/dist/`, which the binary embeds and serves at `/help/` in every app state (`docs/embed.go`, ADR 0016); every app link into them comes from `ui/frontend/src/lib/help-links.ts` or a standalone page, and the site CI job fails on one that no longer resolves.
 
 ## Architecture
 
@@ -143,14 +153,14 @@ There is no coverage gate in CI. The quality gate is: does the PR touching non-t
 
 ### Shared database
 
-Each package that needs a real database uses a shared PostgreSQL container that its `TestMain` gets from `internal/testdb`: it starts once per package per `go test` run, with migrations applied once. Each test calls `truncateAllTables(t)` at the top for isolation and uses the shared `testDB` package variable — a per-test helper that starts its own container is too slow.
+Each package that needs a real database uses a shared PostgreSQL container that its `TestMain` gets from `internal/testdb`: it starts once per package per `go test` run, with migrations applied once. Each test calls `truncateAllTables(t)` at the top for isolation (it empties the package's tables with `testdb.Empty`, never `TRUNCATE`, which costs tens of milliseconds a call) and uses the shared `testDB` package variable — a per-test helper that starts its own container is too slow.
 
 ## Development Rules
 
 > **Always ask questions if you are uncertain about something!**
 
 ### Essential Workflow
-1. **Planning**: Design decisions and plans are recorded in GitHub issues (and their epics), not in repo docs — read the issue and its epic before starting; the landed code is the authority. Domain terms live in `GLOSSARY.md`.
+1. **Planning**: Design decisions, plans and follow-up tasks are recorded in GitHub issues (and their epics); repo docs describe only how things are. Read the issue and its epic before starting; the landed code is the authority. Domain terms live in `GLOSSARY.md`.
 2. **Working on an issue**: When asked to work on an issue ("work on #825"), read it with `gh issue view <n> --comments` — later comments often correct the original — and treat every claim in it (diagnosis, proposed fix, file/function references) as a hypothesis to verify against the code; tell the user when the issue is wrong or stale instead of implementing against a false premise. Then present what you found and the change you intend, and **wait for explicit approval before making any change** — creating the branch and writing the first test count as changes. Verified ≠ approved; an explicit "just fix it" in the session overrides this. Cross-references in issue and epic bodies go stale: a hand-written list of child or related issues does not update when one closes or is re-scoped, so check a referenced issue's live state (`gh issue view <n> --json state`) and treat its current body as the authority.
 3. **Claiming**: An issue is taken when it has an assignee or an open PR linked to it with `Closes #<n>` or `Part of #<n>` (`gh issue view <n> --json assignees,closedByPullRequestsReferences` shows only the `Closes` links; find `Part of` links with `gh pr list --search '"Part of #<n>" in:body'`). Check this before presenting a plan; if someone else holds the issue, stop and tell the user instead of starting. Once the user approves, claim it before any other change by commenting `/assign` (`gh issue comment <n> --body /assign`); the claim bot assigns the user and confirms. Open the PR with `Closes #<n>` when the work is ready for review. A claim with no open PR expires after 14 days; comment `/assign` again to renew it. When triaging an issue the user means to work on, claim it for them at triage the same way. The full rules: [CONTRIBUTING.md](CONTRIBUTING.md#claiming-an-issue).
 4. **Branching**: Create a feature branch before starting any task.
@@ -247,6 +257,7 @@ Release notes and labels, cutting a release, overrides, skipping a release, 1.0.
 - **`user_game_platforms.platform` / `.storefront` are FKs** to `platforms(name)` / `storefronts(name)` (`ON DELETE RESTRICT`). `platform` is NOT NULL; `storefront` is nullable (a row with no storefront is never matched by a `storefront = ?` filter). Tests inserting platform rows must use **seeded** names (e.g. platform `pc-windows`, storefront `steam`), not arbitrary strings like `pc`, or the insert fails with a foreign-key violation.
 - **bun raw scan struct tags** — when scanning raw SQL into a struct, bun maps columns by snake_casing the field name. If the column alias doesn't match exactly (e.g. `is_new_addition` → field `IsNewAdd` → bun expects `is_new_add`), the scan silently returns nil rows. Use explicit `bun:"column_name"` tags on all fields in raw-query result structs.
 - **MCP `jsonschema` struct tags** are bare description strings; the `description=…` form panics at `AddTool`.
-- **In-app doc links** — `ui/frontend/src/lib/doc-links.ts` turns a relative link to a `docs/*.md` sibling into an in-app `/help/:slug` route, but only the two guides are embedded (`docs/embed.go`). Linking a guide to any other doc means embedding it too, or the link 404s.
+- **Links in the guides** — a guide page links to another published page (`sync.md`, `../admin/helm.md#…`, `../browser-helper-privacy.md`) relatively; `site/scripts/sync-docs.mjs` rewrites it to its page on nexorious.org and under `/help/`. A relative link to any other repository file becomes that file on GitHub at the release tag.
+- **IGDB credentials are in secretspec, not the shell** — an unset `IGDB_CLIENT_ID` does not mean there are none. To ask IGDB something yourself, run a script through `secretspec run` with a reason: [docs/agents/dev-instance.md](docs/agents/dev-instance.md#igdb-credentials).
 - **psql dev connection** — `psql nexorious` connects as you, the dev cluster's superuser. `psql "${DATABASE_URL/\/.s.PGSQL.5432/}"` connects as the unprivileged app role `nexorious_app`, as the server does: `DATABASE_URL` includes the full socket path, and this substitution strips the socket filename so psql gets just the directory as `host`.
 - **Helm `values.schema.json` must stay in sync** — `additionalProperties: false` on `nexorious` means a field added to `values.yaml` under `nexorious:` must be registered in `deploy/helm/values.schema.json`, or `helm lint --strict` fails. A field with a `fail` guard on its placeholder default also needs `--set nexorious.<field>=x` in the lint step of `.github/workflows/test.yaml`; removing the field means removing that flag too.

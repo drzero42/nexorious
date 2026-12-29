@@ -1,6 +1,8 @@
 import { useStatusLabels } from '@/hooks/use-status-labels';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -10,8 +12,15 @@ import {
 } from '@/components/ui/select';
 import { MultiSelectFilter, type MultiSelectOption } from '@/components/ui/multi-select-filter';
 import { PlatformIcon, StorefrontIcon } from '@/components/ui/platform-icon';
-import { useAllPlatforms, useAllStorefronts, useAllTags, useFilterOptions } from '@/hooks';
-import { OwnershipStatus } from '@/types';
+import {
+  useAllPlatforms,
+  useAllStorefronts,
+  useAllTags,
+  useFilterOptions,
+  usePools,
+} from '@/hooks';
+import { OwnershipStatus, type LibraryKind } from '@/types';
+import { offeredPlatforms, offeredStorefronts } from '@/lib/offered-platforms';
 import { PLAY_STATUSES } from '@/lib/play-status';
 import { OwnershipStatusSelectItems } from '@/components/status-select-items';
 import {
@@ -28,6 +37,13 @@ import { useRef, useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useTranslation } from 'react-i18next';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
+import {
+  achievementFacetsActive,
+  achievementFilterLabel,
+  invalidAchievementFacet,
+  type AchievementFacets,
+} from '@/lib/achievements';
+import { AchievementFilterSection } from '@/components/achievement-filter-section';
 
 export interface GameFiltersProps {
   filters: {
@@ -35,6 +51,8 @@ export interface GameFiltersProps {
     status?: string[]; // Multi-select play statuses (OR-within-facet)
     ownershipStatus?: OwnershipStatus; // Filter by ownership status (matches if ANY platform has this status)
     isLoved?: boolean; // Filter by whether the game is marked as loved
+    kind?: LibraryKind; // Only DLC, or games and DLC; absent shows only games
+    onePerGame?: boolean; // One entry per game, by one of its versions (#2018)
     platforms?: string[]; // New: multi-select
     storefronts?: string[]; // New
     genres?: string[]; // New
@@ -42,6 +60,8 @@ export interface GameFiltersProps {
     themes?: string[]; // New: themes from IGDB
     playerPerspectives?: string[]; // New: player perspectives from IGDB
     tags?: string[]; // New
+    pools?: string[]; // Pool ids, and NOT_IN_ANY_POOL for games in none
+    achievements?: AchievementFacets; // Absent when no achievement facet is set
   };
   onFiltersChange: (filters: GameFiltersProps['filters']) => void;
   viewMode: 'grid' | 'list';
@@ -53,6 +73,9 @@ export interface GameFiltersProps {
 }
 
 export type GameFiltersValue = GameFiltersProps['filters'];
+
+/** The Pools facet's value for "Not in any pool". */
+export const NOT_IN_ANY_POOL = 'none';
 
 export function GameFilters({
   filters,
@@ -74,24 +97,25 @@ export function GameFilters({
   const { data: storefronts } = useAllStorefronts();
   const { data: filterOptions } = useFilterOptions();
   const { data: tags } = useAllTags();
+  const { data: pools } = usePools();
 
   // Convert data to MultiSelectFilter options
   // Add "Unknown" option and sort alphabetically
   const platformOptions: MultiSelectOption[] = [
-    ...(platforms?.map((p) => ({
+    ...offeredPlatforms(platforms ?? [], filters.platforms).map((p) => ({
       value: p.name,
       label: p.display_name,
       icon: <PlatformIcon platform={p} size="sm" decorative />,
-    })) ?? []),
+    })),
     { value: 'unknown', label: t('unknown', { ns: 'common' }) },
   ].sort((a, b) => a.label.localeCompare(b.label));
 
   const storefrontOptions: MultiSelectOption[] = [
-    ...(storefronts?.map((s) => ({
+    ...offeredStorefronts(storefronts ?? [], platforms ?? [], filters.storefronts).map((s) => ({
       value: s.name,
       label: s.display_name,
       icon: <StorefrontIcon storefront={s} size="sm" decorative />,
-    })) ?? []),
+    })),
     { value: 'unknown', label: t('unknown', { ns: 'common' }) },
   ].sort((a, b) => a.label.localeCompare(b.label));
   const genreOptions = filterOptions?.genres?.map((g) => ({ value: g, label: g })) ?? [];
@@ -100,6 +124,18 @@ export function GameFilters({
   const playerPerspectiveOptions =
     filterOptions?.playerPerspectives?.map((pp) => ({ value: pp, label: pp })) ?? [];
   const tagOptions = tags?.map((tag) => ({ value: tag.name, label: tag.name })) ?? [];
+  // Pools in the user's pool order, then "Not in any pool"; none while the
+  // user has no pools, which hides the facet.
+  const notInAnyPool = { value: NOT_IN_ANY_POOL, label: t('filters.notInAnyPool') };
+  const poolOptions: MultiSelectOption[] =
+    pools && pools.length > 0
+      ? [
+          ...[...pools]
+            .sort((a, b) => a.position - b.position)
+            .map((p) => ({ value: p.id, label: p.name })),
+          notInAnyPool,
+        ]
+      : [];
   const playStatusOptions = PLAY_STATUSES.map((s) => ({ value: s, label: playStatusLabel(s) }));
 
   const clearFilters = () => {
@@ -108,6 +144,8 @@ export function GameFilters({
       status: [],
       ownershipStatus: undefined,
       isLoved: undefined,
+      kind: undefined,
+      onePerGame: undefined,
       platforms: [],
       storefronts: [],
       genres: [],
@@ -115,7 +153,10 @@ export function GameFilters({
       themes: [],
       playerPerspectives: [],
       tags: [],
+      pools: [],
+      achievements: undefined,
     });
+    setTimeout(() => filtersButtonRef.current?.focus(), 0);
   };
 
   // One chip per active filter value (search is visible in its own input).
@@ -132,7 +173,8 @@ export function GameFilters({
       | 'gameModes'
       | 'themes'
       | 'playerPerspectives'
-      | 'tags',
+      | 'tags'
+      | 'pools',
     options: MultiSelectOption[],
   ) => {
     for (const value of filters[field] ?? []) {
@@ -162,6 +204,20 @@ export function GameFilters({
       remove: () => onFiltersChange({ ...filters, isLoved: undefined }),
     });
   }
+  if (filters.kind) {
+    chips.push({
+      key: 'kind',
+      label: filters.kind === 'dlc' ? t('filters.dlcOnly') : t('filters.gamesAndDlc'),
+      remove: () => onFiltersChange({ ...filters, kind: undefined }),
+    });
+  }
+  if (filters.onePerGame) {
+    chips.push({
+      key: 'onePerGame',
+      label: t('filters.onePerGameChip'),
+      remove: () => onFiltersChange({ ...filters, onePerGame: undefined }),
+    });
+  }
   multiFacet('platforms', platformOptions);
   multiFacet('storefronts', storefrontOptions);
   multiFacet('genres', genreOptions);
@@ -169,6 +225,23 @@ export function GameFilters({
   multiFacet('themes', themeOptions);
   multiFacet('playerPerspectives', playerPerspectiveOptions);
   multiFacet('tags', tagOptions);
+  multiFacet('pools', poolOptions.length > 0 ? poolOptions : [notInAnyPool]);
+  const achievementsLabel = achievementFilterLabel(t, filters.achievements ?? {});
+  if (achievementsLabel) {
+    // The library leaves out a range the server would refuse; the chip says so.
+    const applied = invalidAchievementFacet(filters.achievements ?? {}) == null;
+    chips.push({
+      key: 'achievements',
+      label: applied
+        ? achievementsLabel
+        : t('filters.achievements.notApplied', { label: achievementsLabel }),
+      remove: () => onFiltersChange({ ...filters, achievements: undefined }),
+    });
+  }
+
+  // Search text is no chip (it shows in its own box) but counts as a filter
+  // towards "Clear all".
+  const activeFilterCount = chips.length + (filters.search !== '' ? 1 : 0);
 
   // After a chip is removed, focus the chip that took its place, or the
   // previous one, or "Filters" when none remain.
@@ -185,14 +258,17 @@ export function GameFilters({
     <div className="flex flex-col gap-3">
       {/* Toolbar: one row from sm; below sm the search takes its own row */}
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="search"
-          placeholder={t('filters.searchPlaceholder')}
-          value={filters.search}
-          onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-          aria-label={t('filters.searchPlaceholder')}
-          className="basis-full sm:min-w-48 sm:flex-1 sm:basis-auto"
-        />
+        <div className="basis-full sm:min-w-48 sm:flex-1 sm:basis-auto">
+          <Input
+            type="search"
+            data-page-search
+            clearable
+            placeholder={t('filters.searchPlaceholder')}
+            value={filters.search}
+            onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
+            aria-label={t('filters.searchPlaceholder')}
+          />
+        </div>
 
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>
@@ -253,6 +329,24 @@ export function GameFilters({
                   <SelectItem value="false">{t('filters.notLoved')}</SelectItem>
                 </SelectContent>
               </Select>
+              <Select
+                value={filters.kind ?? 'game'}
+                onValueChange={(value) =>
+                  onFiltersChange({
+                    ...filters,
+                    kind: value === 'game' ? undefined : (value as LibraryKind),
+                  })
+                }
+              >
+                <SelectTrigger aria-label={t('filters.kindPlaceholder')}>
+                  <SelectValue placeholder={t('filters.kindPlaceholder')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="game">{t('filters.gamesOnly')}</SelectItem>
+                  <SelectItem value="dlc">{t('filters.dlcOnly')}</SelectItem>
+                  <SelectItem value="all">{t('filters.gamesAndDlc')}</SelectItem>
+                </SelectContent>
+              </Select>
               <MultiSelectFilter
                 label={t('filters.platforms')}
                 options={platformOptions}
@@ -297,6 +391,40 @@ export function GameFilters({
                 selected={filters.tags ?? []}
                 onChange={(selected) => onFiltersChange({ ...filters, tags: selected })}
               />
+              {poolOptions.length > 0 && (
+                <MultiSelectFilter
+                  label={t('filters.pools')}
+                  options={poolOptions}
+                  selected={filters.pools ?? []}
+                  onChange={(selected) => onFiltersChange({ ...filters, pools: selected })}
+                />
+              )}
+              <AchievementFilterSection
+                idPrefix="filter"
+                value={filters.achievements ?? {}}
+                onChange={(achievements) =>
+                  onFiltersChange({
+                    ...filters,
+                    achievements: achievementFacetsActive(achievements) ? achievements : undefined,
+                  })
+                }
+              />
+              <div className="flex items-start gap-3">
+                <Switch
+                  id="filter-one-per-game"
+                  checked={filters.onePerGame ?? false}
+                  onCheckedChange={(checked) =>
+                    onFiltersChange({ ...filters, onePerGame: checked || undefined })
+                  }
+                  aria-describedby="filter-one-per-game-hint"
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="filter-one-per-game">{t('filters.onePerGame')}</Label>
+                  <p id="filter-one-per-game-hint" className="text-body-sm text-muted-foreground">
+                    {t('filters.onePerGameHint')}
+                  </p>
+                </div>
+              </div>
             </div>
           </SheetContent>
         </Sheet>
@@ -394,7 +522,7 @@ export function GameFilters({
               </li>
             ))}
           </ul>
-          {chips.length > 1 && (
+          {activeFilterCount > 1 && (
             <Button variant="link" size="sm" className="h-7 px-1" onClick={clearFilters}>
               {t('filters.clearAll')}
             </Button>

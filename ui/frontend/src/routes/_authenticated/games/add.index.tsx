@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
@@ -12,8 +12,15 @@ import type { IGDBGameCandidate } from '@/types';
 
 export const SELECTED_GAME_STORAGE_KEY = 'nexorious_selected_game';
 
+/** The page's search: a query to fill in. The router reads a numeric title as a number. */
+function parseAddGameSearch(search: Record<string, unknown>): { q?: string } {
+  return search.q === undefined ? {} : { q: String(search.q) };
+}
+
 export const Route = createFileRoute('/_authenticated/games/add/')({
   head: () => ({ meta: [{ title: i18n.t('add.pageTitle', { ns: 'games' }) }] }),
+  // The Command menu opens the page with its query filled in (?q=).
+  validateSearch: parseAddGameSearch,
   component: AddGamePage,
 });
 
@@ -22,6 +29,7 @@ export function AddGamePage() {
   const navigate = useNavigate();
   const { data: health } = useHealthStatus();
   const igdbUnavailable = health?.igdb_status !== undefined && health.igdb_status !== 'ok';
+  const { q } = useSearch({ strict: false }) as { q?: string };
 
   const handleGameSelect = (game: IGDBGameCandidate) => {
     // Already in the library or wishlist: jump straight to the detail page
@@ -41,11 +49,16 @@ export function AddGamePage() {
 
   const search = (
     <IGDBSearch
+      // Another query from the Command menu starts the search over.
+      key={q}
+      initialQuery={q}
       onSelect={handleGameSelect}
       autoFocus
+      pageSearch
       placeholder={t('add.searchPlaceholder')}
       disabled={igdbUnavailable}
       showLibraryStatus
+      initialShow="games"
     />
   );
 

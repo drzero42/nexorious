@@ -16,7 +16,9 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/gamedlc"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -71,6 +73,9 @@ type IGDBSearchRequest struct {
 	Query          string  `json:"query"`
 	Limit          int     `json:"limit"`
 	ExternalGameID *string `json:"external_game_id,omitempty"`
+	// Show is which entries the search shows: "games", "dlc" or "all"
+	// (enum.IGDBSearchShow). Absent means "all" (#2097).
+	Show enum.IGDBSearchShow `json:"show,omitempty"`
 }
 
 // IGDBImportRequest is the request body for POST /api/games/igdb-import.
@@ -94,6 +99,12 @@ func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 	}
 	if req.Limit > 50 {
 		req.Limit = 50
+	}
+	if req.Show == "" {
+		req.Show = enum.IGDBSearchShowAll
+	}
+	if !req.Show.Valid() {
+		return apierror.New(apierror.InvalidSearchShow).InErrorField()
 	}
 
 	ctx := c.Request().Context()
@@ -125,7 +136,7 @@ func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 		return h.mapIGDBError(c, igdb.ErrIGDBNotConfigured)
 	}
 
-	results, err := h.searchIGDBWithIDInference(ctx, req.Query, req.Limit, platformIDs)
+	results, err := h.searchIGDBWithIDInference(ctx, req.Query, req.Limit, platformIDs, req.Show)
 	if err != nil {
 		return h.mapIGDBError(c, err)
 	}
@@ -161,10 +172,12 @@ var bareIDQueryPattern = regexp.MustCompile(`^\d+$`)
 //     discoverable by name).
 //   - anything else → ordinary name search.
 //
+// show filters the name search only: an ID lookup asks for that exact entry.
+//
 // A not-found ID lookup is non-fatal: for the bare form it falls through to the
 // name results; for the explicit form it yields an empty list (search
 // semantics) rather than a 404.
-func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query string, limit int, platformIDs []int) ([]igdb.GameMetadata, error) {
+func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow) ([]igdb.GameMetadata, error) {
 	if m := igdbIDQueryPattern.FindStringSubmatch(query); m != nil {
 		id, err := strconv.Atoi(m[1])
 		if err != nil {
@@ -192,7 +205,7 @@ func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query stri
 			default:
 				return nil, lookupErr
 			}
-			nameResults, err := h.igdb.SearchGames(ctx, query, limit, platformIDs)
+			nameResults, err := h.igdb.SearchGames(ctx, query, limit, platformIDs, show, igdb.WithAlternativeNames)
 			if err != nil {
 				return nil, err
 			}
@@ -201,7 +214,7 @@ func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query stri
 		// Numeric but overflows int — fall through to a plain name search.
 	}
 
-	return h.igdb.SearchGames(ctx, query, limit, platformIDs)
+	return h.igdb.SearchGames(ctx, query, limit, platformIDs, show, igdb.WithAlternativeNames)
 }
 
 // mergeIGDBByID prepends an ID-lookup match (if any) to name-search results,
@@ -245,6 +258,34 @@ func (h *GamesHandler) HandleGetIGDBGame(c *echo.Context) error {
 		Games: candidates,
 		Total: 1,
 	})
+}
+
+// HandleListIGDBDLC handles GET /api/games/igdb/:igdb_id/dlc: the game's DLC
+// as IGDB lists it now (enum.DLCGameTypes), each marked when the user has
+// added it. It backs the Add DLC dialog, which the user opens; a game's page
+// never calls it (#2017).
+func (h *GamesHandler) HandleListIGDBDLC(c *echo.Context) error {
+	igdbID, err := strconv.Atoi(c.Param("igdb_id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid IGDB ID"})
+	}
+	if !h.igdb.Configured() {
+		return h.mapIGDBError(c, igdb.ErrIGDBNotConfigured)
+	}
+
+	ctx := c.Request().Context()
+	results, err := h.igdb.ListDLC(ctx, igdbID, enum.DLCGameTypes)
+	if err != nil {
+		return h.mapIGDBError(c, err)
+	}
+	candidates := make([]IGDBGameCandidate, len(results))
+	for i, md := range results {
+		candidates[i] = metadataToCandidate(md)
+	}
+	if err := h.annotateLibraryMembership(ctx, auth.UserIDFromContext(c), candidates); err != nil {
+		slog.ErrorContext(ctx, "HandleListIGDBDLC: library membership annotation failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+	}
+	return c.JSON(http.StatusOK, IGDBSearchResponse{Games: candidates, Total: len(candidates)})
 }
 
 // HandleImportFromIGDB handles POST /api/games/igdb-import.
@@ -457,4 +498,27 @@ func metadataToCandidate(md igdb.GameMetadata) IGDBGameCandidate {
 		HowlongtobeatExtra:         md.HowlongtobeatExtra,
 		HowlongtobeatCompletionist: md.HowlongtobeatCompletionist,
 	}
+}
+
+// userGameDLCResponse is a game's DLC and parent, and whether IGDB is
+// configured, which with Related.HasDLC decides whether the SPA offers Add DLC.
+type userGameDLCResponse struct {
+	gamedlc.Related
+	IGDBConfigured bool `json:"igdb_configured"`
+}
+
+// HandleGetUserGameDLC handles GET /api/user-games/:id/dlc: the DLC of the
+// user game's game that the user has added and, for a DLC, its parent game
+// (internal/gamedlc). It reads only the database; Configured checks the
+// credentials, not IGDB.
+func (h *GamesHandler) HandleGetUserGameDLC(c *echo.Context) error {
+	ctx := c.Request().Context()
+	related, err := gamedlc.ForUserGame(ctx, h.db, auth.UserIDFromContext(c), c.Param("id"))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apierror.New(apierror.UserGameNotFound)
+		}
+		return dbError(ctx, "get user game DLC", err)
+	}
+	return c.JSON(http.StatusOK, userGameDLCResponse{Related: related, IGDBConfigured: h.igdb.Configured()})
 }

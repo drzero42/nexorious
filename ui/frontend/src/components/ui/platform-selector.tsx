@@ -2,6 +2,9 @@ import * as React from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown, Monitor, Plus, X } from 'lucide-react';
+import { ChoosePlatformsButton } from '@/components/choose-platforms-button';
+import { splitByIgdb } from '@/lib/igdb-platforms';
+import { offeredPlatforms } from '@/lib/offered-platforms';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -181,14 +184,14 @@ function StorefrontSelector({
 export interface PlatformSelectorProps {
   /** Currently selected platforms with optional storefronts */
   selectedPlatforms: PlatformSelection[];
-  /** Available platforms to choose from */
+  /** All platforms; a row's list offers those that are on for the user */
   availablePlatforms: Platform[];
+  /** The platforms IGDB lists for the game, which a row's list shows first */
+  igdbPlatformIds?: number[];
   /** Callback when selection changes */
   onChange: (selections: PlatformSelection[]) => void;
   /** Whether the selector is disabled */
   disabled?: boolean;
-  /** Placeholder text for an empty platform picker */
-  placeholder?: string;
   /** Additional class name */
   className?: string;
   /** ID for accessibility */
@@ -199,8 +202,10 @@ interface PlatformRowEditorProps {
   selection: PlatformSelection;
   allRows: PlatformSelection[];
   availablePlatforms: Platform[];
-  placeholder: string;
+  igdbPlatformIds?: number[];
   disabled: boolean;
+  /** The row was just added: its platforms are listed right away. */
+  justAdded: boolean;
   onPlatformChange: (key: string, platformName: string) => void;
   onStorefrontChange: (key: string, storefront: string | undefined) => void;
   onRemove: (key: string) => void;
@@ -210,29 +215,42 @@ function PlatformRowEditor({
   selection,
   allRows,
   availablePlatforms,
-  placeholder,
+  igdbPlatformIds,
   disabled,
+  justAdded,
   onPlatformChange,
   onStorefrontChange,
   onRemove,
 }: PlatformRowEditorProps) {
   const { t } = useTranslation('shell');
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(justAdded);
   const [searchQuery, setSearchQuery] = React.useState('');
 
+  const placeholder = t('platformSelector.selectPlatform');
   const platform = availablePlatforms.find((p) => p.name === selection.platform);
   const otherRows = React.useMemo(
     () => allRows.filter((r) => r.key !== selection.key),
     [allRows, selection.key],
   );
 
-  const filteredPlatforms = React.useMemo(() => {
-    if (!searchQuery.trim()) return availablePlatforms;
-    const query = searchQuery.toLowerCase();
-    return availablePlatforms.filter(
-      (p) => p.display_name.toLowerCase().includes(query) || p.name.toLowerCase().includes(query),
+  // The groups the search leaves something of. Without platforms IGDB lists,
+  // it is the full list, without a heading.
+  const groups = React.useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const matches = (p: Platform) =>
+      p.display_name.toLowerCase().includes(query) || p.name.toLowerCase().includes(query);
+    const { listed, others } = splitByIgdb(
+      offeredPlatforms(availablePlatforms, [selection.platform]),
+      igdbPlatformIds,
     );
-  }, [availablePlatforms, searchQuery]);
+    return [
+      { heading: t('platformSelector.availableOn'), platforms: listed.filter(matches) },
+      {
+        heading: listed.length > 0 ? t('platformSelector.otherPlatforms') : undefined,
+        platforms: others.filter(matches),
+      },
+    ].filter((group) => group.platforms.length > 0);
+  }, [availablePlatforms, selection.platform, igdbPlatformIds, searchQuery, t]);
 
   const hasStorefronts = (platform?.storefronts?.length ?? 0) > 0;
 
@@ -271,11 +289,12 @@ function PlatformRowEditor({
               onValueChange={setSearchQuery}
             />
             <CommandList>
-              {filteredPlatforms.length === 0 ? (
+              {groups.length === 0 && (
                 <CommandEmpty>{t('platformSelector.noPlatformsFound')}</CommandEmpty>
-              ) : (
-                <CommandGroup heading={t('platformSelector.platforms')}>
-                  {filteredPlatforms.map((p) => {
+              )}
+              {groups.map((group) => (
+                <CommandGroup key={group.heading ?? ''} heading={group.heading}>
+                  {group.platforms.map((p) => {
                     const isCurrent = p.name === selection.platform;
                     const itemDisabled = !isCurrent && isPlatformExhausted(p, otherRows);
                     return (
@@ -298,9 +317,13 @@ function PlatformRowEditor({
                     );
                   })}
                 </CommandGroup>
-              )}
+              ))}
             </CommandList>
           </Command>
+          {/* Outside Command, which would take the button's Enter. */}
+          <div className="border-t px-3 py-2">
+            <ChoosePlatformsButton />
+          </div>
         </PopoverContent>
       </Popover>
 
@@ -333,19 +356,19 @@ function PlatformRowEditor({
 export function PlatformSelector({
   selectedPlatforms,
   availablePlatforms,
+  igdbPlatformIds,
   onChange,
   disabled = false,
-  placeholder,
   className,
   id,
 }: PlatformSelectorProps) {
   const { t } = useTranslation('shell');
+  const [addedKey, setAddedKey] = React.useState<string>();
   const handleAddRow = () => {
     if (disabled) return;
-    onChange([
-      ...selectedPlatforms,
-      { key: newSelectionKey(), platform: '', storefront: undefined },
-    ]);
+    const key = newSelectionKey();
+    setAddedKey(key);
+    onChange([...selectedPlatforms, { key, platform: '', storefront: undefined }]);
   };
 
   const handlePlatformChange = (key: string, platformName: string) => {
@@ -370,6 +393,8 @@ export function PlatformSelector({
     onChange(selectedPlatforms.filter((s) => s.key !== key));
   };
 
+  // Of all platforms, so that a row's list, which leads to the platform choices,
+  // can still be opened when the ones offered are used up.
   const allExhausted =
     availablePlatforms.length > 0 &&
     availablePlatforms.every((p) => isPlatformExhausted(p, selectedPlatforms));
@@ -384,8 +409,9 @@ export function PlatformSelector({
               selection={selection}
               allRows={selectedPlatforms}
               availablePlatforms={availablePlatforms}
-              placeholder={placeholder ?? t('platformSelector.selectPlatform')}
+              igdbPlatformIds={igdbPlatformIds}
               disabled={disabled}
+              justAdded={selection.key === addedKey}
               onPlatformChange={handlePlatformChange}
               onStorefrontChange={handleStorefrontChange}
               onRemove={handleRemove}

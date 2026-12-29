@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setGameReturn, getGameReturn, navigateToGameReturn } from './game-return';
+import { setGameReturn, getGameReturn, navigateToGameReturn, setReturnToGame } from './game-return';
 
 describe('game-return referrer helper', () => {
   beforeEach(() => {
@@ -68,5 +68,44 @@ describe('game-return referrer helper', () => {
     const navigate = vi.fn();
     navigateToGameReturn(navigate);
     expect(navigate).toHaveBeenCalledWith({ to: '/games' });
+  });
+
+  describe('returning to a game (#2017)', () => {
+    const library = { to: '/games', search: { status: 'completed' }, label: 'games' as const };
+
+    it('returns to the game, then to where the game was opened from', () => {
+      const navigate = vi.fn();
+      setGameReturn(library);
+      setReturnToGame('ug-bl4', 'Borderlands 4');
+
+      expect(getGameReturn()).toMatchObject({
+        to: '/games/$id',
+        params: { id: 'ug-bl4' },
+        label: 'game',
+        title: 'Borderlands 4',
+      });
+      navigateToGameReturn(navigate);
+      expect(navigate).toHaveBeenCalledWith({ to: '/games/$id', params: { id: 'ug-bl4' } });
+
+      // Back on Borderlands 4, its back button leads to the library again.
+      expect(getGameReturn('ug-bl4')).toEqual(library);
+      navigateToGameReturn(navigate, 'ug-bl4');
+      expect(navigate).toHaveBeenLastCalledWith({ to: '/games', search: { status: 'completed' } });
+    });
+
+    it('never offers a way back to the page itself', () => {
+      // The browser's back button left the DLC without using the stored return.
+      setGameReturn(library);
+      setReturnToGame('ug-bl4', 'Borderlands 4');
+      expect(getGameReturn('ug-bl4')).toEqual(library);
+    });
+
+    it('drops a stored game without its title', () => {
+      sessionStorage.setItem(
+        'game_return',
+        JSON.stringify({ to: '/games/$id', params: { id: 'x' }, label: 'game' }),
+      );
+      expect(getGameReturn()).toEqual({ to: '/games', label: 'games' });
+    });
   });
 });

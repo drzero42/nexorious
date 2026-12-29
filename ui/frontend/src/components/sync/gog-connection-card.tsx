@@ -21,6 +21,7 @@ import {
   HandoffControls,
   helpMarkup,
   UnavailableNotice,
+  UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -124,6 +125,7 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
                 description={t('connection.reauthorize', { service })}
               />
             )}
+            {status === 'notConnected' && <UnofficialConnectionNote service={service} />}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isConnecting} />
 

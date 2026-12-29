@@ -8,7 +8,14 @@ import { useUserGames, useUserGameIds, useAllPlatforms, useAllStorefronts } from
 import { useDocumentTitleOverride } from '@/lib/document-title';
 import { buildLibraryTitle } from '@/lib/library-title';
 import { DEFAULT_SORT_ORDER, type SortField, type SortOrder } from '@/lib/sort-options';
+import {
+  achievementFacetsFromSearch,
+  achievementFacetsToSearch,
+  invalidAchievementFacet,
+} from '@/lib/achievements';
 import type { GameReturn } from '@/lib/game-return';
+import { parsePage, parsePerPage, useGamesListPageParams } from '@/lib/page-params';
+import { LIBRARY_DEFAULT_STATUSES } from '@/lib/play-status';
 import {
   saveLibraryPrefs,
   loadLibraryPrefs,
@@ -21,23 +28,32 @@ import {
   GameList,
   BulkActions,
   GamesPagination,
+  NOT_IN_ANY_POOL,
   type GameFiltersValue,
 } from '@/components/games';
 import { toast } from 'sonner';
-import type { OwnershipStatus, SelectionMode } from '@/types';
+import type { GameKind, LibraryKind, OwnershipStatus, SelectionMode } from '@/types';
+
+/** The Pools facet's values as the API's in_pool ids and no_pool flag. */
+function poolFacet(pools: string[]): { inPool?: string[]; noPool?: boolean } {
+  const inPool = pools.filter((p) => p !== NOT_IN_ANY_POOL);
+  return {
+    inPool: inPool.length > 0 ? inPool : undefined,
+    noPool: pools.includes(NOT_IN_ANY_POOL) || undefined,
+  };
+}
+
+// The API's games vs. DLC facet for the library's choice: only games unless
+// DLC or both are picked.
+function apiKind(kind: LibraryKind | undefined): GameKind | undefined {
+  if (kind === 'all') return undefined;
+  return kind ?? 'game';
+}
 
 export const Route = createFileRoute('/_authenticated/games/')({
   head: () => ({ meta: [{ title: i18n.t('library.pageTitle', { ns: 'games' }) }] }),
   component: GamesPage,
 });
-
-const VALID_PER_PAGE = [25, 50, 100, 500] as const;
-type PerPage = (typeof VALID_PER_PAGE)[number];
-
-function parsePerPage(raw: string): PerPage {
-  const n = parseInt(raw, 10);
-  return (VALID_PER_PAGE as readonly number[]).includes(n) ? (n as PerPage) : 50;
-}
 
 function GamesPageContent() {
   const { t } = useTranslation(['games', 'common']);
@@ -69,11 +85,18 @@ function GamesPageContent() {
       ownershipParam && ownershipParam !== 'null' ? (ownershipParam as OwnershipStatus) : undefined;
     const lovedParam = getOne('loved');
     const isLoved = lovedParam === 'true' ? true : lovedParam === 'false' ? false : undefined;
+    const kindParam = getOne('kind');
+    // Only games unless DLC or both are picked (?kind=game, from before games
+    // became the default, is the default).
+    const kind: LibraryKind | undefined =
+      kindParam === 'dlc' || kindParam === 'all' ? kindParam : undefined;
     return {
       search: (s['q'] as string) ?? '',
       status,
       ownershipStatus,
       isLoved,
+      kind,
+      onePerGame: getOne('onePerGame') === 'true' || undefined,
       platforms: getAll('platform'),
       storefronts: getAll('storefront'),
       genres: getAll('genre'),
@@ -81,6 +104,8 @@ function GamesPageContent() {
       themes: getAll('theme'),
       playerPerspectives: getAll('playerPerspective'),
       tags: getAll('tag'),
+      pools: getAll('inPool'),
+      achievements: achievementFacetsFromSearch(getOne),
     };
   }, [search]);
 
@@ -88,9 +113,8 @@ function GamesPageContent() {
   const sortBy = (s['sort'] as SortField) ?? 'title';
   const sortOrder = (s['order'] as SortOrder) ?? 'asc';
   const viewMode = (s['view'] as 'grid' | 'list') ?? 'grid';
-  const rawPage = parseInt(s['page'] ?? '1', 10);
-  const currentPage = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
-  const currentPerPage = parsePerPage(s['perPage'] ?? '50');
+  const currentPage = parsePage(s['page']);
+  const currentPerPage = parsePerPage(s['perPage']);
 
   // Reflect the active filters/sort in the browser tab title. Besides being
   // informative, this keeps Firefox Android from reverting the tab to the URL
@@ -145,9 +169,12 @@ function GamesPageContent() {
   const filterFields = useMemo(
     () => ({
       search: filters.search || undefined,
-      status: filters.status.length > 0 ? filters.status : undefined,
+      status: filters.status.length > 0 ? filters.status : LIBRARY_DEFAULT_STATUSES,
       ownershipStatus: filters.ownershipStatus,
       isLoved: filters.isLoved,
+      kind: apiKind(filters.kind),
+      // Select-all takes it too, so it selects only the listed entries.
+      onePerGame: filters.onePerGame,
       platform: filters.platforms.length > 0 ? filters.platforms : undefined,
       storefront: filters.storefronts.length > 0 ? filters.storefronts : undefined,
       genre: filters.genres.length > 0 ? filters.genres : undefined,
@@ -156,6 +183,12 @@ function GamesPageContent() {
       playerPerspective:
         filters.playerPerspectives.length > 0 ? filters.playerPerspectives : undefined,
       tags: filters.tags.length > 0 ? filters.tags : undefined,
+      ...poolFacet(filters.pools),
+      // A range the server would refuse is not sent; the filter sheet says why.
+      achievements:
+        filters.achievements && invalidAchievementFacet(filters.achievements) == null
+          ? filters.achievements
+          : undefined,
     }),
     [filters],
   );
@@ -187,12 +220,11 @@ function GamesPageContent() {
   const totalCount = data?.total ?? 0;
   const visibleCount = games.length;
 
-  // Reset to page 1 if the URL page exceeds available pages after data loads
-  useEffect(() => {
-    if (data && data.pages > 0 && currentPage > data.pages) {
-      updateParams({ page: undefined });
-    }
-  }, [data, currentPage, updateParams]);
+  const { pastLastPage, onPageChange, onPerPageChange } = useGamesListPageParams({
+    page: currentPage,
+    pages: data?.pages,
+    writeParams: updateParams,
+  });
 
   // Hook for fetching all IDs (disabled by default)
   const { refetch: fetchAllIds } = useUserGameIds(idsQueryParams, { enabled: false });
@@ -205,6 +237,8 @@ function GamesPageContent() {
         status: newFilters.status,
         ownership: newFilters.ownershipStatus,
         loved: newFilters.isLoved === undefined ? undefined : String(newFilters.isLoved),
+        kind: newFilters.kind,
+        onePerGame: newFilters.onePerGame ? 'true' : undefined,
         platform: newFilters.platforms,
         storefront: newFilters.storefronts,
         genre: newFilters.genres,
@@ -212,6 +246,8 @@ function GamesPageContent() {
         theme: newFilters.themes,
         playerPerspective: newFilters.playerPerspectives,
         tag: newFilters.tags,
+        inPool: newFilters.pools,
+        ...achievementFacetsToSearch(newFilters.achievements),
         page: undefined,
       });
       setSelectedIds(new Set());
@@ -300,23 +336,18 @@ function GamesPageContent() {
 
   const handlePageChange = useCallback(
     (page: number) => {
-      updateParams({ page: page === 1 ? undefined : String(page) });
-      setSelectedIds(new Set());
-      setSelectionMode('manual');
+      onPageChange(page);
+      clearSelection();
     },
-    [updateParams],
+    [onPageChange, clearSelection],
   );
 
   const handlePerPageChange = useCallback(
     (perPage: number) => {
-      updateParams({
-        perPage: perPage === 50 ? undefined : String(perPage),
-        page: undefined,
-      });
-      setSelectedIds(new Set());
-      setSelectionMode('manual');
+      onPerPageChange(perPage);
+      clearSelection();
     },
-    [updateParams],
+    [onPerPageChange, clearSelection],
   );
 
   const gameReturn: GameReturn = {
@@ -379,7 +410,7 @@ function GamesPageContent() {
       {viewMode === 'grid' ? (
         <GameGrid
           games={games}
-          isLoading={isLoading}
+          isLoading={isLoading || pastLastPage}
           selectedIds={selectedIds}
           onSelectGame={handleSelectGame}
           gameReturn={gameReturn}
@@ -387,10 +418,16 @@ function GamesPageContent() {
       ) : (
         <GameList
           games={games}
-          isLoading={isLoading}
+          isLoading={isLoading || pastLastPage}
           selectedIds={selectedIds}
           onSelectGame={handleSelectGame}
           gameReturn={gameReturn}
+          sort={{
+            sortBy,
+            sortOrder,
+            onSortByChange: handleSortByChange,
+            onSortOrderToggle: handleSortOrderToggle,
+          }}
         />
       )}
 

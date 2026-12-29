@@ -13,6 +13,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -43,9 +44,16 @@ func syncKind() *joblifecycle.Kind {
 		DuplicateKey: func(j *models.Job) (joblifecycle.DupKey, bool) {
 			return joblifecycle.DupKey{Source: j.Source, UserID: j.UserID}, true
 		},
-		HasEffects: func(joblifecycle.Outcome) bool { return true },
+		HasEffects: endingEffectsOnly,
 		Effects:    syncEffects,
-		Observer:   syncObserver{},
+		// A failed item fails its game (#2101), whoever failed it.
+		ItemFailed: func(ctx context.Context, tx bun.Tx, _ *models.Job, it *models.JobItem) error {
+			if it.ExternalGameID == nil {
+				return nil
+			}
+			return externalgame.MarkFailed(ctx, tx, *it.ExternalGameID)
+		},
+		Observer: syncObserver{},
 	}
 }
 
@@ -89,31 +97,43 @@ func syncEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
 		return syncCompletedEffects(ctx, db, e)
 	case joblifecycle.OutcomeFailed:
 		return syncFailedEffects(ctx, db, e)
-	case joblifecycle.OutcomeAwaitingReview:
-		var n int
-		if err := db.NewRaw(
-			`SELECT count(*) FROM job_items WHERE job_id = ? AND status = ?`, e.Job.ID, models.JobItemStatusPendingReview,
-		).Scan(ctx, &n); err != nil {
-			return fmt.Errorf("count items in review: %w", err)
-		}
-		return emitAll(ctx, db, notify.EmitParams{
-			Type: notify.TypeSyncNeedsReview, Scope: notify.ScopeUser, ActorUserID: e.Job.UserID,
-			Payload:  notify.SyncNeedsReviewPayload{Storefront: e.Job.Source, Count: n, JobID: e.Job.ID},
-			DedupKey: e.Job.ID + ":" + notify.TypeSyncNeedsReview,
-		})
 	}
 	return nil
 }
 
-// syncCompletedEffects sends sync completed (or completed with errors) and the
-// sync diff, then queues the store-link refresh for the storefront.
+// newlyUnmatched counts the sets of editions (externalgame.EditionKey) with a
+// game the Job left Unmatched (unmatchedResult) that is still Unmatched and
+// that no earlier sync left Unmatched: a game that stays Unmatched across
+// syncs is reported once (#2101).
+func newlyUnmatched(ctx context.Context, db bun.IDB, jobID string) (int, error) {
+	var n int
+	if err := db.NewRaw(`
+		SELECT count(DISTINCT (`+externalgame.EditionKey("eg")+`))
+		FROM job_items ji
+		JOIN external_games eg ON eg.id = ji.external_game_id
+		WHERE ji.job_id = ? AND ji.result @> ?::jsonb AND eg.state = ?
+		  AND NOT EXISTS (
+			SELECT 1 FROM job_items p
+			WHERE p.external_game_id = ji.external_game_id AND p.job_id <> ji.job_id
+			  AND p.created_at < ji.created_at AND p.result @> ?::jsonb)`,
+		jobID, string(unmatchedResult), models.ExternalGameUnmatched, string(unmatchedResult),
+	).Scan(ctx, &n); err != nil {
+		return 0, fmt.Errorf("count newly unmatched games: %w", err)
+	}
+	return n, nil
+}
+
+// syncCompletedEffects sends sync completed (or completed with errors), the
+// sync diff and sync.needs_review when the sync newly left games Unmatched,
+// then queues the store-link refresh for the storefront: the Unmatched list
+// shows each game's store link.
 func syncCompletedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
 	job := e.Job
 	failed, err := joblifecycle.FailedItemCount(ctx, db, job.ID)
 	if err != nil {
 		return err
 	}
-	events := make([]notify.EmitParams, 0, 2)
+	events := make([]notify.EmitParams, 0, 3)
 	if failed > 0 {
 		events = append(events, notify.EmitParams{
 			Type: notify.TypeSyncCompletedWithErrors, Scope: notify.ScopeUser, ActorUserID: job.UserID,
@@ -127,6 +147,17 @@ func syncCompletedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect
 			DedupKey: job.ID + ":" + notify.TypeSyncCompleted,
 		})
 	}
+	unmatched, err := newlyUnmatched(ctx, db, job.ID)
+	if err != nil {
+		return err
+	}
+	if unmatched > 0 {
+		events = append(events, notify.EmitParams{
+			Type: notify.TypeSyncNeedsReview, Scope: notify.ScopeUser, ActorUserID: job.UserID,
+			Payload:  notify.SyncNeedsReviewPayload{Storefront: job.Source, Count: unmatched, JobID: job.ID},
+			DedupKey: job.ID + ":" + notify.TypeSyncNeedsReview,
+		})
+	}
 	diff, err := syncDiff(ctx, db, job)
 	if err != nil {
 		return err
@@ -137,9 +168,14 @@ func syncCompletedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect
 	if err := emitAll(ctx, db, events...); err != nil {
 		return err
 	}
-	// Scoped, incremental store-link enrichment for this storefront. Its
-	// dispatch creates its own Job; run again it finds nothing new to do.
-	if err := e.Insert(ctx, StoreLinkRefreshDispatchArgs{UserID: job.UserID, Storefront: job.Source}); err != nil {
+	return queueStoreLinkRefresh(ctx, e)
+}
+
+// queueStoreLinkRefresh queues the scoped, incremental store-link enrichment
+// for the sync's user and storefront. Its dispatch creates its own Job, skips
+// while an equivalent one is active, and run again finds nothing new to do.
+func queueStoreLinkRefresh(ctx context.Context, e joblifecycle.Effect) error {
+	if err := e.Insert(ctx, StoreLinkRefreshDispatchArgs{UserID: e.Job.UserID, Storefront: e.Job.Source}); err != nil {
 		return fmt.Errorf("queue store-link refresh: %w", err)
 	}
 	return nil
@@ -167,11 +203,7 @@ func syncFailedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 			return err
 		}
 		if subscribed {
-			return emitAll(ctx, db, notify.EmitParams{
-				Type: notify.TypeSyncAuthExpired, Scope: notify.ScopeUser, ActorUserID: job.UserID,
-				Payload:  notify.SyncAuthExpiredPayload{Storefront: job.Source},
-				DedupKey: job.ID + ":" + notify.TypeSyncAuthExpired,
-			})
+			return emitAll(ctx, db, authExpiredEvent(job.UserID, job.Source, job.ID))
 		}
 		// Not subscribed to the actionable event: sync.failed, so nobody is
 		// left silent.
@@ -186,6 +218,16 @@ func syncFailedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 		return nil
 	}
 	return emitAll(ctx, db, syncFailedEvent(job, jobFailure(job)))
+}
+
+// authExpiredEvent tells the user the storefront refused a sign-in and it must
+// be entered again.
+func authExpiredEvent(userID, storefront, jobID string) notify.EmitParams {
+	return notify.EmitParams{
+		Type: notify.TypeSyncAuthExpired, Scope: notify.ScopeUser, ActorUserID: userID,
+		Payload:  notify.SyncAuthExpiredPayload{Storefront: storefront},
+		DedupKey: jobID + ":" + notify.TypeSyncAuthExpired,
+	}
 }
 
 func syncFailedEvent(job *models.Job, f storedFailure) notify.EmitParams {

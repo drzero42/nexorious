@@ -52,6 +52,13 @@ export function missingCommitType(title, body) {
   return commitOverride(body) === '' && !/^\s*[\w-]+(\(.*?\))?!?:/.test(title);
 }
 
+// The error for a title missingCommitType rejects. It speaks to a first-time
+// contributor: one sentence on how to fix the title, and that the maintainer
+// can fix it instead.
+export const MISSING_TYPE_ERROR =
+  '::error::Start the PR title with a type such as `fix: `, `feat: ` or `docs: ` ' +
+  "(for example `fix: show the right cover art`); if you're not sure which fits, the maintainer can edit the title for you.";
+
 // Whether release-please dropping this commit would change a release. With the
 // default changelog sections only feat/fix/perf/revert are user-facing; any
 // other type is hidden, so losing it is harmless — unless it is a breaking
@@ -85,11 +92,7 @@ if (import.meta.main) {
   }
 
   if (missingCommitType(title, body)) {
-    console.error(
-      '::error::The PR title has no Conventional Commit type, so release-please would leave ' +
-        'this PR out of the changelog and the version bump. Title it as a Conventional Commit ' +
-        '(e.g. `fix: …`, `feat: …`, `chore: …`); see CONTRIBUTING.md.',
-    );
+    console.error(MISSING_TYPE_ERROR);
     console.error(`  Title: ${title}`);
     process.exit(1);
   }

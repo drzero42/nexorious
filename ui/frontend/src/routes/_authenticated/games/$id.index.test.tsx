@@ -15,14 +15,20 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
     ...actual,
     useNavigate: () => mockNavigate,
     useSearch: () => ({}),
+    Link: ({ children }: { children: React.ReactNode }) => <a href="#">{children}</a>,
   };
 });
 
 vi.mock('@/hooks', () => ({
   useUserGame: vi.fn(),
+  useUserGameDlc: vi.fn(() => ({ data: undefined })),
+  useUserGameVersions: vi.fn(() => ({ data: undefined })),
+  useIGDBDlc: vi.fn(() => ({ data: [], isFetching: false, error: null })),
   useDeleteUserGame: vi.fn(),
   useSettings: vi.fn(),
   useMoveToLibrary: vi.fn(),
+  useSetCustomCover: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useRemoveCustomCover: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useAllPlatforms: vi.fn(),
   // Pool hooks consumed by the always-mounted AddToPoolDialog. Inline default
   // implementations (survive vi.clearAllMocks, which only clears call history).
@@ -325,6 +331,93 @@ describe('GameDetailPage — IGDB rating display', () => {
   });
 });
 
+describe('GameDetailPage — Achievement progress', () => {
+  const copy = {
+    id: 'ugp-1',
+    platform: 'pc-windows',
+    platform_details: { name: 'pc-windows', display_name: 'PC' },
+    hours_played: 0,
+    ownership_status: 'owned',
+  };
+
+  async function renderGame(over: object) {
+    vi.clearAllMocks();
+    vi.spyOn(Route, 'useParams').mockReturnValue({ id: 'game-123' });
+    const { useUserGame, useDeleteUserGame, useSettings, useMoveToLibrary, useAllPlatforms } =
+      vi.mocked(await import('@/hooks'));
+    useUserGame.mockReturnValue({
+      data: { ...mockGame, ...over },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useUserGame>);
+    useDeleteUserGame.mockReturnValue({
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof useDeleteUserGame>);
+    useSettings.mockReturnValue({
+      data: { dealRegion: 'us', dateFormat: 'auto' },
+    } as unknown as ReturnType<typeof useSettings>);
+    useMoveToLibrary.mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null,
+    } as unknown as ReturnType<typeof useMoveToLibrary>);
+    useAllPlatforms.mockReturnValue({ data: [] } as unknown as ReturnType<typeof useAllPlatforms>);
+    const { GameDetailPage } = await import('./$id.index');
+    render(<GameDetailPage />);
+  }
+
+  const bars = () => screen.queryAllByRole('progressbar', { name: 'Achievement progress' });
+
+  it('shows the count, the percentage rounded down and a bar in the header', async () => {
+    await renderGame({ achievement_progress: { unlocked: 199, total: 200 } });
+    expect(screen.getByText('199/200')).toBeInTheDocument();
+    expect(screen.getByText('199 of 200 achievements')).toBeInTheDocument();
+    expect(screen.getByText('99%')).toBeInTheDocument();
+    expect(bars()).toHaveLength(1);
+    expect(bars()[0]).toHaveAttribute('aria-valuenow', '99');
+  });
+
+  it('keeps the header text in the band colours at 100%', async () => {
+    await renderGame({ achievement_progress: { unlocked: 8, total: 8 } });
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(bars()[0]).toHaveAttribute('aria-valuenow', '100');
+    expect(screen.getByText('8/8').closest('.text-success')).toBeNull();
+  });
+
+  it('shows 0% when none of a known total is unlocked', async () => {
+    await renderGame({ achievement_progress: { unlocked: 0, total: 12 } });
+    expect(screen.getByText('0/12')).toBeInTheDocument();
+    expect(screen.getByText('0%')).toBeInTheDocument();
+    expect(bars()[0]).toHaveAttribute('aria-valuenow', '0');
+  });
+
+  it('shows nothing without achievement data', async () => {
+    await renderGame({
+      achievement_progress: null,
+      platforms: [
+        { ...copy, achievements_unlocked: null, achievements_total: null },
+        { ...copy, id: 'ugp-2', achievements_unlocked: 0, achievements_total: 0 },
+      ],
+    });
+    expect(screen.queryByText(/^\d+\/\d+$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\d+%$/)).not.toBeInTheDocument();
+    expect(bars()).toHaveLength(0);
+  });
+
+  it('shows each Copy its own count and bar, 100% standing out', async () => {
+    await renderGame({
+      platforms: [
+        { ...copy, achievements_unlocked: 50, achievements_total: 50 },
+        { ...copy, id: 'ugp-2', achievements_unlocked: 199, achievements_total: 200 },
+        { ...copy, id: 'ugp-3', achievements_unlocked: null, achievements_total: null },
+      ],
+    });
+    expect(screen.getByText('50/50').parentElement).toHaveClass('text-success', 'font-medium');
+    expect(screen.getByText('199/200').parentElement).not.toHaveClass('text-success');
+    expect(bars().map((b) => b.getAttribute('aria-valuenow'))).toEqual(['100', '99']);
+  });
+});
+
 describe('GameDetailPage — personal notes', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -373,5 +466,97 @@ describe('GameDetailPage — personal notes', () => {
     expect(container.querySelector('img[onerror]')).toBeNull();
     expect(container.querySelector('a[href^="javascript"]')).toBeNull();
     expect(screen.getByText('click')).toBeInTheDocument();
+  });
+});
+
+describe('GameDetailPage — Add DLC', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    vi.spyOn(Route, 'useParams').mockReturnValue({ id: 'game-123' });
+    const { useUserGame, useDeleteUserGame, useSettings, useMoveToLibrary, useAllPlatforms } =
+      vi.mocked(await import('@/hooks'));
+    useUserGame.mockReturnValue({
+      data: mockGame,
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useUserGame>);
+    useDeleteUserGame.mockReturnValue({
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof useDeleteUserGame>);
+    useSettings.mockReturnValue({
+      data: { dealRegion: 'us', dateFormat: 'auto' },
+    } as unknown as ReturnType<typeof useSettings>);
+    useMoveToLibrary.mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null,
+    } as unknown as ReturnType<typeof useMoveToLibrary>);
+    useAllPlatforms.mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof useAllPlatforms>);
+  });
+
+  async function renderWithDlcInfo(info: unknown) {
+    const { useUserGameDlc } = vi.mocked(await import('@/hooks'));
+    useUserGameDlc.mockReturnValue({ data: info } as unknown as ReturnType<typeof useUserGameDlc>);
+    const { GameDetailPage } = await import('./$id.index');
+    render(<GameDetailPage />);
+  }
+
+  it('offers Add DLC on a game IGDB lists DLC for', async () => {
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: true, igdb_configured: true });
+    expect(screen.getByRole('button', { name: 'Add DLC' })).toBeInTheDocument();
+  });
+
+  it('hides Add DLC on a game IGDB lists no DLC for, or not fetched since', async () => {
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: false, igdb_configured: true });
+    expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
+  });
+
+  it('hides Add DLC without IGDB', async () => {
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: true, igdb_configured: false });
+    expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
+  });
+
+  it('hides Add DLC on a DLC', async () => {
+    await renderWithDlcInfo({
+      parent: { igdb_id: 122133, title: 'Not for Broadcast', library: null },
+      dlc: [],
+      has_dlc: true,
+      igdb_configured: true,
+    });
+    expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
+  });
+
+  it("shows a remaster's original and the user's other versions (#2018)", async () => {
+    const { useUserGameVersions } = vi.mocked(await import('@/hooks'));
+    const entry = (id: string, title: string) => ({
+      user_game_id: id,
+      igdb_id: 1,
+      title,
+      cover_art_url: null,
+      release_date: null,
+      game_type: 0,
+      play_status: 'not_started',
+      platforms: [],
+    });
+    useUserGameVersions.mockReturnValue({
+      data: {
+        other_versions: [entry('ug-deluxe', 'Return to Arkham Deluxe')],
+        remakes: [],
+        remake_of: {
+          game_type: 9,
+          versions: [entry('ug-batman', 'Batman: Arkham Asylum')],
+          title: null,
+          igdb_slug: null,
+        },
+      },
+    } as unknown as ReturnType<typeof useUserGameVersions>);
+    const { GameDetailPage } = await import('./$id.index');
+    render(<GameDetailPage />);
+
+    expect(screen.getByText(/Remaster of/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Batman: Arkham Asylum' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Other versions you own' })).toBeInTheDocument();
   });
 });
