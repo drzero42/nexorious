@@ -30,6 +30,9 @@
 //     is its own line, under its own title. Removed and skipped rows are
 //     listed as written.
 //
+// EntryTitles gives other readers the title Lines shows a library entry under,
+// so an import's item list and its Diff name a game alike.
+//
 // DeleteOlderThan deletes the rows past the retention period; the scheduler's
 // periodic clean-up calls it. Deleting a Job deletes its Diff through the
 // foreign key.

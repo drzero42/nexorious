@@ -42,7 +42,7 @@ func (h *JobItemsHandler) HandleGetJobItem(c *echo.Context) error {
 		return dbError(c.Request().Context(), "get job item: query", err)
 	}
 
-	responses, err := withLibraryEntries(c.Request().Context(), h.db, []models.JobItem{item})
+	responses, err := withLibraryEntries(c.Request().Context(), h.db, userID, []models.JobItem{item})
 	if err != nil {
 		return dbError(c.Request().Context(), "get job item: read library entry", err)
 	}

@@ -573,7 +573,7 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 
 	totalPages := int(math.Ceil(float64(total) / float64(perPage)))
 
-	responses, err := withLibraryEntries(c.Request().Context(), h.db, items)
+	responses, err := withLibraryEntries(c.Request().Context(), h.db, userID, items)
 	if err != nil {
 		return dbError(c.Request().Context(), "jobs: read library entries", err)
 	}

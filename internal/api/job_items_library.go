@@ -2,84 +2,51 @@ package api
 
 import (
 	"context"
-	"encoding/json"
+	"log/slog"
 
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/importer"
+	"github.com/drzero42/nexorious/internal/jobdiff"
+	"github.com/drzero42/nexorious/internal/logging"
 )
 
 // JobItemResponse is a Job item with the library entry its result names. The
-// entry's title is read with the item, so it follows a rename and disappears
-// with the entry; an item with no library entry keeps only its source title.
+// entry's title is read with the item, so it follows a rename; both fields are
+// null for an item with no library entry, or whose entry was deleted.
 type JobItemResponse struct {
 	models.JobItem
 	LibraryEntryID    *string `json:"library_entry_id"`
 	LibraryEntryTitle *string `json:"library_entry_title"`
 }
 
-// libraryEntryTitle is a library entry's current title: the game's title, the
-// way a Job Diff line reads it (internal/jobdiff, lines.go).
-type libraryEntryTitle struct {
-	UserGameID string `bun:"user_game_id"`
-	Title      string `bun:"title"`
-}
-
-// resultLibraryEntryID is the library entry an item's result records, if any.
-func resultLibraryEntryID(result json.RawMessage) string {
-	if len(result) == 0 {
-		return ""
-	}
-	var fields struct {
-		UserGameID string `json:"user_game_id"`
-	}
-	if err := json.Unmarshal(result, &fields); err != nil {
-		return ""
-	}
-	return fields.UserGameID
-}
-
-// withLibraryEntries fills in each item's library entry id and title. Items
-// with no entry, or whose entry was deleted, keep both fields nil.
-func withLibraryEntries(
-	ctx context.Context, db *bun.DB, items []models.JobItem,
-) ([]JobItemResponse, error) {
+// withLibraryEntries returns the user's items with their library entries. An
+// item whose result cannot be read is returned without one.
+func withLibraryEntries(ctx context.Context, db *bun.DB, userID string, items []models.JobItem) ([]JobItemResponse, error) {
 	responses := make([]JobItemResponse, len(items))
-	entryOf := make([]string, len(items))
-	idsByUser := make(map[string][]string, len(items))
-	for index, item := range items {
-		responses[index] = JobItemResponse{JobItem: item}
-		entryOf[index] = resultLibraryEntryID(item.Result)
-		if entryOf[index] != "" {
-			idsByUser[item.UserID] = append(idsByUser[item.UserID], entryOf[index])
-		}
-	}
-
-	titles := make(map[string]string, len(items))
-	for userID, ids := range idsByUser {
-		var rows []libraryEntryTitle
-		if err := db.NewRaw(
-			`SELECT ug.id AS user_game_id, g.title
-			   FROM user_games ug
-			   JOIN games g ON g.id = ug.game_id
-			  WHERE ug.user_id = ? AND ug.id IN (?)`,
-			userID, bun.List(ids),
-		).Scan(ctx, &rows); err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			titles[row.UserGameID] = row.Title
-		}
-	}
-
-	for index := range responses {
-		title, ok := titles[entryOf[index]]
-		if !ok || title == "" {
+	entryIDs := make([]string, len(items))
+	var named []string
+	for i, item := range items {
+		responses[i].JobItem = item
+		id, err := importer.ResultLibraryEntry(item.Result)
+		if err != nil {
+			slog.WarnContext(ctx, "job items: read library entry", "job_item_id", item.ID, logging.KeyErr, err, logging.Cat(logging.CategoryValidation))
 			continue
 		}
-		entryID := entryOf[index]
-		responses[index].LibraryEntryID = &entryID
-		responses[index].LibraryEntryTitle = &title
+		if id != "" {
+			entryIDs[i] = id
+			named = append(named, id)
+		}
+	}
+	titles, err := jobdiff.EntryTitles(ctx, db, userID, named)
+	if err != nil {
+		return nil, err
+	}
+	for i, id := range entryIDs {
+		if title, ok := titles[id]; ok {
+			responses[i].LibraryEntryID, responses[i].LibraryEntryTitle = &id, &title
+		}
 	}
 	return responses, nil
 }

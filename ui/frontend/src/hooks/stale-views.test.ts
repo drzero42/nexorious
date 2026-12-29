@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
-import { JobType } from '@/types';
+import { JobItemStatus, JobType } from '@/types';
 import { gameKeys } from './use-games';
 import { platformKeys } from './use-platforms';
 import { poolKeys } from './use-pools';
@@ -34,6 +34,7 @@ const views = {
   externalGames: syncKeys.externalGames(SyncStorefront.STEAM),
   reviewBadge: jobsKeys.pendingReviewCount(),
   jobDetail: jobsKeys.detail('job-1'),
+  jobItems: jobsKeys.items('job-1', JobItemStatus.COMPLETED, 1),
   typeStatus: jobsKeys.typeStatus(JobType.IMPORT),
   igdbSearch: gameKeys.igdbSearch('zelda'),
   // As useSearchIGDB caches a search: with its External game and Games · DLC · All choice.
@@ -64,9 +65,11 @@ const library: View[] = [
   'igdbById',
   'igdbDlc',
   'priceOverview',
+  'jobDetail',
+  'jobItems',
 ];
 const decision: View[] = ['externalGames', 'reviewBadge'];
-const jobs: View[] = ['reviewBadge', 'jobDetail', 'typeStatus'];
+const jobs: View[] = ['reviewBadge', 'jobDetail', 'jobItems', 'typeStatus'];
 
 let qc: QueryClient;
 

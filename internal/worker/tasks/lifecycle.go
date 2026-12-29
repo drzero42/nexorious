@@ -184,8 +184,8 @@ func importEffects(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, e j
 // of the user's other Listings from them. It runs on every completion, as a
 // Retry can restore more; one check too many does no harm.
 func checkRestoredPrices(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, job *models.Job) error {
-	restored, err := db.NewSelect().Model((*models.JobItem)(nil)).
-		Where("job_id = ?", job.ID).Where("(result->>?)::int > 0", restoredListingsKey).Exists(ctx)
+	restored, err := importer.RestoredListingsOnly(db.NewSelect().Model((*models.JobItem)(nil)).
+		Where("job_id = ?", job.ID)).Exists(ctx)
 	if err != nil {
 		return fmt.Errorf("look for restored listings: %w", err)
 	}

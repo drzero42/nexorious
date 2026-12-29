@@ -24,6 +24,10 @@
 // dropped from its Copy, and an invalid Play status, rating or Ownership
 // status is unset, unrated or owned, each with a warning.
 //
+// A completed game item's result, which names the library entry it created or
+// matched, is ItemResult: the finalize worker writes it, and a reader asks
+// ResultLibraryEntry or RestoredListingsOnly.
+//
 // The price tracking of an export's wishlisted games is written by
 // NewExportPriceTracking and checked by PriceTracking, which leaves out a value
 // that is not valid; internal/pricetracking restores it. Its shape in the file
