@@ -200,6 +200,7 @@ func TestSetMaxPrice(t *testing.T) {
 	f.igdb.ids = map[int][]string{sourceSteam: {"1"}, sourceGOG: {"2"}}
 	f.steam.put(priced("1", "Hades II", 1739, 2899))
 	f.gog.put(product("2", "Hades II", enum.ListingNotReleased, 0, 0))
+	f.wantsHalfOff(t, user)
 	ug := tracked(t, f, user, 1, "Hades II")
 	tr, err := f.Get(ctx, user, ug)
 	if err != nil {

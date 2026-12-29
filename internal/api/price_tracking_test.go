@@ -146,7 +146,7 @@ func TestPriceTracking_Game(t *testing.T) {
 	}
 	game = p.ok(http.MethodPost, gamePath, "")
 	l := steamListings(t, game)
-	if game["tracked"] != true || game["min_discount"] != 50.0 || len(l) != 1 || l[0]["title"] != "Hades" ||
+	if game["tracked"] != true || game["min_discount"] != 25.0 || len(l) != 1 || l[0]["title"] != "Hades" ||
 		l[0]["discount"] != 60.0 || l[0]["on_target"] != true || l[0]["price"].(map[string]any)["current"] != 1000.0 {
 		t.Fatalf("after tracking = %v", game)
 	}
@@ -240,7 +240,7 @@ func TestPriceTracking_Defaults(t *testing.T) {
 	p := newPriceAPI(t)
 	got := p.ok(http.MethodGet, "/api/price-tracking", "")
 	d := got["defaults"].(map[string]any)
-	if got["enabled"] != true || got["tracks_any"] != false || d["confirmed"] != false || d["min_discount"] != 50.0 || d["frequency"] != "daily" {
+	if got["enabled"] != true || got["tracks_any"] != false || d["confirmed"] != false || d["min_discount"] != 25.0 || d["frequency"] != "daily" {
 		t.Fatalf("for a new user = %v", got)
 	}
 	d = p.ok(http.MethodPut, "/api/price-tracking/defaults", `{"min_discount":40,"frequency":"daily"}`)["defaults"].(map[string]any)

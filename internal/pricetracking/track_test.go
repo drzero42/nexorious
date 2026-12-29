@@ -21,8 +21,8 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Defaults: %v", err)
 	}
-	if d.Confirmed || !slices.Equal(d.Storefronts, []string{"steam", "gog"}) || !slices.Equal(d.Platforms, []string{"pc-windows"}) || d.MinDiscount != 50 || d.Frequency != enum.SyncDaily {
-		t.Errorf("before confirming = %+v, want Steam, GOG, PC (Windows), 50%%, daily, unconfirmed", d)
+	if d.Confirmed || !slices.Equal(d.Storefronts, []string{"steam", "gog"}) || !slices.Equal(d.Platforms, []string{"pc-windows"}) || d.MinDiscount != 25 || d.Frequency != enum.SyncDaily {
+		t.Errorf("before confirming = %+v, want Steam, GOG, PC (Windows), 25%%, daily, unconfirmed", d)
 	}
 
 	want := Defaults{Storefronts: []string{"gog"}, Platforms: []string{"nintendo-switch", "pc-linux"}, MinDiscount: 75, Frequency: enum.SyncWeekly}
@@ -160,20 +160,20 @@ func TestTrack_ListsThePriceAtOnce(t *testing.T) {
 	user := seedUser(t)
 	ug := seedWish(t, user, 1, "Hades II")
 	f.igdb.ids[sourceSteam] = []string{"1"}
-	f.steam.put(priced("1", "Hades II", 1739, 2899))
+	f.steam.put(priced("1", "Hades II", 2319, 2899))
 
 	tr, err := f.Track(ctx, user, ug)
 	if err != nil {
 		t.Fatalf("Track: %v", err)
 	}
-	if tr.MinDiscount != 50 {
-		t.Errorf("minimum discount = %d, want the default 50", tr.MinDiscount)
+	if tr.MinDiscount != 25 {
+		t.Errorf("minimum discount = %d, want the default 25", tr.MinDiscount)
 	}
 	l := sellerOf(t, tr, "steam").Listings[0]
 	if l.Title != "Hades II" || l.URL != "https://store.example/1" || l.State != enum.ListingPriced ||
-		l.Price == nil || l.Price.Current != 1739 || l.Price.Regular != 2899 || l.Price.Currency != "EUR" ||
-		l.Discount != 40 || l.OnTarget || l.CheckedAt == nil || !l.CheckedAt.Equal(f.clock) {
-		t.Errorf("listing = %+v, want its price, 40%% off, checked now and not on target", l)
+		l.Price == nil || l.Price.Current != 2319 || l.Price.Regular != 2899 || l.Price.Currency != "EUR" ||
+		l.Discount != 20 || l.OnTarget || l.CheckedAt == nil || !l.CheckedAt.Equal(f.clock) {
+		t.Errorf("listing = %+v, want its price, 20%% off, checked now and not on target", l)
 	}
 	again, err := f.Get(ctx, user, ug)
 	if err != nil {

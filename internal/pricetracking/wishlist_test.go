@@ -50,6 +50,7 @@ var wishCases = []struct {
 func TestWishlist_BestPriceAndOnTarget(t *testing.T) {
 	f := setup(t)
 	user := seedUser(t)
+	f.wantsHalfOff(t, user)
 	ids := make([]string, len(wishCases))
 	var want []string
 	for i, tc := range wishCases {

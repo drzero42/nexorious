@@ -224,6 +224,14 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
+// wantsHalfOff makes 50% the user's minimum discount for the games they track.
+func (f *fixture) wantsHalfOff(t *testing.T, user string) {
+	t.Helper()
+	if err := f.SaveDefaults(ctx, user, Defaults{MinDiscount: 50, Frequency: enum.SyncDaily}); err != nil {
+		t.Fatalf("SaveDefaults: %v", err)
+	}
+}
+
 func sellerOf(t *testing.T, tr Tracking, name string) SellerTracking {
 	t.Helper()
 	i := slices.IndexFunc(tr.Sellers, func(s SellerTracking) bool { return s.Seller == name })
