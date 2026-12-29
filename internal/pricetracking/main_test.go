@@ -70,6 +70,8 @@ type fakeSeller struct {
 	// hangs: the Seller's rate limit is used up, so a request waits until its
 	// caller gives up.
 	hangs bool
+	// wait is how long the rate limit holds up each request.
+	wait time.Duration
 	// asked are the product IDs of each Prices call, searches the titles of
 	// each Search.
 	asked    [][]string
@@ -93,6 +95,11 @@ func (f *fakeSeller) Search(ctx context.Context, _ *seller.Client, title, region
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(f.wait):
+	}
 	if f.down {
 		return nil, errors.New("down")
 	}
@@ -111,6 +118,11 @@ func (f *fakeSeller) Prices(ctx context.Context, _ *seller.Client, ids []string,
 	if f.hangs {
 		<-ctx.Done()
 		return nil, ctx.Err()
+	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(f.wait):
 	}
 	products, err := f.answer(ids, region)
 	if during := f.during; during != nil {
@@ -210,6 +222,14 @@ func setup(t *testing.T) *fixture {
 		func(string, float64, int) ratelimit.Limiter { return ratelimit.NewLocal(1000, 1000) })
 	f.now = func() time.Time { return f.clock }
 	return f
+}
+
+// wantsHalfOff makes 50% the user's minimum discount for the games they track.
+func (f *fixture) wantsHalfOff(t *testing.T, user string) {
+	t.Helper()
+	if err := f.SaveDefaults(ctx, user, Defaults{MinDiscount: 50, Frequency: enum.SyncDaily}); err != nil {
+		t.Fatalf("SaveDefaults: %v", err)
+	}
 }
 
 func sellerOf(t *testing.T, tr Tracking, name string) SellerTracking {

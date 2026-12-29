@@ -146,7 +146,7 @@ func TestPriceTracking_Game(t *testing.T) {
 	}
 	game = p.ok(http.MethodPost, gamePath, "")
 	l := steamListings(t, game)
-	if game["tracked"] != true || game["min_discount"] != 50.0 || len(l) != 1 || l[0]["title"] != "Hades" ||
+	if game["tracked"] != true || game["min_discount"] != 25.0 || len(l) != 1 || l[0]["title"] != "Hades" ||
 		l[0]["discount"] != 60.0 || l[0]["on_target"] != true || l[0]["price"].(map[string]any)["current"] != 1000.0 {
 		t.Fatalf("after tracking = %v", game)
 	}
@@ -240,7 +240,7 @@ func TestPriceTracking_Defaults(t *testing.T) {
 	p := newPriceAPI(t)
 	got := p.ok(http.MethodGet, "/api/price-tracking", "")
 	d := got["defaults"].(map[string]any)
-	if got["enabled"] != true || got["tracks_any"] != false || d["confirmed"] != false || d["min_discount"] != 50.0 || d["frequency"] != "daily" {
+	if got["enabled"] != true || got["tracks_any"] != false || d["confirmed"] != false || d["min_discount"] != 25.0 || d["frequency"] != "daily" {
 		t.Fatalf("for a new user = %v", got)
 	}
 	d = p.ok(http.MethodPut, "/api/price-tracking/defaults", `{"min_discount":40,"frequency":"daily"}`)["defaults"].(map[string]any)
@@ -304,5 +304,93 @@ func TestPriceTracking_Switch(t *testing.T) {
 	}
 	if got := len(steamListings(t, p.ok(http.MethodGet, gamePath, ""))); got != 1 {
 		t.Errorf("%d listings after switching off and on, want 1", got)
+	}
+}
+
+// TestPriceTracking_Wishlist: the Wishlist list carries each tracked game's
+// prices and can be filtered to those on target.
+func TestPriceTracking_Wishlist(t *testing.T) {
+	p := newPriceAPI(t)
+	if _, err := testDB.ExecContext(context.Background(), `UPDATE user_games SET is_wishlisted = true WHERE id = 'lib'`); err != nil {
+		t.Fatal(err)
+	}
+	list := func(query string) map[string]map[string]any {
+		t.Helper()
+		out := map[string]map[string]any{}
+		body := p.ok("GET", "/api/user-games?"+query, "")
+		for _, g := range body["user_games"].([]any) {
+			game := g.(map[string]any)
+			summary, _ := game["price_summary"].(map[string]any)
+			out[game["id"].(string)] = summary
+		}
+		if n := int(body["total"].(float64)); n != len(out) {
+			t.Errorf("%s: total = %d with %d games", query, n, len(out))
+		}
+		return out
+	}
+	p.ok("POST", gamePath, "")
+
+	got := list("wishlist=true")
+	if len(got) != 2 || got["lib"] != nil {
+		t.Fatalf("wishlist = %v, want both games and no prices for the untracked one", got)
+	}
+	best, _ := got["ug"]["best"].(map[string]any)
+	price, _ := best["price"].(map[string]any)
+	if best["on_target"] != true || best["discount"] != 60.0 || best["storefront"] != "steam" || best["edition"] != "" || price["current"] != 1000.0 || price["currency"] != "EUR" {
+		t.Errorf("best = %v, want 10.00 EUR, 60%% off, on target", best)
+	}
+
+	if got := list("wishlist=true&on_target=true"); len(got) != 1 || got["ug"] == nil {
+		t.Errorf("on target = %v, want ug alone", got)
+	}
+	p.ok("PATCH", gamePath, `{"min_discount": 61}`)
+	if got := list("wishlist=true&on_target=true"); len(got) != 0 {
+		t.Errorf("on target at 61%% = %v, want none", got)
+	}
+
+	if status, _ := p.do("admin", "PUT", "/api/admin/price-tracking", `{"enabled": false}`); status != http.StatusOK {
+		t.Fatalf("switch off: %d", status)
+	}
+	if got := list("wishlist=true"); len(got) != 2 || got["ug"] != nil {
+		t.Errorf("switched off: wishlist = %v, want both games without prices", got)
+	}
+}
+
+// TestPriceTracking_TrackAll is offered while a wishlisted game isn't tracked.
+func TestPriceTracking_TrackAll(t *testing.T) {
+	p := newPriceAPI(t)
+	const path = "/api/price-tracking/track-all"
+	if got := p.ok("GET", "/api/price-tracking", ""); got["has_untracked"] != true {
+		t.Errorf("has_untracked = %v, want true", got["has_untracked"])
+	}
+	job, _ := p.ok("POST", path, "")["job_id"].(string)
+	if job == "" {
+		t.Fatal("no job was started")
+	}
+	if got := p.ok("GET", "/api/jobs/status/track_all_prices", ""); got["active_job_id"] != job {
+		t.Errorf("status = %v, want job %s active", got, job)
+	}
+	if status, _ := p.do("other", "POST", path, ""); status != http.StatusAccepted {
+		t.Errorf("another user: %d", status)
+	}
+
+	if status, _ := p.do("admin", "PUT", "/api/admin/price-tracking", `{"enabled": false}`); status != http.StatusOK {
+		t.Fatalf("switch off: %d", status)
+	}
+	for _, refused := range []string{path, "/api/jobs/" + job + "/retry-failed"} {
+		if status, body := p.do("owner", "POST", refused, ""); status != http.StatusConflict {
+			t.Errorf("switched off: POST %s = %d %v, want 409", refused, status, body)
+		}
+	}
+	if status, _ := p.do("admin", "PUT", "/api/admin/price-tracking", `{"enabled": true}`); status != http.StatusOK {
+		t.Fatalf("switch on: %d", status)
+	}
+
+	p.ok("POST", gamePath, "")
+	if got := p.ok("GET", "/api/price-tracking", ""); got["has_untracked"] != false {
+		t.Errorf("has_untracked = %v with every game tracked", got["has_untracked"])
+	}
+	if got := p.ok("POST", path, ""); got["job_id"] != nil {
+		t.Errorf("with nothing to track: %v", got)
 	}
 }

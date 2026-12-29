@@ -46,7 +46,7 @@ Each shows progress while running, lets you cancel it, and reports failures with
 
 Users can [track the prices](../user/library.md#tracking-prices) of games on their wishlist. The server asks Steam, GOG, the Microsoft Store, the Nintendo eShop and the PlayStation Store for them, by default once a day for each user with something to follow. The requests name Nexorious and its website, not your server or its users.
 
-**Track prices on this server** turns this off for everyone. It disappears from the interface and running price checks are stopped, but what users track is kept, so turning it on again picks up where they left off.
+**Track prices on this server** turns this off for everyone. It disappears from the interface and running price checks and **Track all** are stopped, but what users track is kept, so turning it on again picks up where they left off.
 
 ## Activity feed
 

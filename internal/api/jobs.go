@@ -24,6 +24,7 @@ import (
 	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 // JobsHandler handles job-related endpoints.
@@ -636,7 +637,7 @@ func (h *JobsHandler) HandleRetryFailed(c *echo.Context) error {
 		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
 
-	if job.JobType == models.JobTypePriceCheck {
+	if tasks.NeedsPriceTracking(job.JobType) {
 		if err := refuseWhileOff(c.Request().Context(), h.db); err != nil {
 			return err
 		}

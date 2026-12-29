@@ -4,7 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useUserGames } from '@/hooks';
 import { GameGrid, GamesPagination } from '@/components/games';
-import { CheckPricesButton } from '@/components/price-tracking/check-prices-button';
+import { WishlistPriceTools } from '@/components/price-tracking/wishlist-price-tools';
 import { usePriceTracking } from '@/hooks/use-price-tracking';
 import { parsePage, parsePerPage, useGamesListPageParams } from '@/lib/page-params';
 import { Plus } from 'lucide-react';
@@ -34,8 +34,12 @@ function WishlistPageContent() {
   const currentPage = parsePage(search['page']);
   const currentPerPage = parsePerPage(search['perPage']);
 
+  // Left out while an admin has price tracking switched off.
+  const onTarget = search['onTarget'] === 'true' && tracking?.enabled !== false;
+
   const { data, isLoading } = useUserGames({
     wishlist: true,
+    onTarget,
     page: currentPage,
     perPage: currentPerPage,
   });
@@ -82,9 +86,19 @@ function WishlistPageContent() {
         actions={<WishlistAddAction />}
       />
 
-      {tracking?.enabled && tracking.tracksAny && <CheckPricesButton />}
+      {tracking?.enabled && (
+        <WishlistPriceTools
+          tracking={tracking}
+          onTarget={onTarget}
+          onTargetChange={(on) =>
+            updateParams({ onTarget: on ? 'true' : undefined, page: undefined })
+          }
+        />
+      )}
 
-      {!isLoading && !pastLastPage && games.length === 0 ? (
+      {!isLoading && !pastLastPage && games.length === 0 && onTarget ? (
+        <p className="py-12 text-center text-muted-foreground">{t('wishlist.noneOnTarget')}</p>
+      ) : !isLoading && !pastLastPage && games.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <p className="mb-2">{t('wishlist.empty')}</p>
           <p className="text-sm">

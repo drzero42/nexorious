@@ -142,7 +142,7 @@ func (m *Module) want(ctx context.Context, userID, userGameID string, c choice, 
 			if finds[i].outcome == "" {
 				continue // not asked
 			}
-			if err := finds[i].save(ctx, tx, userGameID, s.facts.Name, target.MinDiscount, now == reg); err != nil {
+			if err := finds[i].save(ctx, tx, userGameID, s.facts.Name, target.MinDiscount, now == reg, false); err != nil {
 				return err
 			}
 		}

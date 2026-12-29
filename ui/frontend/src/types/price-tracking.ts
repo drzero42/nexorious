@@ -23,6 +23,8 @@ export interface PriceTracking {
   storefronts: string[];
   /** The user tracks a game. */
   tracksAny: boolean;
+  /** A game on the user's Wishlist isn't tracked. */
+  hasUntracked: boolean;
   defaults: PriceDefaults;
 }
 
@@ -50,6 +52,34 @@ export interface PriceListing {
   maxPriceCurrency: string;
   /** The maximum price is in another currency than the price. */
   maxPriceIgnored: boolean;
+}
+
+/** Why a tracked game has no price. */
+type NoPriceReason =
+  | 'choose_product'
+  | 'not_released'
+  | 'not_in_region'
+  | 'unchecked'
+  | 'gone'
+  | 'unanswered'
+  | 'not_found'
+  | 'nothing_sold';
+
+/** A tracked game's prices in the Wishlist, as the API answers them. */
+export interface PriceSummary {
+  best: {
+    state: ListingState;
+    /** null for a free product that comes without one. */
+    price: Price | null;
+    discount: number;
+    on_target: boolean;
+    seller: string;
+    storefront: string;
+    /** The product's title; '' when it is only the game's. */
+    edition: string;
+  } | null;
+  /** '' when there is a best price. */
+  no_price: '' | NoPriceReason;
 }
 
 /** What looking for a game came to. */

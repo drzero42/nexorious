@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -72,8 +73,8 @@ func StartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, u
 // changed. One still under way asks for the prices of the region they left, so
 // it is cancelled instead of joined.
 func RestartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, userID string) error {
-	if err := cancelPriceChecks(ctx, lc, db.NewSelect().Table("jobs").
-		Where("user_id = ?", userID).Where("source = ?", models.JobSourceManual)); err != nil {
+	if err := cancelActive(ctx, lc, db.NewSelect().Table("jobs").
+		Where("job_type = ?", models.JobTypePriceCheck).Where("user_id = ?", userID).Where("source = ?", models.JobSourceManual)); err != nil {
 		return err
 	}
 	_, err := StartPriceCheck(ctx, db, lc, userID, models.JobSourceManual)
@@ -81,25 +82,31 @@ func RestartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module,
 }
 
 // SwitchPriceTracking switches price tracking on or off for the server. Off,
-// it cancels every Price check under way: one can wait on its Seller's rate
-// limit for hours.
+// it cancels every Price check and Track all under way: one can wait on its
+// Sellers' rate limits for hours.
 func SwitchPriceTracking(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, on bool) error {
 	if err := pricetracking.SetEnabled(ctx, db, on); err != nil || on {
 		return err
 	}
-	return cancelPriceChecks(ctx, lc, db.NewSelect().Table("jobs"))
+	return cancelActive(ctx, lc, db.NewSelect().Table("jobs").Where("job_type IN (?)", bun.List(priceJobTypes)))
 }
 
-// cancelPriceChecks cancels the active Price checks among jobs.
-func cancelPriceChecks(ctx context.Context, lc *joblifecycle.Module, jobs *bun.SelectQuery) error {
+// priceJobTypes are the kinds of price tracking's Jobs.
+var priceJobTypes = []string{models.JobTypePriceCheck, models.JobTypeTrackAllPrices}
+
+// NeedsPriceTracking reports whether a Job of jobType may only run while price
+// tracking is switched on.
+func NeedsPriceTracking(jobType string) bool { return slices.Contains(priceJobTypes, jobType) }
+
+// cancelActive cancels the active ones among jobs.
+func cancelActive(ctx context.Context, lc *joblifecycle.Module, jobs *bun.SelectQuery) error {
 	var active []string
-	if err := jobs.Column("id").Where("job_type = ?", models.JobTypePriceCheck).
-		Where("status IN (?, ?)", models.JobStatusPending, models.JobStatusProcessing).Scan(ctx, &active); err != nil {
-		return fmt.Errorf("load active price checks: %w", err)
+	if err := jobs.Column("id").Where("status IN (?, ?)", models.JobStatusPending, models.JobStatusProcessing).Scan(ctx, &active); err != nil {
+		return fmt.Errorf("load active price tracking jobs: %w", err)
 	}
 	for _, id := range active {
 		if err := lc.Cancel(ctx, id); err != nil && !joblifecycle.IsRefusal(err) {
-			return fmt.Errorf("cancel price check: %w", err)
+			return fmt.Errorf("cancel price tracking job: %w", err)
 		}
 	}
 	return nil
@@ -203,19 +210,28 @@ func priceCheckEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 		if priceCheckQuiet(e.Job) {
 			return nil
 		}
-		notices, err := noticeEvents(ctx, tx, e.Job)
+		notices, err := pricetracking.TakeNotices(ctx, tx, e.Job.UserID)
 		if err != nil {
 			return err
 		}
-		for _, ev := range append(events, notices...) {
-			if err := notify.EmitTx(ctx, tx, notify.EmitParams{
-				Type: ev.eventType, Scope: notify.ScopeUser, ActorUserID: e.Job.UserID, Payload: ev.payload,
-			}); err != nil {
-				return fmt.Errorf("emit %s: %w", ev.eventType, err)
-			}
+		listed, err := noticeEvents(ctx, tx, e.Job, notices)
+		if err != nil {
+			return err
 		}
-		return nil
+		return emitWishlistEvents(ctx, tx, e.Job, append(events, listed...))
 	})
+}
+
+// emitWishlistEvents sends the Job's user the events.
+func emitWishlistEvents(ctx context.Context, tx bun.Tx, job *models.Job, events []wishlistEvent) error {
+	for _, ev := range events {
+		if err := notify.EmitTx(ctx, tx, notify.EmitParams{
+			Type: ev.eventType, Scope: notify.ScopeUser, ActorUserID: job.UserID, Payload: ev.payload,
+		}); err != nil {
+			return fmt.Errorf("emit %s: %w", ev.eventType, err)
+		}
+	}
+	return nil
 }
 
 type wishlistEvent struct {
@@ -223,20 +239,17 @@ type wishlistEvent struct {
 	payload   any
 }
 
-// noticeEvents takes the notices about the user's Listings, and returns one
-// event for each kind there are any of.
-func noticeEvents(ctx context.Context, tx bun.Tx, job *models.Job) ([]wishlistEvent, error) {
-	notices, err := pricetracking.TakeNotices(ctx, tx, job.UserID)
-	if err != nil {
-		return nil, err
-	}
+// noticeEvents returns one event for each kind there are notices of.
+func noticeEvents(ctx context.Context, tx bun.Tx, job *models.Job, notices []pricetracking.Notice) ([]wishlistEvent, error) {
 	byKind := map[pricetracking.NoticeKind][]notify.WishlistListing{}
 	names := map[string]string{}
 	for _, n := range notices {
 		if _, ok := names[n.Seller]; !ok {
-			if names[n.Seller], err = sellerDisplayName(ctx, tx, n.Seller); err != nil {
+			name, err := sellerDisplayName(ctx, tx, n.Seller)
+			if err != nil {
 				return nil, err
 			}
+			names[n.Seller] = name
 		}
 		l := notify.WishlistListing{Game: n.GameTitle, Edition: n.Edition, Seller: names[n.Seller], URL: n.Listing.URL}
 		if n.Kind == pricetracking.NoticeOnTarget {

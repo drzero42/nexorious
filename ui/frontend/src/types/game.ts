@@ -1,3 +1,4 @@
+import type { PriceSummary } from './price-tracking';
 import type { Platform, Storefront } from './platform';
 
 // Branded types for type-safe IDs
@@ -208,6 +209,8 @@ export interface UserGame {
    * when it shows each game once (#2018).
    */
   versions_owned?: number;
+  /** The game's tracked prices; only in the Wishlist, for a tracked game. */
+  price_summary?: PriceSummary;
   /**
    * The game's Achievement progress: the counts of its Copy with the highest
    * share unlocked (the server's rule), or null when no Copy has counts.

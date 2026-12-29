@@ -150,6 +150,10 @@ For each product the page shows the last price, the discount, when it was checke
 - **No longer sold** — the store has withdrawn the product. Remove it, or find another one.
 - **Stop tracking** — drops the followed products and their maximum prices.
 
+Your **Wishlist** page shows each tracked game's best price, with the discount, the storefront and, when it isn't the standard one, the edition. A product on target goes before one that isn't; after that the best price is a free one, then the lowest. Prices in different currencies aren't converted, so between those the highest discount wins. A game without a price says why, such as **Choose a product** or **Not sold in your region**: open it to sort that out. **Only games on target** shows just the games you can buy at your price.
+
+**Track all**, on the same page, starts tracking every game on your wishlist that isn't tracked yet, with your defaults, or the platforms and storefronts you chose for a game. If you haven't set up price tracking, you're asked for your defaults first. The stores limit how fast Nexorious may ask them, so a long wishlist can take hours. You can leave the page and come back to see how far it is, or cancel it, which keeps the games tracked so far. Games you already track are left as they are. When it is done, you get one notification of the newly tracked games that are already on target, if there are any.
+
 The **Nintendo eShop** can be followed when your deal region is one of these. In any other, nothing is found there:
 
 - Europe, except countries where Nintendo has no eShop or has stopped selling, such as Ukraine and Russia

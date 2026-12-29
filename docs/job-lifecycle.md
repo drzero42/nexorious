@@ -13,6 +13,7 @@ Every Job kind follows this document; the code was moved onto it one kind at a t
 | Nexorious import | yes |
 | Sync | yes |
 | Price check | yes |
+| Track all | yes |
 
 ## What the lifecycle guarantees
 
@@ -198,7 +199,7 @@ A Job waiting on the user stays `processing` for as long as it takes. Only an im
 Notifications, the sync diff, the store-link refresh that follows a sync, and applying imported pools are *ending effects*. They are not run inline. The transaction that completes or fails a Job inserts one River job that runs them, so a shutdown right after the transition cannot lose them. A kind with no effects for an outcome gets no River job.
 
 - The effects River job carries the Job id, the outcome (`completed` or `failed`), whether this is the Job's first end, and a small piece of kind data given to Fail. A job with an outcome its kind has no effects for does nothing, such as an `awaiting_review` one an older version queued.
-- Effects can run more than once (a River retry, or a Job that is retried and completes again), so each must be idempotent for its Job. Notifications are, through their dedup key; a Price check's are sent in the transaction that takes what there is to tell, so a second run finds nothing left.
+- Effects can run more than once (a River retry, or a Job that is retried and completes again), so each must be idempotent for its Job. Notifications are, through their dedup key; a Price check's and a Track all's are sent in the transaction that takes what there is to tell, so a second run finds nothing left.
 - An effect that fails returns its error so River retries the job. The effects River job has several attempts. If they are all used up the failure is logged as an error, which alerting picks up; the Job's status is not changed.
 - An effect whose Job no longer exists does nothing.
 
@@ -306,6 +307,7 @@ What is left is handled by the rule. River jobs queued by the older version are 
 | Nexorious import | By the upload handler, with all items | User and source | One | No | Completed: the notification as for the generic import, then, on the Job's first end only, apply the imported pools |
 | Sync | With a dispatch, which adds items in batches while it reads the library, and queues the store-link refresh when it marks the dispatch done | User and storefront | Match, then write | No: a game it cannot match ends its item and is Unmatched | Completed: sync completed (or completed with errors), sync diff, needs-review notification when it left games newly Unmatched, store-link refresh. Failed: sync failed or auth expired |
 | Price check | With all items: on the user's schedule (source `system`), or when the user asks for one or changes their Deal region (source `manual`). With no Listing to check, no Job is created | User and source, so a manual check never joins a scheduled one. A change of Deal region cancels an active manual check and starts a new one. Switching price tracking off cancels every active check; while it is off, none is created or retried | One (an item is one Seller) | No | Completed: records which Sellers answered and, for source `system`, sends price target met, Listing Gone and Seller status. Nothing sent is keyed to the Job, so what a Retry finds is sent too |
+| Track all | With all items, one per wishlisted game that isn't tracked, when the user asks for it (source `manual`). With none, no Job is created | User. Switching price tracking off cancels every active one; while it is off, none is created or retried | One (an item is one game; one that has left the Wishlist or is tracked by then completes) | No | Completed: sends one price target met for the games that were on target when it started tracking them. Not keyed to the Job, as for a Price check |
 
 A River job names the Job or item it works on in its args (`job_id` for a dispatch, `job_item_id` for an item). Recovery uses that to adopt River jobs it has no record of, looking only at the kind's own River kinds.
 

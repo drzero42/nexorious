@@ -11,7 +11,8 @@
  *   Library changed.
  * - Job ended: an ended Import, Sync or metadata refresh is also Library
  *   changed; an ended Sync also changes the External games; an ended Price check
- *   changes the tracked prices.
+ *   or Track all is Prices changed.
+ * - Prices changed: those of the tracked games, on their pages and the Wishlist.
  */
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { JobType } from '@/types';
@@ -68,6 +69,24 @@ export function markDecisionChanged(queryClient: QueryClient, decision: Decision
   }
 }
 
+/** The tracked prices changed. */
+export function markPricesChanged(queryClient: QueryClient) {
+  invalidate(queryClient, [priceTrackingKeys.games(), gameKeys.lists()]);
+}
+
+/** One game's tracked prices changed, and its own page has them already: the
+ * Wishlist shows its best one. */
+export function markGamePricesChanged(queryClient: QueryClient) {
+  invalidate(queryClient, [gameKeys.lists()]);
+}
+
+/** Track all has started tracking games: also whether any is tracked, and any
+ * left to track, changed. */
+export function markGamesTracked(queryClient: QueryClient) {
+  markPricesChanged(queryClient);
+  invalidate(queryClient, [priceTrackingKeys.overview()]);
+}
+
 // The Job kinds whose work writes the Library.
 const libraryWritingKinds: ReadonlySet<JobType> = new Set([
   JobType.IMPORT,
@@ -83,7 +102,10 @@ export function markJobEnded(queryClient: QueryClient, kind: JobType) {
     invalidate(queryClient, [syncKeys.all]);
   }
   if (kind === JobType.PRICE_CHECK) {
-    invalidate(queryClient, [priceTrackingKeys.games()]);
+    markPricesChanged(queryClient);
+  }
+  if (kind === JobType.TRACK_ALL_PRICES) {
+    markGamesTracked(queryClient);
   }
   if (libraryWritingKinds.has(kind)) {
     markLibraryChanged(queryClient);

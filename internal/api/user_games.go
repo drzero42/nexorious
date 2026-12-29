@@ -25,19 +25,21 @@ import (
 	"github.com/drzero42/nexorious/internal/gameversion"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/pricetracking"
 	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/usergame"
 )
 
 // UserGamesHandler handles /api/user-games endpoints.
 type UserGamesHandler struct {
-	db *bun.DB
-	lc *joblifecycle.Module
+	db     *bun.DB
+	lc     *joblifecycle.Module
+	prices *pricetracking.Module
 }
 
 // NewUserGamesHandler creates a UserGamesHandler.
-func NewUserGamesHandler(db *bun.DB, lc *joblifecycle.Module) *UserGamesHandler {
-	return &UserGamesHandler{db: db, lc: lc}
+func NewUserGamesHandler(db *bun.DB, lc *joblifecycle.Module, prices *pricetracking.Module) *UserGamesHandler {
+	return &UserGamesHandler{db: db, lc: lc, prices: prices}
 }
 
 // createUserGameRequest is the body for POST /api/user-games.
@@ -123,6 +125,9 @@ type userGameWithPlatformsResponse struct {
 	// VersionsOwned is how many versions of the game the user has
 	// (internal/gameversion). Only the list sets it, with one_per_game.
 	VersionsOwned *int `json:"versions_owned,omitempty"`
+	// PriceSummary is the game's tracked prices. Only the list sets it, with
+	// wishlist=true, for a tracked game while price tracking is switched on.
+	PriceSummary *priceSummaryJSON `json:"price_summary,omitempty"`
 }
 
 // gamePoolResponse is one pool a listed game is in. QueuePosition is the
@@ -297,6 +302,18 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 
 	if err := h.attachPools(ctx, dtos); err != nil {
 		return dbError(ctx, "list user games: query pool memberships", err)
+	}
+
+	if c.QueryParam("wishlist") == "true" {
+		summaries, err := h.prices.Summaries(ctx, ids)
+		if err != nil {
+			return dbError(ctx, "list user games: query prices", err)
+		}
+		for i := range dtos {
+			if s, ok := summaries[dtos[i].ID]; ok {
+				dtos[i].PriceSummary = toPriceSummaryJSON(s)
+			}
+		}
 	}
 
 	if onePerGame {
@@ -1198,6 +1215,9 @@ func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) error 
 	filter.ApplyOwnershipStatus(fb, c.QueryParam("ownership_status"))
 	filter.ApplySearch(fb, c.QueryParam("q"))
 	filter.ApplyWishlist(fb, c.QueryParam("wishlist") == "true")
+	if c.QueryParam("on_target") == "true" {
+		pricetracking.ApplyOnTarget(fb)
+	}
 
 	if str := c.QueryParam("is_loved"); str != "" {
 		v := str == "true"

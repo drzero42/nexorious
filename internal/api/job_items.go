@@ -14,6 +14,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 type JobItemsHandler struct {
@@ -69,7 +70,7 @@ func (h *JobItemsHandler) HandleRetryItem(c *echo.Context) error {
 	if errors.Is(err, sql.ErrNoRows) || owner.JobUserID != userID {
 		return apierror.New(apierror.NotFound)
 	}
-	if owner.JobType == models.JobTypePriceCheck {
+	if tasks.NeedsPriceTracking(owner.JobType) {
 		if err := refuseWhileOff(ctx, h.db); err != nil {
 			return err
 		}

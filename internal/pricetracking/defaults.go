@@ -14,7 +14,7 @@ import (
 
 // What a user gets who has not chosen otherwise.
 const (
-	defaultMinDiscount = 50
+	defaultMinDiscount = 25
 	defaultFrequency   = enum.SyncDaily
 	defaultPlatform    = "pc-windows"
 )
@@ -34,7 +34,7 @@ type Defaults struct {
 }
 
 // Defaults returns the user's defaults. What they have not chosen is what a new
-// user is offered: every Storefront there is a Seller for now, PC (Windows), 50%
+// user is offered: every Storefront there is a Seller for now, PC (Windows), 25%
 // and daily.
 func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) {
 	d := Defaults{

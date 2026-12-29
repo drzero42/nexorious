@@ -19,6 +19,7 @@ func onSteam(t *testing.T) (f *fixture, user, ug string) {
 	t.Helper()
 	f = setup(t)
 	user = seedUser(t)
+	f.wantsHalfOff(t, user)
 	f.igdb.ids[sourceSteam] = []string{"1"}
 	f.steam.put(priced("1", "Hades II", 100, 100))
 	ug = tracked(t, f, user, 1, "Hades II")

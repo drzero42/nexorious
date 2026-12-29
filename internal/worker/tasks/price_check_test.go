@@ -59,7 +59,7 @@ type storeIDs map[int][]string
 func (s storeIDs) GameStoreIDs(context.Context, int, []int) (map[int][]string, error) { return s, nil }
 
 // priceCheckRig runs Price checks of one user, who tracks Hades on Steam and
-// Celeste on GOG, both at full price, for 50% off.
+// Celeste on GOG, both at full price, for the default discount.
 type priceCheckRig struct {
 	t          *testing.T
 	lc         *joblifecycle.Module

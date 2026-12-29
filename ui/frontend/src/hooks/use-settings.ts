@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as settingsApi from '@/api/settings';
-import { priceTrackingKeys } from './use-price-tracking';
+import { markPricesChanged } from './stale-views';
 import { currentSession, isCurrentSession } from '@/lib/session';
 import type { Settings } from '@/types/settings';
 
@@ -27,7 +27,7 @@ export function useUpdateSettings() {
       queryClient.setQueryData(settingsKey, updated);
       if (patch.dealRegion !== undefined) {
         // The tracked prices are looked up again in the new region.
-        void queryClient.invalidateQueries({ queryKey: priceTrackingKeys.games() });
+        markPricesChanged(queryClient);
       }
     },
   });

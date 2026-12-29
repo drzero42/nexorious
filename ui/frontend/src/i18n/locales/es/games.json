@@ -280,7 +280,8 @@
     "count_other": "{{count}} juegos",
     "addGame": "Añadir juego",
     "empty": "Tu lista de deseos está vacía.",
-    "emptyHint": "Añade los juegos que quieras desde la <link>página Añadir juego</link>."
+    "emptyHint": "Añade los juegos que quieras desde la <link>página Añadir juego</link>.",
+    "noneOnTarget": "Ningún juego de tu lista de deseos está en tu precio."
   },
   "backTo": "Volver a {{label}}",
   "notFound": {
@@ -504,6 +505,30 @@
       "storefrontsNone": "Elige al menos una tienda.",
       "platforms": "Plataformas en las que quiero juegos"
     },
-    "save": "Guardar"
+    "save": "Guardar",
+    "noPrice": {
+      "choose_product": "Elige un producto",
+      "not_released": "Aún no ha salido",
+      "not_in_region": "No se vende en tu región",
+      "unchecked": "Aún sin comprobar",
+      "gone": "Ya no se vende",
+      "unanswered": "Una tienda no respondió",
+      "not_found": "No se encontró",
+      "nothing_sold": "No se vende para tus plataformas"
+    },
+    "onTargetOnly": "Solo juegos en tu precio",
+    "trackAll": {
+      "start": "Seguir todos",
+      "starting": "Iniciando…",
+      "hint": "Sigue los precios de todos los juegos de tu lista de deseos.",
+      "title": "Siguiendo tu lista de deseos",
+      "progress": "{{done}} de {{total}} juegos",
+      "hintRunning": "Las tiendas limitan la velocidad. Puedes salir de esta página.",
+      "cancelled": "Detenido. Los juegos que ya sigues se mantienen.",
+      "cancelFailed": "No se pudo detener.",
+      "failed": "No se pudo empezar a seguir tu lista de deseos.",
+      "incomplete": "No se pudieron seguir algunos juegos. Seguir todos lo intenta de nuevo.",
+      "confirm": "Guardar y seguir todos"
+    }
   }
 }

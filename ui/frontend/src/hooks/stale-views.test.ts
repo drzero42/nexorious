@@ -14,6 +14,7 @@ import {
   markJobEnded,
   markLibraryChanged,
 } from './stale-views';
+import { priceTrackingKeys } from './use-price-tracking';
 import { SyncStorefront } from '@/types';
 
 // One cached view of each kind the events name, plus views no event names.
@@ -39,6 +40,8 @@ const views = {
   igdbFilteredSearch: [...gameKeys.igdbSearch('zelda'), 'eg-1', 'dlc'],
   igdbById: gameKeys.igdbById(1022),
   igdbDlc: gameKeys.igdbDlc(1022),
+  priceOverview: priceTrackingKeys.overview(),
+  gamePrices: priceTrackingKeys.game('ug-1'),
   version: ['version'],
 } satisfies Record<string, QueryKey>;
 type View = keyof typeof views;
@@ -60,6 +63,7 @@ const library: View[] = [
   'igdbFilteredSearch',
   'igdbById',
   'igdbDlc',
+  'priceOverview',
 ];
 const decision: View[] = ['externalGames', 'reviewBadge'];
 const jobs: View[] = ['reviewBadge', 'jobDetail', 'typeStatus'];
@@ -107,6 +111,16 @@ describe('stale-views', () => {
       expect(sorted(stale())).toEqual(sorted([...jobs, ...library]));
     },
   );
+
+  it('an ended Price check makes the prices stale, on the Wishlist too', () => {
+    markJobEnded(qc, JobType.PRICE_CHECK);
+    expect(sorted(stale())).toEqual(sorted([...jobs, 'gameList', 'gamePrices']));
+  });
+
+  it('an ended Track all also makes stale whether a game is left to track', () => {
+    markJobEnded(qc, JobType.TRACK_ALL_PRICES);
+    expect(sorted(stale())).toEqual(sorted([...jobs, 'gameList', 'gamePrices', 'priceOverview']));
+  });
 
   it('an ended Sync also makes the sync queries stale', () => {
     markJobEnded(qc, JobType.SYNC);

@@ -20,6 +20,9 @@ const (
 	NoticeOnTarget NoticeKind = "on_target"
 	// NoticeGone: the Listing's product can no longer be bought.
 	NoticeGone NoticeKind = "gone"
+
+	// noticeStarted is NoticeOnTarget for TakeStarted alone.
+	noticeStarted NoticeKind = "started"
 )
 
 // Notice is one thing to tell a user about a Listing.
@@ -56,7 +59,7 @@ func (l *listingRow) see(q quote, minDiscount int, quiet bool) {
 // price than they were told of. A price seen on screen counts as told. When
 // it goes off target the sale is over, and the next one is told of again.
 func (l *listingRow) settle(minDiscount int, quiet bool) {
-	if l.PendingNotice != nil && *l.PendingNotice == NoticeOnTarget && (quiet || !l.onTarget(minDiscount)) {
+	if l.PendingNotice != nil && *l.PendingNotice != NoticeGone && (quiet || !l.onTarget(minDiscount)) {
 		l.PendingNotice = nil
 	}
 	if !l.onTarget(minDiscount) {
@@ -159,8 +162,13 @@ func checkable(ctx context.Context, db bun.IDB, userID, sellerName string, lock 
 }
 
 // TakeNotices returns what the user is to be told, and marks it told. Send it
-// in the same transaction.
+// in the same transaction. What TakeStarted takes is left out.
 func TakeNotices(ctx context.Context, tx bun.Tx, userID string) ([]Notice, error) {
+	return takeNotices(ctx, tx, userID, `l.pending_notice <> ?`, noticeStarted)
+}
+
+// takeNotices is TakeNotices for the Listings (alias l) where holds for.
+func takeNotices(ctx context.Context, tx bun.Tx, userID, where string, args ...any) ([]Notice, error) {
 	var rows []struct {
 		targetedRow
 		GameTitle string `bun:"game_title"`
@@ -170,8 +178,8 @@ func TakeNotices(ctx context.Context, tx bun.Tx, userID string) ([]Notice, error
 		 JOIN price_targets t ON t.user_game_id = l.user_game_id
 		 JOIN user_games ug ON ug.id = l.user_game_id
 		 JOIN games g ON g.id = ug.game_id
-		 WHERE ug.user_id = ? AND l.pending_notice IS NOT NULL
-		 ORDER BY l.user_game_id, l.id FOR UPDATE OF t, l`, userID,
+		 WHERE ug.user_id = ? AND `+where+`
+		 ORDER BY l.user_game_id, l.id FOR UPDATE OF t, l`, append([]any{userID}, args...)...,
 	).Scan(ctx, &rows); err != nil {
 		return nil, fmt.Errorf("load price notices: %w", err)
 	}
@@ -179,10 +187,7 @@ func TakeNotices(ctx context.Context, tx bun.Tx, userID string) ([]Notice, error
 	for _, r := range rows {
 		n := Notice{
 			Kind: *r.PendingNotice, UserGameID: r.UserGameID, GameTitle: r.GameTitle, Seller: r.Seller,
-			Listing: r.listing(r.MinDiscount),
-		}
-		if plainTitle(r.Title) != plainTitle(r.GameTitle) {
-			n.Edition = r.Title
+			Edition: edition(r.Title, r.GameTitle), Listing: r.listing(r.MinDiscount),
 		}
 		out = append(out, n)
 		if _, err := tx.NewRaw(`UPDATE price_listings SET pending_notice = NULL WHERE id = ?`, r.ID).Exec(ctx); err != nil {
@@ -192,4 +197,13 @@ func TakeNotices(ctx context.Context, tx bun.Tx, userID string) ([]Notice, error
 	// Sorted here, as the rows are locked in the order every check locks them.
 	slices.SortStableFunc(out, func(a, b Notice) int { return strings.Compare(a.GameTitle, b.GameTitle) })
 	return out, nil
+}
+
+// edition returns the title of a game's product, empty when it is only the
+// game's.
+func edition(product, game string) string {
+	if plainTitle(product) == plainTitle(game) {
+		return ""
+	}
+	return product
 }

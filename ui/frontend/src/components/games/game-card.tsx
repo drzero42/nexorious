@@ -13,6 +13,7 @@ import { statusColor } from '@/lib/play-status';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
 import { PoolIndicator } from '@/components/games/pool-indicator';
 import { DlcBadge } from '@/components/games/dlc-badge';
+import { WishlistPrice } from '@/components/price-tracking/wishlist-price';
 import { VersionsBadge } from '@/components/games/versions-badge';
 
 // Decorative glyphs, not text: kept out of the catalog.
@@ -221,6 +222,8 @@ export function GameCard({
           )}
           {achievements && <AchievementCount progress={achievements} />}
         </div>
+
+        {game.price_summary && <WishlistPrice summary={game.price_summary} />}
 
         {/* Actions slot (e.g. promote / remove buttons) */}
         {actionsSlot && <div className="relative z-10 pt-1">{actionsSlot}</div>}
