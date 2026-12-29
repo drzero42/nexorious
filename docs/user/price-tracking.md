@@ -34,7 +34,7 @@ You also choose there how often prices are checked: every hour, daily, weekly or
 
 When Nexorious is sure of the product, it follows it at once. Otherwise the game's page shows **Choose a product**: pick one or more, such as the standard and the deluxe edition. **Find a product** opens the same list at any time, and can search with other words. A storefront without the game is shown as **Not found**, with a **Search** in case it goes by another name there.
 
-For each product the page shows the last price, the discount, when it was checked, and whether it is on target. Instead of a price, it can say:
+For each product the page shows the last price, the discount, when it was checked, and whether it is on target. Instead of a price, or next to one, it can say:
 
 - **Not sold in your region** or **Not yet released** — the product is still followed, and pre-order prices count.
 - **No longer sold** — the store has withdrawn the product. Remove it, or find another one.
@@ -48,7 +48,7 @@ For each product the page shows the last price, the discount, when it was checke
 
 On the Nintendo eShop, the PlayStation Store, the Epic Games Store and itch.io, Nexorious goes by the title. It follows a product at once when it has exactly the game's title, is sold in your deal region, and no other product for the platforms you want has a title that starts with the game's. If there are others, such as a bundle with the DLC, a deluxe edition or a Nintendo Switch 2 Edition, you choose.
 
-A different game with the same name could be followed by mistake: its title and price are on the page, and you can remove it.
+A different game with the same name could be followed by mistake: its title and price are on the page, and you can remove it. In some countries the [PlayStation Store](#playstation-store) titles games so that you usually choose yourself.
 
 ### DLC
 
@@ -60,10 +60,11 @@ Some season passes can't be found: those of the Nintendo eShop in Japan, some in
 
 ## Targets and notifications
 
-A product is on target when either of these holds:
+A product is on target when any of these holds:
 
 - It has at least the game's **minimum discount**.
 - It costs no more than the **maximum price** you set for it.
+- It is free.
 
 The minimum discount is for the whole game. A maximum price belongs to one product and is in the currency its store sells it in, so you can set it once the product has a price. Prices are never converted between currencies.
 
@@ -134,8 +135,10 @@ Every price comes from the store that sells the product. Sites that compare pric
 
 Your server asks, not your browser, so a store sees the server's IP address. It is asked only about its own products:
 
-- **To check a price**, it gets the IDs of the products and, where its prices depend on it, the deal region. To tell a withdrawn product from one that isn't sold in your region, some stores are asked about another country as well.
-- **To find a product**, it gets the game's title, or the words you search for. For the Americas, Nintendo's own search runs at a search company, Algolia, which gets them for Nintendo.
+- **To check a price**, it gets the IDs of the products and, where its prices depend on it, the deal region. To tell a withdrawn product from one that isn't sold in your region, some stores are asked about other countries as well.
+- **To find a product**, it gets the game's title, or the words you search for, and again the deal region where it matters.
+
+Nintendo's catalogue for the Americas runs at a search company, Algolia, so that company gets the titles, search words and product IDs looked up there.
 
 A store can therefore see which of its products your server follows, but not which user follows them. IGDB, where the game's details come from, is also asked which store products it knows for the game.
 
