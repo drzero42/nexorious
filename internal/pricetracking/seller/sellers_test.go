@@ -56,6 +56,10 @@ func TestPrices_AmountsAndCurrency(t *testing.T) {
 		{NewItchIO(), "studio8502/gridlocker", "us", Price{Current: 300, Regular: 300, Currency: "CAD"}},
 		{NewItchIO(), "rpg-megs/the-withering-of-otherwhere", "us", Price{Current: 2500, Regular: 2500, Currency: "AUD"}},
 		{NewItchIO(), "dousurugames/mosquito-buster", "dk", Price{Current: 100000, Regular: 100000, Currency: "JPY"}},
+		// Its Steam key, which the page shows first, costs 19.99.
+		{NewHumbleBundle(), "legends-of-eisenwald", "dk", Price{Current: 300, Regular: 1999, Currency: "EUR"}},
+		// Behind the age check.
+		{NewHumbleBundle(), "ronin", "dk", Price{Current: 1299, Regular: 1299, Currency: "EUR"}},
 	}
 	for _, tc := range cases {
 		name := tc.seller.Facts().Name

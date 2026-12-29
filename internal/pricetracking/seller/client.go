@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strings"
@@ -33,6 +34,8 @@ var errNotFound = errors.New("the seller answered HTTP 404")
 type statusError struct {
 	host   string
 	status int
+	// location is where a redirect leads that was not followed.
+	location string
 	// body is the start of the answer, for a Seller that explains itself.
 	body []byte
 }
@@ -55,6 +58,14 @@ func NewClient(rate Rate, limiter ratelimit.Limiter, transport http.RoundTripper
 		limiter: limiter,
 		prefix:  rate.PathPrefix,
 	}
+}
+
+// withoutRedirects returns a Client that shares c's rate limit and answers a
+// redirect with a *statusError instead of following it.
+func (c *Client) withoutRedirects() *Client {
+	h := *c.http
+	h.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &Client{http: &h, limiter: c.limiter, prefix: c.prefix}
 }
 
 // libraryHTTP returns an HTTP client for a library that writes a seller's
@@ -132,19 +143,57 @@ func (c *Client) getPage(ctx context.Context, address string) (*html.Node, error
 	return page, err
 }
 
-// get asks for base with query and has read take the answer, when it is a 200.
+// get asks for base, with query when it isn't empty, and has read take the
+// answer, when it is a 200.
 func (c *Client) get(ctx context.Context, header http.Header, accept, base string, query url.Values, read func(host string, body io.Reader) error) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
 	}
-	req.URL.RawQuery = query.Encode()
+	if len(query) > 0 {
+		req.URL.RawQuery = query.Encode()
+	}
+	return c.do(req, header, accept, read)
+}
+
+// formBoundary separates the fields of a form. It is fixed, so that the same
+// form is the same request.
+const formBoundary = "nexorious-form-boundary"
+
+// postForm sends fields, each a name and a value, to address as form data, in
+// their order, and has read take the answer, when it is a 200. Its errors are
+// those of getJSON.
+func (c *Client) postForm(ctx context.Context, header http.Header, accept, address string, fields [][2]string, read func(host string, body io.Reader) error) error {
+	var form bytes.Buffer
+	w := multipart.NewWriter(&form)
+	if err := w.SetBoundary(formBoundary); err != nil {
+		return fmt.Errorf("build form: %w", err)
+	}
+	for _, f := range fields {
+		if err := w.WriteField(f[0], f[1]); err != nil {
+			return fmt.Errorf("build form: %w", err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("build form: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, &form)
+	if err != nil {
+		return fmt.Errorf("build request: %w", err)
+	}
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	return c.do(req, header, accept, read)
+}
+
+// do sends req with header, as Nexorious, and has read take the answer, when it
+// is a 200.
+func (c *Client) do(req *http.Request, header http.Header, accept string, read func(host string, body io.Reader) error) error {
 	for name, values := range header {
 		req.Header[http.CanonicalHeaderKey(name)] = values
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", accept)
-	if err := c.wait(ctx, req.URL.Path); err != nil {
+	if err := c.wait(req.Context(), req.URL.Path); err != nil {
 		return err
 	}
 	resp, err := c.http.Do(req)
@@ -162,6 +211,6 @@ func (c *Client) get(ctx context.Context, header http.Header, accept, base strin
 		if err != nil {
 			return fmt.Errorf("read the answer of %s: %w", req.URL.Host, err)
 		}
-		return &statusError{host: req.URL.Host, status: resp.StatusCode, body: body}
+		return &statusError{host: req.URL.Host, status: resp.StatusCode, location: resp.Header.Get("Location"), body: body}
 	}
 }

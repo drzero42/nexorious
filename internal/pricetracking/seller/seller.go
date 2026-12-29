@@ -42,8 +42,8 @@ type Facts struct {
 }
 
 // pcPlatforms is what every product of Steam, GOG and the Epic Games Store
-// counts for, and every download for one of them at itch.io, whatever systems
-// its store page names: a Windows game also runs on Linux through Proton
+// counts for, and every download for one of them at itch.io and Humble Bundle,
+// whatever systems its store page names: a Windows game also runs on Linux through Proton
 // (#2189).
 var pcPlatforms = []string{"pc-windows", "mac", "pc-linux"}
 
@@ -151,5 +151,5 @@ func hasWords(name, title string) bool {
 
 // All returns every registered Seller, in the order they are shown.
 func All() []Seller {
-	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore(), NewEpicGamesStore(), NewItchIO()}
+	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore(), NewEpicGamesStore(), NewItchIO(), NewHumbleBundle()}
 }
