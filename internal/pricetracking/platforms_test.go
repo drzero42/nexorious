@@ -151,7 +151,7 @@ func TestTrack_WantedPlatforms(t *testing.T) {
 		{"several for one, one for the other", true, []seller.Product{pc, pcDeluxe, sw}, OutcomeFound, []string{"3"}},
 		{"only one for a Platform not wanted", true, []seller.Product{on(pc, "mac")}, OutcomeNotFound, []string{}},
 		{"one is not wanted, so one is left", true, []seller.Product{pc, on(pcDeluxe, "mac")}, OutcomeFound, []string{"1"}},
-		{"search finds one", false, []seller.Product{sw}, OutcomeFound, []string{}},
+		{"search finds one", false, []seller.Product{sw}, OutcomeFound, []string{"3"}},
 		{"search finds one not wanted", false, []seller.Product{on(pc, "mac")}, OutcomeNotFound, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

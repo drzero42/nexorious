@@ -94,8 +94,8 @@ func TestSaveDefaults_NotChosen(t *testing.T) {
 }
 
 // TestTrack_PerStorefront is the rule of "Starting to track": one buyable IGDB
-// product becomes a Listing, several or a title found by search ask the user,
-// and neither is not found.
+// product becomes a Listing, and so does the only one with the game's title where
+// IGDB lists none. Anything else found asks the user.
 func TestTrack_PerStorefront(t *testing.T) {
 	hades := priced("1", "Hades II", 1739, 2899)
 	cases := []struct {
@@ -112,13 +112,16 @@ func TestTrack_PerStorefront(t *testing.T) {
 		{name: "one product, not out yet", igdb: []string{"1"}, shelf: put(product("1", "Hades II", enum.ListingNotReleased, 0, 0)), outcome: OutcomeFound, listed: "1"},
 		{name: "one product, not sold here", igdb: []string{"1"}, shelf: put(product("1", "Hades II", enum.ListingNotInRegion, 0, 0)), outcome: OutcomeFound, listed: "1"},
 		{name: "several products", igdb: []string{"1", "2"}, shelf: put(hades, priced("2", "Hades II Deluxe", 1, 2)), outcome: OutcomeFound},
-		{name: "single search result still waits", shelf: put(hades), outcome: OutcomeFound},
+		{name: "IGDB lists none, the only search result", shelf: put(hades), outcome: OutcomeFound, listed: "1"},
+		{name: "IGDB lists a gone one", igdb: []string{"9"}, shelf: put(hades), outcome: OutcomeFound},
+		{name: "IGDB lists one for another Platform", igdb: []string{"2"}, shelf: put(hades, on(priced("2", "Hades II", 1, 2), "mac")), outcome: OutcomeFound},
 		{name: "search ignores case, marks and punctuation", shelf: put(priced("1", "HADES™ - II: Deluxe Edition", 1, 2)), outcome: OutcomeFound},
 		{name: "search ignores the dots of initials", title: "S.T.A.L.K.E.R. 2", shelf: put(priced("1", "STALKER 2: Deluxe", 1, 2)), outcome: OutcomeFound},
 		{name: "search result that only shares a start", shelf: put(priced("1", "Hades III", 1, 2)), outcome: OutcomeNotFound},
 		{name: "unrelated search result", shelf: put(priced("1", "Not Hades II", 1, 2)), outcome: OutcomeNotFound},
 		{name: "gone search result", shelf: put(product("1", "Hades II", enum.ListingGone, 0, 0)), outcome: OutcomeNotFound},
 		{name: "IGDB not configured", igdbErr: igdb.ErrIGDBNotConfigured, outcome: OutcomeNotFound},
+		{name: "IGDB not configured, search finds it", igdbErr: igdb.ErrIGDBNotConfigured, shelf: put(hades), outcome: OutcomeFound, listed: "1"},
 		{name: "IGDB failed, search finds it", igdbErr: errors.New("boom"), shelf: put(hades), outcome: OutcomeFound},
 		{name: "IGDB failed, search finds nothing", igdbErr: errors.New("boom"), outcome: OutcomeUnanswered},
 		{name: "seller down", igdb: []string{"1"}, shelf: []func(*fakeSeller){func(s *fakeSeller) { s.down = true }}, outcome: OutcomeUnanswered},
