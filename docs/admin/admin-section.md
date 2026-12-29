@@ -48,11 +48,15 @@ Users can [track the prices](../user/price-tracking.md) of games on their wishli
 
 **Track prices on this server** turns this off for everyone. It disappears from the interface and running price checks and **Track all** are stopped, but what users track is kept, so turning it on again picks up where they left off.
 
-**Ask Humble Bundle for prices** is off until you turn it on. Before you do:
+**Ask Humble Bundle for prices** is off until you turn it on, because Humble doesn't seem to like being asked by a program:
 
-- Humble's `robots.txt` doesn't allow automated reading of its site without permission from its owner.
-- It sometimes answers with a bot check. Nexorious doesn't work around that, so looking for a game there can fail. Humble may also block your server's IP address, which could affect library sync with Humble too.
-- It answers with the prices of the country your server's requests come from, so only users with that deal region can follow prices there.
+- Its `robots.txt` doesn't allow automated reading of the site without permission from its owner.
+- It sometimes answers with a bot check. Nexorious doesn't work around that, so looking for a game there can fail.
+- It may block your server's IP address, for a while or for good. Library sync with Humble could then stop working too, and so could Humble's site for anyone who shares that address, such as your household if you host at home.
+
+Nexorious keeps the number of requests down, but whether to take that chance is up to you.
+
+Humble also answers with the prices of the country your server's requests come from, so only users with that deal region can follow prices there.
 
 It covers both Humble's downloads and its Steam keys. Turning it off hides them, but what users follow there is kept.
 
