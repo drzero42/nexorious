@@ -15,6 +15,7 @@ func PerItemJobKinds() []string {
 		MetadataRefreshItemArgs{}.Kind(),
 		StoreLinkRefreshItemArgs{}.Kind(),
 		PriceCheckItemArgs{}.Kind(),
+		TrackAllItemArgs{}.Kind(),
 		ImportItemArgs{}.Kind(),
 		igdbgame.FetchArgs{}.Kind(),
 		ImportMatchArgs{}.Kind(),

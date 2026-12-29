@@ -1,13 +1,13 @@
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ExternalLink, X } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { PriceTrackingChange } from '@/api/price-tracking';
 import { useDateFormat } from '@/hooks/use-date-format';
 import { formatPrice, parsePrice, priceInput } from '@/lib/price';
 import type { PriceListing } from '@/types/price-tracking';
-import { ProductPrice } from './product-price';
+import { OnTarget, ProductPrice } from './product-price';
 
 interface ListingRowProps {
   listing: PriceListing;
@@ -49,12 +49,7 @@ export function ListingRow({ listing, onChange, disabled }: ListingRowProps) {
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ProductPrice state={listing.state} price={price} discount={listing.discount} />
-        {listing.onTarget && (
-          <span className="inline-flex items-center gap-1 text-sm font-medium text-success">
-            <Check className="h-4 w-4" aria-hidden="true" />
-            {t('priceTracking.onTarget')}
-          </span>
-        )}
+        {listing.onTarget && <OnTarget />}
         {listing.checkedAt && (
           <span className="text-caption text-muted-foreground">
             {t('priceTracking.checkedAt', { time: formatRelativeTime(listing.checkedAt) })}

@@ -45,6 +45,7 @@ func (h *PriceTrackingHandler) RegisterRoutes(e *echo.Echo, adminGroup *echo.Gro
 	e.GET("/api/price-tracking", h.HandleGet, authed)
 	e.PUT("/api/price-tracking/defaults", h.HandleSaveDefaults, authed, h.whileOn)
 	e.POST("/api/price-tracking/check", h.HandleCheckNow, authed, h.whileOn)
+	e.POST("/api/price-tracking/track-all", h.HandleTrackAll, authed, h.whileOn)
 
 	game := e.Group("/api/user-games/:id/price-tracking", authed, h.whileOn)
 	game.GET("", h.HandleGetGame)
@@ -121,12 +122,14 @@ type priceTrackingResponse struct {
 	// Storefronts are the slugs of the Storefronts whose prices can be tracked.
 	Storefronts []string `json:"storefronts"`
 	// TracksAny is whether the user tracks a game.
-	TracksAny bool              `json:"tracks_any"`
-	Defaults  priceDefaultsJSON `json:"defaults"`
+	TracksAny bool `json:"tracks_any"`
+	// HasUntracked is whether a game on the user's Wishlist isn't tracked.
+	HasUntracked bool              `json:"has_untracked"`
+	Defaults     priceDefaultsJSON `json:"defaults"`
 }
 
 // HandleGet handles GET /api/price-tracking: whether price tracking is on,
-// whether the user tracks a game, and their defaults.
+// what the user tracks, and their defaults.
 func (h *PriceTrackingHandler) HandleGet(c *echo.Context) error {
 	ctx := c.Request().Context()
 	on, err := pricetracking.Enabled(ctx, h.db)
@@ -142,8 +145,12 @@ func (h *PriceTrackingHandler) HandleGet(c *echo.Context) error {
 	if err != nil {
 		return dbError(ctx, "price tracking: look for tracked games", err)
 	}
+	untracked, err := pricetracking.HasUntracked(ctx, h.db, userID)
+	if err != nil {
+		return dbError(ctx, "price tracking: look for untracked games", err)
+	}
 	return c.JSON(http.StatusOK, priceTrackingResponse{
-		Enabled: on, Storefronts: h.prices.Storefronts(), TracksAny: tracks, Defaults: priceDefaultsJSON(d),
+		Enabled: on, Storefronts: h.prices.Storefronts(), TracksAny: tracks, HasUntracked: untracked, Defaults: priceDefaultsJSON(d),
 	})
 }
 
@@ -169,11 +176,61 @@ func (h *PriceTrackingHandler) HandleCheckNow(c *echo.Context) error {
 	if err != nil {
 		return dbError(ctx, "price tracking: start check", err)
 	}
+	return jobStarted(c, created)
+}
+
+// HandleTrackAll handles POST /api/price-tracking/track-all, which starts
+// tracking every game on the user's Wishlist in a Job. job_id is null when all
+// are tracked.
+func (h *PriceTrackingHandler) HandleTrackAll(c *echo.Context) error {
+	ctx := context.WithoutCancel(c.Request().Context())
+	created, err := tasks.StartTrackAll(ctx, h.db, h.lc, auth.UserIDFromContext(c))
+	if err != nil {
+		return dbError(ctx, "price tracking: start track all", err)
+	}
+	return jobStarted(c, created)
+}
+
+// jobStarted answers with the Job that does the work, null when there is none
+// to do.
+func jobStarted(c *echo.Context, created joblifecycle.Created) error {
 	var jobID *string
 	if created.JobID != "" {
 		jobID = &created.JobID
 	}
 	return c.JSON(http.StatusAccepted, map[string]*string{"job_id": jobID})
+}
+
+// priceSummaryJSON is a tracked game's prices in a list: its best one, or why
+// it has none.
+type priceSummaryJSON struct {
+	Best *bestPriceJSON `json:"best"`
+	// NoPrice is empty when there is a best price.
+	NoPrice pricetracking.NoPrice `json:"no_price"`
+}
+
+type bestPriceJSON struct {
+	State enum.ListingState `json:"state"`
+	// Price is null for a free product that comes without one.
+	Price    *priceJSON `json:"price"`
+	Discount int        `json:"discount"`
+	OnTarget bool       `json:"on_target"`
+	Seller   string     `json:"seller"`
+	// Storefront is the slug of the one the Seller's products redeem on.
+	Storefront string `json:"storefront"`
+	// Edition is the product's title, empty when it is only the game's.
+	Edition string `json:"edition"`
+}
+
+func toPriceSummaryJSON(s pricetracking.Summary) *priceSummaryJSON {
+	out := &priceSummaryJSON{NoPrice: s.NoPrice}
+	if b := s.Best; b != nil {
+		out.Best = &bestPriceJSON{
+			State: b.Listing.State, Price: toPriceJSON(b.Listing.Price), Discount: b.Listing.Discount, OnTarget: b.Listing.OnTarget,
+			Seller: b.Seller, Storefront: b.Storefront, Edition: b.Edition,
+		}
+	}
+	return out
 }
 
 type priceJSON struct {

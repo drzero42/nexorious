@@ -74,6 +74,8 @@ export interface GetUserGamesParams {
   hasNotes?: boolean;
   fuzzyThreshold?: number;
   wishlist?: boolean;
+  /** Only games with a product on target. */
+  onTarget?: boolean;
 }
 
 export interface UserGameCreateData {
@@ -195,6 +197,7 @@ function buildUserGamesQueryParams(params?: GetUserGamesParams): string | undefi
   appendParam(searchParams, 'has_notes', params.hasNotes);
   appendParam(searchParams, 'fuzzy_threshold', params.fuzzyThreshold);
   appendParam(searchParams, 'wishlist', params.wishlist);
+  if (params.onTarget) appendParam(searchParams, 'on_target', true);
 
   const queryString = searchParams.toString();
   return queryString || undefined;

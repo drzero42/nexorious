@@ -70,6 +70,8 @@ type fakeSeller struct {
 	// hangs: the Seller's rate limit is used up, so a request waits until its
 	// caller gives up.
 	hangs bool
+	// wait is how long the rate limit holds up each request.
+	wait time.Duration
 	// asked are the product IDs of each Prices call, searches the titles of
 	// each Search.
 	asked    [][]string
@@ -93,6 +95,11 @@ func (f *fakeSeller) Search(ctx context.Context, _ *seller.Client, title, region
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(f.wait):
+	}
 	if f.down {
 		return nil, errors.New("down")
 	}
@@ -111,6 +118,11 @@ func (f *fakeSeller) Prices(ctx context.Context, _ *seller.Client, ids []string,
 	if f.hangs {
 		<-ctx.Done()
 		return nil, ctx.Err()
+	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(f.wait):
 	}
 	products, err := f.answer(ids, region)
 	if during := f.during; during != nil {

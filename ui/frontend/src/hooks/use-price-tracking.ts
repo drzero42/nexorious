@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as priceApi from '@/api/price-tracking';
 import { currentSession, isCurrentSession } from '@/lib/session';
+import { JobType } from '@/types';
 import type {
   GamePriceTracking,
   PriceDefaultsInput,
@@ -8,6 +9,9 @@ import type {
   PriceTracking,
   StorefrontOutcome,
 } from '@/types/price-tracking';
+import { gameKeys } from './use-games';
+import { markPricesChanged } from './stale-views';
+import { markJobTypeActive } from './use-jobs';
 
 export const priceTrackingKeys = {
   all: ['price-tracking'] as const,
@@ -21,8 +25,8 @@ export const priceTrackingKeys = {
     [...priceTrackingKeys.all, 'products', userGameId, seller, query] as const,
 };
 
-/** Whether price tracking is on for the server, whether the user tracks a game,
- * and their defaults. */
+/** Whether price tracking is on for the server, what the user tracks, and their
+ * defaults. */
 export function usePriceTracking() {
   return useQuery<PriceTracking, Error>({
     queryKey: priceTrackingKeys.overview(),
@@ -40,7 +44,7 @@ function useOverviewMutation<Input>(mutationFn: (input: Input) => Promise<PriceT
       if (!isCurrentSession(session)) return;
       queryClient.setQueryData(priceTrackingKeys.overview(), overview);
       // A game that isn't tracked follows the default platforms and storefronts.
-      void queryClient.invalidateQueries({ queryKey: priceTrackingKeys.games() });
+      markPricesChanged(queryClient);
     },
   });
 }
@@ -55,6 +59,22 @@ export function useSwitchPriceTracking() {
 
 export function useCheckPricesNow() {
   return useMutation<string | null, Error, void>({ mutationFn: priceApi.checkPricesNow });
+}
+
+/** Starts tracking the whole Wishlist; null when there is nothing left to track. */
+export function useTrackAllPrices() {
+  const queryClient = useQueryClient();
+  return useMutation<string | null, Error, void, number>({
+    mutationFn: priceApi.trackAllPrices,
+    onMutate: currentSession,
+    onSuccess: (jobId, _input, session) => {
+      if (jobId !== null) {
+        markJobTypeActive(queryClient, JobType.TRACK_ALL_PRICES, jobId, session);
+      } else {
+        void queryClient.invalidateQueries({ queryKey: priceTrackingKeys.overview() });
+      }
+    },
+  });
 }
 
 /** A wishlisted game's price tracking. Always read again when shown: a Price
@@ -77,6 +97,8 @@ export function useChangePriceTracking(userGameId: string) {
     onSuccess: (game, change, session) => {
       if (!isCurrentSession(session)) return;
       queryClient.setQueryData(priceTrackingKeys.game(userGameId), game);
+      // The Wishlist shows its best price.
+      void queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
       if (change.kind === 'track' || change.kind === 'stop') {
         // It says whether any game is tracked.
         void queryClient.invalidateQueries({ queryKey: priceTrackingKeys.overview() });

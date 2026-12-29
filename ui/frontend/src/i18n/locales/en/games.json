@@ -265,7 +265,8 @@
     "count_other": "{{count}} games",
     "addGame": "Add Game",
     "empty": "Your wishlist is empty.",
-    "emptyHint": "Add games you want from the <link>Add Game page</link>."
+    "emptyHint": "Add games you want from the <link>Add Game page</link>.",
+    "noneOnTarget": "No game on your wishlist is on target."
   },
   "backTo": "Back to {{label}}",
   "notFound": {
@@ -485,6 +486,30 @@
       "storefrontsNone": "Choose at least one storefront.",
       "platforms": "Platforms I want games on"
     },
-    "save": "Save"
+    "save": "Save",
+    "noPrice": {
+      "choose_product": "Choose a product",
+      "not_released": "Not yet released",
+      "not_in_region": "Not sold in your region",
+      "unchecked": "Not checked yet",
+      "gone": "No longer sold",
+      "unanswered": "A storefront did not answer",
+      "not_found": "Not found",
+      "nothing_sold": "Not sold for your platforms"
+    },
+    "onTargetOnly": "Only games on target",
+    "trackAll": {
+      "start": "Track all",
+      "starting": "Starting…",
+      "hint": "Tracks the prices of every game on your wishlist.",
+      "title": "Tracking your wishlist",
+      "progress": "{{done}} of {{total}} games",
+      "hintRunning": "The stores limit how fast this goes. You can leave this page.",
+      "cancelled": "Stopped. The games tracked so far stay tracked.",
+      "cancelFailed": "Could not stop it.",
+      "failed": "Could not start tracking your wishlist.",
+      "incomplete": "Some games could not be tracked. Track all tries them again.",
+      "confirm": "Save and track all"
+    }
   }
 }

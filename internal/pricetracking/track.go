@@ -123,13 +123,14 @@ func (l *listingRow) listing(minDiscount int) Listing {
 //
 // A Seller that doesn't answer fails neither the others nor Track.
 func (m *Module) Track(ctx context.Context, userID, userGameID string) (Tracking, error) {
-	if err := untilSettled(func() error { return m.track(ctx, userID, userGameID) }); err != nil {
+	if err := untilSettled(func() error { return m.track(ctx, userID, userGameID, false) }); err != nil {
 		return Tracking{}, err
 	}
 	return m.Get(ctx, userID, userGameID)
 }
 
-func (m *Module) track(ctx context.Context, userID, userGameID string) error {
+// track is Track. tell: leave what is on target for TakeStarted.
+func (m *Module) track(ctx context.Context, userID, userGameID string, tell bool) error {
 	game, err := wishlisted(ctx, m.db, userID, userGameID, false)
 	if err != nil {
 		return err
@@ -194,7 +195,7 @@ func (m *Module) track(ctx context.Context, userID, userGameID string) error {
 			return err
 		}
 		for i, s := range m.sellers {
-			if err := finds[i].save(ctx, tx, userGameID, s.facts.Name, wants.MinDiscount, now == reg); err != nil {
+			if err := finds[i].save(ctx, tx, userGameID, s.facts.Name, wants.MinDiscount, now == reg, tell); err != nil {
 				return err
 			}
 		}
@@ -211,8 +212,8 @@ type find struct {
 }
 
 // save stores what was found for a tracked game. inRegion: the prices are of
-// the user's deal region.
-func (f find) save(ctx context.Context, tx bun.Tx, userGameID, sellerName string, minDiscount int, inRegion bool) error {
+// the user's deal region. tell: leave those on target for TakeStarted.
+func (f find) save(ctx context.Context, tx bun.Tx, userGameID, sellerName string, minDiscount int, inRegion, tell bool) error {
 	if _, err := tx.NewRaw(
 		`INSERT INTO price_target_sellers (user_game_id, seller, igdb_product_ids, outcome) VALUES (?, ?, ?, NULLIF(?, ''))
 		 ON CONFLICT (user_game_id, seller) DO UPDATE SET igdb_product_ids = EXCLUDED.igdb_product_ids, outcome = EXCLUDED.outcome`,
@@ -221,7 +222,7 @@ func (f find) save(ctx context.Context, tx bun.Tx, userGameID, sellerName string
 		return fmt.Errorf("store price target seller: %w", err)
 	}
 	for _, q := range f.listings {
-		if err := insertListing(ctx, tx, userGameID, sellerName, q, minDiscount, inRegion); err != nil {
+		if err := insertListing(ctx, tx, userGameID, sellerName, q, minDiscount, inRegion, tell); err != nil {
 			return err
 		}
 	}
@@ -364,9 +365,11 @@ func (m *Module) igdbProducts(ctx context.Context, gameID int) (map[int][]string
 			sources = append(sources, s.facts.IGDBSource)
 		}
 	}
-	limited, cancel := context.WithTimeout(ctx, m.patience)
-	defer cancel()
-	ids, err := m.igdb.GameStoreIDs(limited, gameID, sources)
+	var ids map[int][]string
+	err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+		ids, err = m.igdb.GameStoreIDs(ctx, gameID, sources)
+		return err
+	})
 	if errors.Is(err, igdb.ErrIGDBNotConfigured) {
 		return nil, true
 	}
@@ -426,16 +429,20 @@ func wishlisted(ctx context.Context, db bun.IDB, userID, userGameID string, lock
 
 // insertListing lists the product q. When it is not of the user's region any
 // more, as that changed meanwhile, the listing waits for its first price.
-func insertListing(ctx context.Context, tx bun.Tx, userGameID, sellerName string, q quote, minDiscount int, inRegion bool) error {
+// tell: leave it for TakeStarted if it is on target.
+func insertListing(ctx context.Context, tx bun.Tx, userGameID, sellerName string, q quote, minDiscount int, inRegion, tell bool) error {
 	l := listingRow{ID: uuid.NewString(), UserGameID: userGameID, Seller: sellerName, ProductID: q.ID, Title: q.Title, URL: q.URL, Platforms: q.Platforms}
 	if inRegion {
 		l.see(q, minDiscount, true)
+		if tell && l.onTarget(minDiscount) {
+			l.PendingNotice = new(noticeStarted)
+		}
 	}
 	if _, err := tx.NewRaw(
-		`INSERT INTO price_listings (id, user_game_id, seller, product_id, title, url, state, price, regular_price, currency, platforms, checked_at, notified_price)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO price_listings (id, user_game_id, seller, product_id, title, url, state, price, regular_price, currency, platforms, checked_at, notified_price, pending_notice)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (user_game_id, seller, product_id) DO NOTHING`,
-		l.ID, l.UserGameID, l.Seller, l.ProductID, l.Title, l.URL, l.State, l.Price, l.Regular, l.Currency, pgdialect.Array(l.Platforms), l.CheckedAt, l.NotifiedPrice,
+		l.ID, l.UserGameID, l.Seller, l.ProductID, l.Title, l.URL, l.State, l.Price, l.Regular, l.Currency, pgdialect.Array(l.Platforms), l.CheckedAt, l.NotifiedPrice, l.PendingNotice,
 	).Exec(ctx); err != nil {
 		return fmt.Errorf("insert listing: %w", err)
 	}

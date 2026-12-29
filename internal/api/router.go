@@ -527,7 +527,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		gamesGroup.POST("/igdb-import", gh.HandleImportFromIGDB)
 
 		// User Games routes (all auth-protected)
-		ugh := NewUserGamesHandler(db, lifecycle)
+		ugh := NewUserGamesHandler(db, lifecycle, prices)
 		userGamesGroup := e.Group("/api/user-games", auth.AuthMiddleware(db))
 		userGamesGroup.GET("", ugh.HandleListUserGames)
 		userGamesGroup.POST("", ugh.HandleCreateUserGame)

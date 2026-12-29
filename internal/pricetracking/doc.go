@@ -39,6 +39,14 @@
 // SetWantedStorefronts, FindStorefronts, Choices, AddListings) gives up after sellerPatience; Check waits for as long
 // as the rate limit takes.
 //
+// TrackUnattended is Track without that limit, for the Job that tracks a whole
+// Wishlist (track_all.go in both packages). What it finds on target is told of by
+// TakeStarted, not TakeNotices.
+//
+// What the Wishlist page shows of a game's prices is in wishlist.go: the best one
+// (Summaries) and the filter on target (ApplyOnTarget), which is the rule of
+// target.go in SQL.
+//
 // It imports none of internal/joblifecycle, internal/worker/tasks,
 // internal/api and internal/usergame (guard_test.go).
 package pricetracking

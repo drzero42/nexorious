@@ -23,6 +23,7 @@ interface PriceTrackingApi {
   enabled: boolean;
   storefronts: string[];
   tracks_any: boolean;
+  has_untracked: boolean;
   defaults: DefaultsApi;
 }
 
@@ -55,6 +56,7 @@ function toPriceTracking({ defaults: d, ...r }: PriceTrackingApi): PriceTracking
     enabled: r.enabled,
     storefronts: r.storefronts,
     tracksAny: r.tracks_any,
+    hasUntracked: r.has_untracked,
     defaults: {
       storefronts: d.storefronts,
       platforms: d.platforms,
@@ -117,6 +119,11 @@ export async function switchPriceTracking(enabled: boolean): Promise<PriceTracki
 /** Starts a Price check of all the user's Listings; null when there are none to check. */
 export async function checkPricesNow(): Promise<string | null> {
   return (await api.post<{ job_id: string | null }>('/price-tracking/check')).job_id;
+}
+
+/** Starts tracking every game on the Wishlist, in a Job; null when all are tracked. */
+export async function trackAllPrices(): Promise<string | null> {
+  return (await api.post<{ job_id: string | null }>('/price-tracking/track-all')).job_id;
 }
 
 export async function getGamePriceTracking(userGameId: string): Promise<GamePriceTracking> {

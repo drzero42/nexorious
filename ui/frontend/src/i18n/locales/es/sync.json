@@ -6,7 +6,8 @@
       "export": "Exportación",
       "metadata_refresh": "Actualización de metadatos",
       "store_link_refresh": "Actualización de enlaces a la tienda",
-      "price_check": "Comprobación de precios"
+      "price_check": "Comprobación de precios",
+      "track_all_prices": "Seguimiento de todos los precios"
     },
     "status": {
       "pending": "Pendiente",

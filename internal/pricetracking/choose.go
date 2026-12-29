@@ -158,7 +158,7 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 				continue
 			}
 			added = true
-			if err := insertListing(ctx, tx, userGameID, sellerName, q, target.MinDiscount, now == reg); err != nil {
+			if err := insertListing(ctx, tx, userGameID, sellerName, q, target.MinDiscount, now == reg, false); err != nil {
 				return err
 			}
 		}

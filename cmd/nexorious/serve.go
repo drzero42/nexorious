@@ -321,6 +321,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, storeLinkDispatchWorker)
 	river.AddWorker(workers, storeLinkItemWorker)
 	river.AddWorker(workers, &tasks.PriceCheckItemWorker{DB: db, LC: lifecycle, Prices: prices})
+	river.AddWorker(workers, &tasks.TrackAllItemWorker{DB: db, LC: lifecycle, Prices: prices})
 	river.AddWorker(workers, &tasks.MetadataRefreshItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
 	dlcCheckWorker := &dlcimport.CheckWorker{DB: db, IGDB: igdbClient}
 	river.AddWorker(workers, dlcCheckWorker)
@@ -522,6 +523,7 @@ func newRiverConfig(cfg *config.Config, obs *observability.Providers, workers *r
 			tasks.QueueMetadataRefresh:  {MaxWorkers: cfg.MetadataRefreshWorkers},
 			tasks.QueueStoreLinkRefresh: {MaxWorkers: 1},
 			tasks.QueuePriceCheck:       {MaxWorkers: priceCheckWorkers},
+			tasks.QueueTrackAll:         {MaxWorkers: trackAllWorkers},
 		},
 		PeriodicJobs: scheduler.BuildPeriodicJobs(cfg),
 		Plugins: []rivertype.Plugin{
@@ -545,6 +547,10 @@ func newRiverConfig(cfg *config.Config, obs *observability.Providers, workers *r
 // priceCheckWorkers lets some checks wait for one Seller's rate limit while
 // others go on.
 const priceCheckWorkers = 4
+
+// trackAllWorkers are few: every game asks the same Sellers, and a user who
+// waits on screen shares their rate limits.
+const trackAllWorkers = 2
 
 // riverRescueStuckJobsAfter is how long a River job may run before River's
 // rescuer retries or discards it.

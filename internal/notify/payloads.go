@@ -109,7 +109,8 @@ type WishlistListing struct {
 	URL      string `json:"url,omitempty"`
 }
 
-// WishlistTargetMetPayload has every Listing one Price check found on target.
+// WishlistTargetMetPayload has every Listing one Price check, or one Track
+// all, found on target.
 type WishlistTargetMetPayload struct {
 	Listings []WishlistListing `json:"listings"`
 	JobID    string            `json:"job_id"`

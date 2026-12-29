@@ -45,7 +45,7 @@ type Module struct {
 	igdb    StoreIDs
 	sellers []registered
 	now     func() time.Time
-	// patience is sellerPatience, but for tests.
+	// patience is sellerPatience, but for tests; 0 is no limit.
 	patience time.Duration
 }
 
@@ -71,7 +71,11 @@ func New(db *bun.DB, igdb StoreIDs, sellers []seller.Seller, newLimiter func(key
 
 // onScreen runs ask, which asks a Seller while the user waits for it, and gives
 // up after a while. A Seller cut off so is one that didn't answer (ErrNoAnswer).
+// Without a patience nobody waits, and it doesn't give up.
 func (m *Module) onScreen(ctx context.Context, ask func(context.Context) error) error {
+	if m.patience == 0 {
+		return ask(ctx)
+	}
 	limited, cancel := context.WithTimeout(ctx, m.patience)
 	defer cancel()
 	return ask(limited)
