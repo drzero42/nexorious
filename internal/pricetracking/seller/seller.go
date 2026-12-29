@@ -69,8 +69,11 @@ type Product struct {
 	// for none of them.
 	Platforms []string
 	// DLC: the product adds to a game and doesn't include it, such as a DLC, a
-	// season pass or a cosmetic pack. False for a set with the game.
-	DLC   bool
+	// season pass or a cosmetic pack, which Sellers don't tell apart. False for a
+	// set with the game.
+	DLC bool
+	// Extra: the product is a demo, a soundtrack or an artbook.
+	Extra bool
 	State enum.ListingState
 	// Price is nil unless the product is priced, free, or not yet released
 	// with a pre-order price.
@@ -104,6 +107,9 @@ type Seller interface {
 // extraTitle matches the title of a soundtrack or artbook, for a Seller that
 // files those as DLC.
 var extraTitle = regexp.MustCompile(`(?i)\b(soundtrack|ost|art ?book)\b`)
+
+// demoTitle matches the title of a demo, for a Seller that files one as a game.
+var demoTitle = regexp.MustCompile(`(?i)\bdemo$`)
 
 // otherRegion returns the country asked about a product that can't be bought in
 // region, to tell "not sold there" from Gone.

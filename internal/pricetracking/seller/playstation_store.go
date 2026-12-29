@@ -97,9 +97,9 @@ var (
 	playStationOnlyItem  = regexp.MustCompile(`^` + playStationItemID + `$`)
 )
 
-// playStationSuffix matches the consoles at the end of a title: "PS4 & PS5",
-// "(PS4™ & PS5™)", "(PlayStation®5)", "for PS5®".
-var playStationSuffix = regexp.MustCompile(`(?i)\s+(?:for\s+)?\(?(?:PS|PlayStation)[™®]?\s?[45][™®]?(?:\s*[&＆]\s*(?:PS|PlayStation)[™®]?\s?[45][™®]?)?\)?\s*$`)
+// playStationSuffix matches the consoles at the end of a title, or before the
+// languages there: "PS4 & PS5", "(PS4™ & PS5™)", "(PlayStation®5)", "for PS5®".
+var playStationSuffix = regexp.MustCompile(`(?i)\s+(?:for\s+)?\(?(?:PS|PlayStation)[™®]?\s?[45][™®]?(?:\s*[&＆]\s*(?:PS|PlayStation)[™®]?\s?[45][™®]?)?\)?\s*($|\()`)
 
 // PlayStationStore is the PlayStation Store as a Seller. A product ID is the
 // store's concept and product, "10000333/EP0700-PPSA04609_00-ELDENRING0000000":
@@ -130,7 +130,8 @@ func (s *PlayStationStore) Facts() Facts {
 	}
 }
 
-// playStationItem is a product of a concept, as sold in one country.
+// playStationItem is a product of a concept, or an add-on, as sold in one
+// country.
 type playStationItem struct {
 	ID        string   `json:"id"`
 	Name      string   `json:"name"`
@@ -190,9 +191,9 @@ func (i playStationItem) product(concept, region string) (Product, error) {
 }
 
 // playStationTitle is a product's name without the consoles it is for, which
-// are its Platforms.
+// are its Platforms. Its languages stay: they can be all that tells two apart.
 func playStationTitle(name string) string {
-	return strings.TrimSpace(playStationSuffix.ReplaceAllString(name, ""))
+	return strings.TrimSpace(playStationSuffix.ReplaceAllString(name, " $1"))
 }
 
 func playStationLocale(region string) string {
@@ -272,8 +273,8 @@ func (s *PlayStationStore) items(ctx context.Context, c *Client, concept, region
 
 // addOns returns the add-ons ids in region, all of the game with title ID title:
 // those its store has there. It asks for pages until it has them all.
-func (s *PlayStationStore) addOns(ctx context.Context, c *Client, title string, ids []string, region string) ([]playStationItem, error) {
-	var out []playStationItem
+func (s *PlayStationStore) addOns(ctx context.Context, c *Client, title string, ids []string, region string) ([]Product, error) {
+	var out []Product
 	for offset := 0; ; offset += playStationAddOnPage {
 		var data struct {
 			AddOns *struct {
@@ -296,9 +297,14 @@ func (s *PlayStationStore) addOns(ctx context.Context, c *Client, title string, 
 			return nil, errors.New("playstation store: add-ons: none in the answer")
 		}
 		for _, item := range data.AddOns.Items {
-			if slices.Contains(ids, item.ID) {
-				out = append(out, item)
+			if !slices.Contains(ids, item.ID) {
+				continue
 			}
+			p, err := item.product(playStationAddOn, region)
+			if err != nil {
+				return nil, fmt.Errorf("playstation store: add-ons: %w", err)
+			}
+			out = append(out, p)
 		}
 		if len(out) >= len(ids) || len(data.AddOns.Items) == 0 || offset+playStationAddOnPage >= data.AddOns.Page.Total {
 			return out, nil
@@ -361,16 +367,6 @@ func (s *PlayStationStore) Prices(ctx context.Context, c *Client, ids []string, 
 // among ids, by ID.
 func (s *PlayStationStore) concepts(ctx context.Context, c *Client, ids []string, region string) (map[string]Product, error) {
 	out := map[string]Product{}
-	keep := func(items []playStationItem, concept string) error {
-		for _, item := range items {
-			p, err := item.product(concept, region)
-			if err != nil {
-				return fmt.Errorf("playstation store: prices: %w", err)
-			}
-			out[p.ID] = p
-		}
-		return nil
-	}
 	asked := map[string]bool{}
 	var addOns []string
 	for _, id := range ids {
@@ -387,8 +383,12 @@ func (s *PlayStationStore) concepts(ctx context.Context, c *Client, ids []string
 		if err != nil {
 			return nil, err
 		}
-		if err := keep(items, concept); err != nil {
-			return nil, err
+		for _, item := range items {
+			p, err := item.product(concept, region)
+			if err != nil {
+				return nil, fmt.Errorf("playstation store: prices: %w", err)
+			}
+			out[p.ID] = p
 		}
 	}
 	titles, byTitle := playStationByTitle(addOns)
@@ -397,8 +397,8 @@ func (s *PlayStationStore) concepts(ctx context.Context, c *Client, ids []string
 		if err != nil {
 			return nil, err
 		}
-		if err := keep(items, playStationAddOn); err != nil {
-			return nil, err
+		for _, p := range items {
+			out[p.ID] = p
 		}
 	}
 	return out, nil
@@ -491,11 +491,7 @@ func (s *PlayStationStore) Search(ctx context.Context, c *Client, title, region 
 		if err != nil {
 			return nil, err
 		}
-		for _, item := range items {
-			p, err := item.product(playStationAddOn, region)
-			if err != nil {
-				return nil, fmt.Errorf("playstation store: search: %w", err)
-			}
+		for _, p := range items {
 			if p.State != enum.ListingGone {
 				out = append(out, p)
 			}
@@ -522,7 +518,8 @@ func (i playStationItem) game() bool {
 	return slices.Contains(playStationGames, i.Class) && i.priceable()
 }
 
-// dlc is game for DLC.
+// dlc reports whether i is DLC, for a Platform the Seller sells for, with an ID
+// that Prices takes.
 func (i playStationItem) dlc() bool {
 	return !slices.Contains(playStationGames, i.Class) && !slices.Contains(playStationUnwanted, i.Class) && i.priceable()
 }

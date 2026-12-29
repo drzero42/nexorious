@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"path"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -33,8 +32,11 @@ const (
 	gogPack = "PACK"
 )
 
-// gogDemo matches the title of a demo, which GOG files as a game.
-var gogDemo = regexp.MustCompile(`(?i)\bdemo$`)
+// gogExtra reports whether the product titled title is a demo, a soundtrack or
+// an artbook. GOG files a demo as a game, and the others as DLC.
+func gogExtra(title string, dlc bool) bool {
+	return demoTitle.MatchString(title) || (dlc && extraTitle.MatchString(title))
+}
 
 // GOG is GOG as a Seller. A product ID is GOG's numeric one.
 //
@@ -159,7 +161,11 @@ func (g *GOG) product(ctx context.Context, c *Client, id string) (Product, error
 	if err != nil {
 		return Product{}, err
 	}
-	p := Product{ID: id, Title: answer.Embedded.Product.Title, URL: answer.Links.Store.Href, Platforms: pcPlatforms, DLC: dlc, State: enum.ListingPriced}
+	title := answer.Embedded.Product.Title
+	p := Product{
+		ID: id, Title: title, URL: answer.Links.Store.Href, Platforms: pcPlatforms,
+		DLC: dlc, Extra: gogExtra(title, dlc), State: enum.ListingPriced,
+	}
 	switch {
 	case answer.ReleaseStatus == "unavailable":
 		p.State = enum.ListingGone
@@ -298,7 +304,7 @@ func (g *GOG) Search(ctx context.Context, c *Client, title, region string) ([]Pr
 	var packs []int
 	for _, found := range answer.Products {
 		dlc := strings.EqualFold(found.Type, gogDLC)
-		if gogDemo.MatchString(found.Title) || (dlc && extraTitle.MatchString(found.Title)) {
+		if gogExtra(found.Title, dlc) {
 			continue
 		}
 		p := Product{ID: found.ID, Title: found.Title, URL: found.URL, Platforms: pcPlatforms, DLC: dlc, State: enum.ListingPriced}

@@ -122,6 +122,27 @@ func TestSteam_Kinds(t *testing.T) {
 	}
 }
 
+// TestPrices_Extras: the price of what a search leaves out says what it is.
+func TestPrices_Extras(t *testing.T) {
+	for _, tc := range []struct {
+		seller      Seller
+		extra, game string
+	}{
+		{NewSteam(), "2950840", "1145350"},                    // Hades II Original Soundtrack
+		{NewSteam(), "3241970", "1145350"},                    // Heroes of Might and Magic: Olden Era Demo
+		{NewGOG(), "1570934743", "2093619782"},                // Glasshouse Demo
+		{NewGOG(), "1884873240", "2093619782"},                // Wall World Original Soundtrack
+		{NewMicrosoftStore(), "9NX1G4RDD17P", "9N2S04LGXXH4"}, // Hero of the Kingdom III Demo, not marked as one
+		{NewMicrosoftStore(), "9MZ7G5CM4R5D", "9N2S04LGXXH4"}, // REPLACED Demo
+	} {
+		c := NewClient(Rate{}, noLimit{}, replay(t, tc.seller.Facts().Name))
+		got := pricesByID(t, tc.seller, c, []string{tc.extra, tc.game}, "dk")
+		if !got[tc.extra].Extra || got[tc.game].Extra {
+			t.Errorf("%s: %+v, want only the first to be an extra", tc.seller.Facts().Name, got)
+		}
+	}
+}
+
 // TestSteam_PageWithoutOffer: a page shown with nothing for sale is "not sold
 // in your region" when another country sells it.
 func TestSteam_PageWithoutOffer(t *testing.T) {
@@ -610,6 +631,8 @@ func TestPlayStationStore_Titles(t *testing.T) {
 		"Grand Theft Auto Online (PlayStation®5)": "Grand Theft Auto Online",
 		"Tekken 6  PS4® & PS5®":                   "Tekken 6",
 		"NBA 2K26 for PS5®":                       "NBA 2K26",
+		"ELDEN RING PS4 & PS5 (English)":          "ELDEN RING (English)",
+		"The Trilogy (PS5 & PS4) (English, Thai)": "The Trilogy (English, Thai)",
 		"Red Dead Redemption (PS5 & PS4)":         "Red Dead Redemption",
 		"Persona 5":                               "Persona 5",
 	} {

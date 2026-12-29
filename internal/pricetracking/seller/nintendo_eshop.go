@@ -375,13 +375,14 @@ type nintendoEurope struct{}
 // excludes the word after it.
 func (e nintendoEurope) search(ctx context.Context, c *Client, title string) ([]nintendoEntry, error) {
 	title = strings.NewReplacer("{", " ", "}", " ", "!", " ").Replace(title)
+	// DLC takes up entries too.
 	found, err := e.ask(ctx, c, title, "nsuid_txt:[* TO *]", 2*nintendoSearchLimit)
 	if err != nil {
 		return nil, err
 	}
-	for i, e := range found {
-		if !e.dlc {
-			found[i].ids = nintendoOffered(e.ids)
+	for i, entry := range found {
+		if !entry.dlc {
+			found[i].ids = nintendoOffered(entry.ids)
 		}
 	}
 	return found, nil

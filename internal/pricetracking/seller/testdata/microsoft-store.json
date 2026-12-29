@@ -13762,6 +13762,864 @@
   }
  },
  {
+  "url": "https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9MZ7G5CM4R5D%2C9N2S04LGXXH4\u0026languages=en-us\u0026market=DK",
+  "status": 200,
+  "body": {
+   "Products": [
+    {
+     "DisplaySkuAvailabilities": [
+      {
+       "Availabilities": [
+        {
+         "Actions": [
+          "Details",
+          "Fulfill",
+          "Purchase",
+          "Browse",
+          "Curate",
+          "Redeem"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2026-02-20T14:00:00.0000000Z"
+         }
+        },
+        {
+         "Actions": [
+          "License",
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Mobile"
+            },
+            {
+             "PlatformName": "Windows.Team"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            },
+            {
+             "PlatformName": "Windows.Holographic"
+            },
+            {
+             "PlatformName": "Windows.8828080"
+            },
+            {
+             "PlatformName": "Windows.Core"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        }
+       ],
+       "Sku": {
+        "LocalizedProperties": [
+         {
+          "Contributors": [],
+          "DeliveryDateOverlay": null,
+          "DisplayPlatformProperties": null,
+          "Language": "en",
+          "MinimumNotes": "",
+          "RecommendedNotes": "",
+          "SkuButtonTitle": "",
+          "SkuDisplayRank": [],
+          "TextResources": null
+         }
+        ],
+        "MarketProperties": [
+         {
+          "PackageIds": null
+         }
+        ],
+        "ProductId": "9MZ7G5CM4R5D",
+        "Properties": {
+         "AdditionalIdentifiers": [],
+         "BundledSkus": [],
+         "DisplayPhysicalStoreInventory": null,
+         "EarlyAdopterEnrollmentUrl": null,
+         "HardwareRequirements": [],
+         "HardwareWarningList": [],
+         "HasThirdPartyIAPs": false,
+         "IsBundle": false,
+         "IsPreOrder": false,
+         "IsRepurchasable": false,
+         "IsTrial": false,
+         "SkuDisplayGroupIds": [
+          "01"
+         ],
+         "SkuDisplayRank": 0,
+         "VersionString": "",
+         "VisibleToB2BServiceIds": [],
+         "XboxXPA": false
+        },
+        "RecurrencePolicy": null,
+        "SkuASchema": "Sku;3",
+        "SkuType": "full",
+        "SubscriptionPolicyId": null
+       }
+      },
+      {
+       "Availabilities": [
+        {
+         "Actions": [
+          "Details",
+          "License",
+          "Fulfill"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Mobile"
+            },
+            {
+             "PlatformName": "Windows.Team"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            },
+            {
+             "PlatformName": "Windows.Holographic"
+            },
+            {
+             "PlatformName": "Windows.8828080"
+            },
+            {
+             "PlatformName": "Windows.Core"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        }
+       ],
+       "Sku": {
+        "LocalizedProperties": [
+         {
+          "Contributors": [],
+          "DeliveryDateOverlay": null,
+          "DisplayPlatformProperties": null,
+          "Language": "en",
+          "MinimumNotes": "",
+          "RecommendedNotes": "",
+          "SkuButtonTitle": "",
+          "SkuDisplayRank": [],
+          "TextResources": null
+         }
+        ],
+        "MarketProperties": [
+         {
+          "PackageIds": null
+         }
+        ],
+        "ProductId": "9MZ7G5CM4R5D",
+        "Properties": {
+         "AdditionalIdentifiers": [],
+         "BundledSkus": [],
+         "DisplayPhysicalStoreInventory": null,
+         "EarlyAdopterEnrollmentUrl": null,
+         "HardwareRequirements": [],
+         "HardwareWarningList": [],
+         "HasThirdPartyIAPs": false,
+         "IsBundle": false,
+         "IsPreOrder": false,
+         "IsRepurchasable": false,
+         "IsTrial": true,
+         "SkuDisplayGroupIds": null,
+         "SkuDisplayRank": 2,
+         "VersionString": "",
+         "VisibleToB2BServiceIds": [],
+         "XboxXPA": false
+        },
+        "RecurrencePolicy": null,
+        "SkuASchema": "Sku;3",
+        "SkuType": "trial",
+        "SubscriptionPolicyId": null
+       }
+      }
+     ],
+     "DomainDataVersion": null,
+     "IngestionSource": "DCE",
+     "IsMicrosoftProduct": false,
+     "IsSandboxedProduct": true,
+     "LocalizedProperties": [
+      {
+       "DeveloperName": "Sad Cat Studios",
+       "FriendlyTitle": null,
+       "Interactive3DEnabled": false,
+       "InteractiveModelConfig": null,
+       "Language": "en",
+       "ProductDisplayRanks": [],
+       "ProductTitle": "REPLACED Demo",
+       "PublisherAddress": null,
+       "PublisherName": " Thunderful Publishing",
+       "RenderGroupDetails": null,
+       "ShortTitle": null,
+       "SupportPhone": null,
+       "SupportUri": "mailto:support@thunderful.games",
+       "VoiceTitle": null
+      }
+     ],
+     "MarketProperties": [
+      {
+       "BundleConfig": null,
+       "MinimumUserAge": 16,
+       "OriginalReleaseDate": "2026-02-20T14:00:00.0000000Z",
+       "UsageData": [
+        {
+         "AverageRating": 0,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 0,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        },
+        {
+         "AverageRating": 0,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 0,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        },
+        {
+         "AverageRating": 4.6,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 12,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        }
+       ]
+      }
+     ],
+     "MerchandizingTags": [],
+     "PartD": "",
+     "PreferredSkuId": "0010",
+     "ProductASchema": "Product;3",
+     "ProductFamily": "Games",
+     "ProductId": "9MZ7G5CM4R5D",
+     "ProductKind": "Game",
+     "ProductPolicies": {},
+     "ProductType": "Game",
+     "Properties": {
+      "CanInstallToSDCard": true,
+      "Category": "Platformer",
+      "ExtendedClientMetadata": {},
+      "HasAddOns": false,
+      "IsAccessible": false,
+      "IsDemo": true,
+      "IsLineOfBusinessApp": false,
+      "IsPublishedToLegacyWindowsPhoneStore": false,
+      "IsPublishedToLegacyWindowsStore": false,
+      "OwnershipType": null,
+      "PdpBackgroundColor": "#FFFFFF",
+      "PublisherId": "55617890",
+      "Subcategory": null,
+      "XboxConsoleGenCompatible": null,
+      "XboxConsoleGenOptimized": null,
+      "XboxCrossGenSetId": null,
+      "XboxLiveGoldRequired": false,
+      "XboxLiveTier": "Full",
+      "XboxXPA": null
+     },
+     "SandboxId": "RETAIL",
+     "SchemaVersion": "3"
+    },
+    {
+     "DisplaySkuAvailabilities": [
+      {
+       "Availabilities": [
+        {
+         "Actions": [
+          "Details",
+          "Purchase",
+          "Browse",
+          "Curate",
+          "Redeem"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 74.75,
+           "MSRP": 299
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         }
+        },
+        {
+         "Actions": [
+          "Details",
+          "Purchase",
+          "Curate"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         },
+         "RemediationRequired": true
+        },
+        {
+         "Actions": [
+          "Details",
+          "Purchase",
+          "Curate"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         },
+         "RemediationRequired": true
+        },
+        {
+         "Actions": [
+          "Details",
+          "Purchase",
+          "Curate"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         },
+         "RemediationRequired": true
+        },
+        {
+         "Actions": [
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Mobile"
+            },
+            {
+             "PlatformName": "Windows.Team"
+            },
+            {
+             "PlatformName": "Windows.Holographic"
+            },
+            {
+             "PlatformName": "Windows.8828080"
+            },
+            {
+             "PlatformName": "Windows.Core"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "Details",
+          "Browse",
+          "Curate",
+          "Gift"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "GeofencingPolicyId": "GIFTGEO:EEA",
+          "OrderManagementPolicyIdOverride": "microsoft.mint.token",
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 74.75,
+           "MSRP": 299
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         }
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "9WNZS2ZC9L74",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "B1FFW2F7JKV0",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "9WNZS2ZC9L74",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "B1FFW2F7JKV0",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "9PL711GCV7NZ",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        }
+       ],
+       "Sku": {
+        "LocalizedProperties": [
+         {
+          "Contributors": [],
+          "DeliveryDateOverlay": null,
+          "DisplayPlatformProperties": null,
+          "Language": "en",
+          "MinimumNotes": "",
+          "RecommendedNotes": "",
+          "SkuButtonTitle": "",
+          "SkuDisplayRank": [
+           {
+            "Dimension": "",
+            "Rank": 2
+           }
+          ],
+          "TextResources": null
+         }
+        ],
+        "MarketProperties": [
+         {
+          "PackageIds": null
+         }
+        ],
+        "ProductId": "9N2S04LGXXH4",
+        "Properties": {
+         "AdditionalIdentifiers": [],
+         "BundledSkus": [
+          {
+           "BigId": "9MW7MFV29CMF",
+           "IsPrimary": false
+          }
+         ],
+         "DisplayPhysicalStoreInventory": null,
+         "EarlyAdopterEnrollmentUrl": null,
+         "HardwareRequirements": [],
+         "HardwareWarningList": [],
+         "HasThirdPartyIAPs": false,
+         "IsBundle": true,
+         "IsPreOrder": false,
+         "IsRepurchasable": false,
+         "IsTrial": false,
+         "SkuDisplayGroupIds": [
+          "01"
+         ],
+         "SkuDisplayRank": 0,
+         "VersionString": "",
+         "VisibleToB2BServiceIds": [],
+         "XboxXPA": true
+        },
+        "RecurrencePolicy": null,
+        "SkuASchema": "Sku;3",
+        "SkuType": "full",
+        "SubscriptionPolicyId": null
+       }
+      }
+     ],
+     "DomainDataVersion": null,
+     "IngestionSource": "DCE",
+     "IsMicrosoftProduct": false,
+     "IsSandboxedProduct": true,
+     "LocalizedProperties": [
+      {
+       "DeveloperName": "CAPCOM CO., LTD.",
+       "FriendlyTitle": null,
+       "Interactive3DEnabled": false,
+       "InteractiveModelConfig": null,
+       "Language": "en",
+       "ProductDisplayRanks": [],
+       "ProductTitle": "Resident Evil Village",
+       "PublisherAddress": null,
+       "PublisherName": "CAPCOM CO., LTD.",
+       "RenderGroupDetails": null,
+       "ShortTitle": "Resident Evil Village",
+       "SupportPhone": null,
+       "SupportUri": "",
+       "VoiceTitle": "Resident Evil Village"
+      }
+     ],
+     "MarketProperties": [
+      {
+       "BundleConfig": null,
+       "MinimumUserAge": 18,
+       "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z",
+       "UsageData": [
+        {
+         "AverageRating": 5,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 10,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        },
+        {
+         "AverageRating": 4.9,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 42,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        },
+        {
+         "AverageRating": 4.7,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 3994,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        }
+       ]
+      }
+     ],
+     "MerchandizingTags": [],
+     "PreferredSkuId": "0010",
+     "ProductASchema": "Product;3",
+     "ProductFamily": "Games",
+     "ProductId": "9N2S04LGXXH4",
+     "ProductKind": "Game",
+     "ProductPolicies": {},
+     "ProductType": "Game",
+     "Properties": {
+      "CanInstallToSDCard": true,
+      "Category": "Action \u0026 adventure",
+      "ExtendedClientMetadata": {},
+      "HasAddOns": true,
+      "IsAccessible": false,
+      "IsDemo": false,
+      "IsLineOfBusinessApp": false,
+      "IsPublishedToLegacyWindowsPhoneStore": false,
+      "IsPublishedToLegacyWindowsStore": false,
+      "OwnershipType": null,
+      "PdpBackgroundColor": "#FFFFFF",
+      "ProductGroupName": "VILLAGE",
+      "PublisherId": "28943330",
+      "Subcategory": null,
+      "XboxConsoleGenCompatible": [
+       "ConsoleGen8",
+       "ConsoleGen9"
+      ],
+      "XboxConsoleGenOptimized": [
+       "ConsoleGen8",
+       "ConsoleGen9"
+      ],
+      "XboxCrossGenSetId": null,
+      "XboxLiveGoldRequired": false,
+      "XboxLiveTier": "Full",
+      "XboxXPA": null
+     },
+     "SandboxId": "RETAIL",
+     "SchemaVersion": "3"
+    }
+   ]
+  }
+ },
+ {
   "url": "https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9N2S04LGXXH4%2C9MWBFDRGH1SW%2C9P4P8HDVHH2J%2C9P60KL3MHCNH%2CZZZZZZZZZZZZ\u0026languages=en-us\u0026market=DK",
   "status": 200,
   "body": {
@@ -30220,6 +31078,867 @@
       "XboxConsoleGenOptimized": null,
       "XboxCrossGenSetId": null,
       "XboxLiveGoldRequired": false,
+      "XboxXPA": null
+     },
+     "SandboxId": "RETAIL",
+     "SchemaVersion": "3"
+    }
+   ]
+  }
+ },
+ {
+  "url": "https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9NX1G4RDD17P%2C9N2S04LGXXH4\u0026languages=en-us\u0026market=DK",
+  "status": 200,
+  "body": {
+   "Products": [
+    {
+     "DisplaySkuAvailabilities": [
+      {
+       "Availabilities": [
+        {
+         "Actions": [
+          "Details",
+          "Fulfill",
+          "Purchase",
+          "Browse",
+          "Curate",
+          "Redeem"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.8828080"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2023-06-20T11:01:08.4441873Z"
+         }
+        },
+        {
+         "Actions": [
+          "License",
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Mobile"
+            },
+            {
+             "PlatformName": "Windows.Team"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            },
+            {
+             "PlatformName": "Windows.Holographic"
+            },
+            {
+             "PlatformName": "Windows.Core"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.8828080"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        }
+       ],
+       "Sku": {
+        "LocalizedProperties": [
+         {
+          "Contributors": [],
+          "DeliveryDateOverlay": null,
+          "DisplayPlatformProperties": null,
+          "Language": "en",
+          "MinimumNotes": "",
+          "RecommendedNotes": "",
+          "SkuButtonTitle": "",
+          "SkuDisplayRank": [],
+          "TextResources": null
+         }
+        ],
+        "MarketProperties": [
+         {
+          "PackageIds": null
+         }
+        ],
+        "ProductId": "9NX1G4RDD17P",
+        "Properties": {
+         "AdditionalIdentifiers": [],
+         "BundledSkus": [],
+         "DisplayPhysicalStoreInventory": null,
+         "EarlyAdopterEnrollmentUrl": null,
+         "HardwareRequirements": [],
+         "HardwareWarningList": [],
+         "HasThirdPartyIAPs": false,
+         "IsBundle": false,
+         "IsPreOrder": false,
+         "IsRepurchasable": false,
+         "IsTrial": false,
+         "SkuDisplayGroupIds": [
+          "01"
+         ],
+         "SkuDisplayRank": 0,
+         "VersionString": "",
+         "VisibleToB2BServiceIds": [],
+         "XboxXPA": false
+        },
+        "RecurrencePolicy": null,
+        "SkuASchema": "Sku;3",
+        "SkuType": "full",
+        "SubscriptionPolicyId": null
+       }
+      },
+      {
+       "Availabilities": [
+        {
+         "Actions": [
+          "Details",
+          "License",
+          "Fulfill"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.8828080"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Mobile"
+            },
+            {
+             "PlatformName": "Windows.Team"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            },
+            {
+             "PlatformName": "Windows.Holographic"
+            },
+            {
+             "PlatformName": "Windows.Core"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        }
+       ],
+       "Sku": {
+        "LocalizedProperties": [
+         {
+          "Contributors": [],
+          "DeliveryDateOverlay": null,
+          "DisplayPlatformProperties": null,
+          "Language": "en",
+          "MinimumNotes": "",
+          "RecommendedNotes": "",
+          "SkuButtonTitle": "",
+          "SkuDisplayRank": [],
+          "TextResources": null
+         }
+        ],
+        "MarketProperties": [
+         {
+          "PackageIds": null
+         }
+        ],
+        "ProductId": "9NX1G4RDD17P",
+        "Properties": {
+         "AdditionalIdentifiers": [],
+         "BundledSkus": [],
+         "DisplayPhysicalStoreInventory": null,
+         "EarlyAdopterEnrollmentUrl": null,
+         "HardwareRequirements": [],
+         "HardwareWarningList": [],
+         "HasThirdPartyIAPs": false,
+         "IsBundle": false,
+         "IsPreOrder": false,
+         "IsRepurchasable": false,
+         "IsTrial": true,
+         "SkuDisplayGroupIds": null,
+         "SkuDisplayRank": 2,
+         "VersionString": "",
+         "VisibleToB2BServiceIds": [],
+         "XboxXPA": false
+        },
+        "RecurrencePolicy": null,
+        "SkuASchema": "Sku;3",
+        "SkuType": "trial",
+        "SubscriptionPolicyId": null
+       }
+      }
+     ],
+     "DomainDataVersion": null,
+     "IngestionSource": "DCE",
+     "IsMicrosoftProduct": false,
+     "LocalizedProperties": [
+      {
+       "DeveloperName": "",
+       "FriendlyTitle": null,
+       "Interactive3DEnabled": false,
+       "InteractiveModelConfig": null,
+       "Language": "en",
+       "ProductDisplayRanks": [],
+       "ProductTitle": "Hero of the Kingdom III Demo",
+       "PublisherAddress": null,
+       "PublisherName": "Lonely Troops",
+       "RenderGroupDetails": null,
+       "ShortTitle": "",
+       "SupportPhone": "+421908357465",
+       "SupportUri": "mailto:support@lonelytroops.com",
+       "VoiceTitle": ""
+      }
+     ],
+     "MarketProperties": [
+      {
+       "BundleConfig": null,
+       "MinimumUserAge": 12,
+       "OriginalReleaseDate": "2023-06-20T11:01:08.4441873Z",
+       "UsageData": [
+        {
+         "AverageRating": 0,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 0,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        },
+        {
+         "AverageRating": 0,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 0,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        },
+        {
+         "AverageRating": 5,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 7,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        }
+       ]
+      }
+     ],
+     "MerchandizingTags": [],
+     "PartD": "",
+     "PreferredSkuId": "0010",
+     "ProductASchema": "Product;3",
+     "ProductFamily": "Games",
+     "ProductId": "9NX1G4RDD17P",
+     "ProductKind": "Game",
+     "ProductPolicies": {},
+     "ProductType": "Game",
+     "Properties": {
+      "CanInstallToSDCard": true,
+      "Category": "Role playing",
+      "ExtendedClientMetadata": {
+       "StoreApp": "{\"schemaVersion\":1,\"id\":\"1d305a6d-8df2-4d08-958f-1d2c2cac9e29\",\"secondaryCategories\":[],\"productDeclarations\":{\"usesGenerativeAI\":false}}"
+      },
+      "HasAddOns": false,
+      "IsAccessible": false,
+      "IsDemo": false,
+      "IsLineOfBusinessApp": false,
+      "IsPublishedToLegacyWindowsPhoneStore": false,
+      "IsPublishedToLegacyWindowsStore": false,
+      "OwnershipType": null,
+      "PdpBackgroundColor": "#FFFFFF",
+      "PublisherId": "83826850",
+      "Subcategory": null,
+      "XboxConsoleGenCompatible": null,
+      "XboxConsoleGenOptimized": null,
+      "XboxCrossGenSetId": null,
+      "XboxLiveGoldRequired": false,
+      "XboxLiveTier": null,
+      "XboxXPA": null
+     },
+     "SchemaVersion": "3"
+    },
+    {
+     "DisplaySkuAvailabilities": [
+      {
+       "Availabilities": [
+        {
+         "Actions": [
+          "Details",
+          "Purchase",
+          "Browse",
+          "Curate",
+          "Redeem"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 74.75,
+           "MSRP": 299
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         }
+        },
+        {
+         "Actions": [
+          "Details",
+          "Purchase",
+          "Curate"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         },
+         "RemediationRequired": true
+        },
+        {
+         "Actions": [
+          "Details",
+          "Purchase",
+          "Curate"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         },
+         "RemediationRequired": true
+        },
+        {
+         "Actions": [
+          "Details",
+          "Purchase",
+          "Curate"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         },
+         "RemediationRequired": true
+        },
+        {
+         "Actions": [
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Mobile"
+            },
+            {
+             "PlatformName": "Windows.Team"
+            },
+            {
+             "PlatformName": "Windows.Holographic"
+            },
+            {
+             "PlatformName": "Windows.8828080"
+            },
+            {
+             "PlatformName": "Windows.Core"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "Details",
+          "Browse",
+          "Curate",
+          "Gift"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "GeofencingPolicyId": "GIFTGEO:EEA",
+          "OrderManagementPolicyIdOverride": "microsoft.mint.token",
+          "Price": {
+           "CurrencyCode": "DKK",
+           "ListPrice": 74.75,
+           "MSRP": 299
+          }
+         },
+         "Properties": {
+          "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z"
+         }
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "9WNZS2ZC9L74",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "B1FFW2F7JKV0",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "9WNZS2ZC9L74",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "B1FFW2F7JKV0",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        },
+        {
+         "Actions": [
+          "License",
+          "Browse",
+          "Details"
+         ],
+         "AffirmationId": "9PL711GCV7NZ",
+         "Conditions": {
+          "ClientConditions": {
+           "AllowedPlatforms": [
+            {
+             "PlatformName": "Windows.Desktop"
+            },
+            {
+             "PlatformName": "Windows.Xbox"
+            }
+           ]
+          }
+         },
+         "OrderManagementData": {
+          "Price": {
+           "CurrencyCode": "USD",
+           "ListPrice": 0,
+           "MSRP": 0
+          }
+         },
+         "Properties": {}
+        }
+       ],
+       "Sku": {
+        "LocalizedProperties": [
+         {
+          "Contributors": [],
+          "DeliveryDateOverlay": null,
+          "DisplayPlatformProperties": null,
+          "Language": "en",
+          "MinimumNotes": "",
+          "RecommendedNotes": "",
+          "SkuButtonTitle": "",
+          "SkuDisplayRank": [
+           {
+            "Dimension": "",
+            "Rank": 2
+           }
+          ],
+          "TextResources": null
+         }
+        ],
+        "MarketProperties": [
+         {
+          "PackageIds": null
+         }
+        ],
+        "ProductId": "9N2S04LGXXH4",
+        "Properties": {
+         "AdditionalIdentifiers": [],
+         "BundledSkus": [
+          {
+           "BigId": "9MW7MFV29CMF",
+           "IsPrimary": false
+          }
+         ],
+         "DisplayPhysicalStoreInventory": null,
+         "EarlyAdopterEnrollmentUrl": null,
+         "HardwareRequirements": [],
+         "HardwareWarningList": [],
+         "HasThirdPartyIAPs": false,
+         "IsBundle": true,
+         "IsPreOrder": false,
+         "IsRepurchasable": false,
+         "IsTrial": false,
+         "SkuDisplayGroupIds": [
+          "01"
+         ],
+         "SkuDisplayRank": 0,
+         "VersionString": "",
+         "VisibleToB2BServiceIds": [],
+         "XboxXPA": true
+        },
+        "RecurrencePolicy": null,
+        "SkuASchema": "Sku;3",
+        "SkuType": "full",
+        "SubscriptionPolicyId": null
+       }
+      }
+     ],
+     "DomainDataVersion": null,
+     "IngestionSource": "DCE",
+     "IsMicrosoftProduct": false,
+     "IsSandboxedProduct": true,
+     "LocalizedProperties": [
+      {
+       "DeveloperName": "CAPCOM CO., LTD.",
+       "FriendlyTitle": null,
+       "Interactive3DEnabled": false,
+       "InteractiveModelConfig": null,
+       "Language": "en",
+       "ProductDisplayRanks": [],
+       "ProductTitle": "Resident Evil Village",
+       "PublisherAddress": null,
+       "PublisherName": "CAPCOM CO., LTD.",
+       "RenderGroupDetails": null,
+       "ShortTitle": "Resident Evil Village",
+       "SupportPhone": null,
+       "SupportUri": "",
+       "VoiceTitle": "Resident Evil Village"
+      }
+     ],
+     "MarketProperties": [
+      {
+       "BundleConfig": null,
+       "MinimumUserAge": 18,
+       "OriginalReleaseDate": "2021-05-07T00:00:00.0000000Z",
+       "UsageData": [
+        {
+         "AverageRating": 5,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 10,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        },
+        {
+         "AverageRating": 4.9,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 42,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        },
+        {
+         "AverageRating": 4.7,
+         "PlayCount": 0,
+         "PurchaseCount": "0",
+         "RatingCount": 3994,
+         "RentalCount": "0",
+         "TrialCount": "0"
+        }
+       ]
+      }
+     ],
+     "MerchandizingTags": [],
+     "PreferredSkuId": "0010",
+     "ProductASchema": "Product;3",
+     "ProductFamily": "Games",
+     "ProductId": "9N2S04LGXXH4",
+     "ProductKind": "Game",
+     "ProductPolicies": {},
+     "ProductType": "Game",
+     "Properties": {
+      "CanInstallToSDCard": true,
+      "Category": "Action \u0026 adventure",
+      "ExtendedClientMetadata": {},
+      "HasAddOns": true,
+      "IsAccessible": false,
+      "IsDemo": false,
+      "IsLineOfBusinessApp": false,
+      "IsPublishedToLegacyWindowsPhoneStore": false,
+      "IsPublishedToLegacyWindowsStore": false,
+      "OwnershipType": null,
+      "PdpBackgroundColor": "#FFFFFF",
+      "ProductGroupName": "VILLAGE",
+      "PublisherId": "28943330",
+      "Subcategory": null,
+      "XboxConsoleGenCompatible": [
+       "ConsoleGen8",
+       "ConsoleGen9"
+      ],
+      "XboxConsoleGenOptimized": [
+       "ConsoleGen8",
+       "ConsoleGen9"
+      ],
+      "XboxCrossGenSetId": null,
+      "XboxLiveGoldRequired": false,
+      "XboxLiveTier": "Full",
       "XboxXPA": null
      },
      "SandboxId": "RETAIL",

@@ -226,7 +226,7 @@ func (s *Steam) products(ctx context.Context, c *Client, ids []steamItemID, item
 	out := make([]Product, 0, len(ids))
 	for _, id := range ids {
 		item := items[id.product()]
-		p := Product{ID: id.product(), Title: item.Name, DLC: item.Kind == steamDLC}
+		p := Product{ID: id.product(), Title: item.Name, DLC: item.Kind == steamDLC, Extra: item.extra()}
 		if item.Name != "" {
 			p.URL, p.Platforms = id.url(), pcPlatforms
 		}

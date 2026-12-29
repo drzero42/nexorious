@@ -1328,6 +1328,274 @@
   }
  },
  {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A2950840%7D%2C%7B%22appid%22%3A1145350%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 2950840,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "585",
+       "formatted_final_price": "5,85€",
+       "formatted_lowest_recent_price": "5,85€",
+       "formatted_original_price": "9,75€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "585",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "975",
+       "package_group": "default",
+       "packageid": 1050729,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades II Soundtrack",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 2950840,
+      "item_type": 0,
+      "name": "Hades II Original Soundtrack",
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "585",
+        "formatted_final_price": "5,85€",
+        "formatted_lowest_recent_price": "5,85€",
+        "formatted_original_price": "9,75€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "585",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "975",
+        "package_group": "default",
+        "packageid": 1050729,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades II Soundtrack",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "2861",
+        "formatted_final_price": "28,61€",
+        "formatted_original_price": "65,68€",
+        "formatted_price_before_bundle_discount": "72,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "6568",
+        "package_group": "default",
+        "price_before_bundle_discount": "7299",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 1145350
+      },
+      "release": {
+       "steam_release_date": 1715014254
+      },
+      "store_url_path": "app/2950840/Hades_II_Original_Soundtrack",
+      "store_url_slug": "Hades_II_Original_Soundtrack",
+      "success": 1,
+      "type": 11,
+      "visible": true
+     },
+     {
+      "appid": 1145350,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "1739",
+       "formatted_final_price": "17,39€",
+       "formatted_lowest_recent_price": "17,39€",
+       "formatted_original_price": "28,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "1739",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "2899",
+       "package_group": "default",
+       "packageid": 390036,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades II",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1145350,
+      "item_type": 0,
+      "name": "Hades II",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "1739",
+        "formatted_final_price": "17,39€",
+        "formatted_lowest_recent_price": "17,39€",
+        "formatted_original_price": "28,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "1739",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "2899",
+        "package_group": "default",
+        "packageid": 390036,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades II",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "2861",
+        "formatted_final_price": "28,61€",
+        "formatted_original_price": "65,68€",
+        "formatted_price_before_bundle_discount": "72,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "6568",
+        "package_group": "default",
+        "price_before_bundle_discount": "7299",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "original_steam_release_date": 1715014173,
+       "steam_release_date": 1758816089
+      },
+      "store_url_path": "app/1145350/Hades_II",
+      "store_url_slug": "Hades_II",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A3241970%7D%2C%7B%22appid%22%3A1145350%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 3241970,
+      "id": 3241970,
+      "is_free": true,
+      "item_type": 0,
+      "name": "Heroes of Might and Magic: Olden Era Demo",
+      "related_items": {
+       "parent_appid": 3105440
+      },
+      "release": {
+       "steam_release_date": 1760027216
+      },
+      "store_url_path": "app/3241970/Heroes_of_Might_and_Magic_Olden_Era_Demo",
+      "store_url_slug": "Heroes_of_Might_and_Magic_Olden_Era_Demo",
+      "success": 1,
+      "type": 1,
+      "visible": true
+     },
+     {
+      "appid": 1145350,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "1739",
+       "formatted_final_price": "17,39€",
+       "formatted_lowest_recent_price": "17,39€",
+       "formatted_original_price": "28,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "1739",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "2899",
+       "package_group": "default",
+       "packageid": 390036,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades II",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1145350,
+      "item_type": 0,
+      "name": "Hades II",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "1739",
+        "formatted_final_price": "17,39€",
+        "formatted_lowest_recent_price": "17,39€",
+        "formatted_original_price": "28,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "1739",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "2899",
+        "package_group": "default",
+        "packageid": 390036,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades II",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "2861",
+        "formatted_final_price": "28,61€",
+        "formatted_original_price": "65,68€",
+        "formatted_price_before_bundle_discount": "72,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "6568",
+        "package_group": "default",
+        "price_before_bundle_discount": "7299",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "original_steam_release_date": 1715014173,
+       "steam_release_date": 1758816089
+      },
+      "store_url_path": "app/1145350/Hades_II",
+      "store_url_slug": "Hades_II",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
   "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A377160%7D%2C%7B%22appid%22%3A611660%7D%2C%7B%22appid%22%3A435870%7D%2C%7B%22appid%22%3A435881%7D%2C%7B%22appid%22%3A490650%7D%2C%7B%22appid%22%3A3868650%7D%2C%7B%22appid%22%3A1946160%7D%2C%7B%22appid%22%3A404090%7D%5D%7D",
   "status": 200,
   "body": {

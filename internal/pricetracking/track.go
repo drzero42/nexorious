@@ -127,9 +127,9 @@ func (l *listingRow) listing(minDiscount int) Listing {
 // sells for one of them, the one product IGDB names for a Platform that can be
 // bought becomes a Listing. Where IGDB doesn't have the Seller's product IDs, it
 // is the only product with a matching title, if that is just the game's title and
-// it is sold in the user's deal region. dlc.go says which products count for a
-// DLC and for any other game. Otherwise the Outcome says whether there
-// is anything to choose from. A game that is already tracked is left as it is.
+// it is sold in the user's deal region. Otherwise the Outcome says whether there
+// is anything to choose from. dlc.go says which products count for a DLC and for
+// any other game. A game that is already tracked is left as it is.
 //
 // A Seller that doesn't answer fails neither the others nor Track.
 func (m *Module) Track(ctx context.Context, userID, userGameID string) (Tracking, error) {

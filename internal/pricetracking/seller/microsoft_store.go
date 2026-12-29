@@ -275,20 +275,14 @@ func (m *MicrosoftStore) Prices(ctx context.Context, c *Client, ids []string, re
 			p.State = enum.ListingGone
 		}
 		p.ID = id
-		out = append(out, p.Product)
+		out = append(out, p)
 	}
 	return out, nil
 }
 
-// microsoftResult is a product as looked up, and whether it is a demo.
-type microsoftResult struct {
-	Product
-	demo bool
-}
-
 // lookUp returns the products of ids, as sold in region, by ID. One the Store
 // doesn't know is absent.
-func (m *MicrosoftStore) lookUp(ctx context.Context, c *Client, ids []string, region string) (map[string]microsoftResult, error) {
+func (m *MicrosoftStore) lookUp(ctx context.Context, c *Client, ids []string, region string) (map[string]Product, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -304,11 +298,12 @@ func (m *MicrosoftStore) lookUp(ctx context.Context, c *Client, ids []string, re
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]microsoftResult, len(found))
+	out := make(map[string]Product, len(found))
 	for id, p := range found {
-		result := microsoftResult{Product: p.product(elsewhere[id]), demo: p.Properties.Demo}
-		result.DLC = dlc[id]
-		out[id] = result
+		// Not every demo is marked as one.
+		product := p.product(elsewhere[id])
+		product.DLC, product.Extra = dlc[id], p.Properties.Demo || demoTitle.MatchString(product.Title)
+		out[id] = product
 	}
 	return out, nil
 }
@@ -400,8 +395,8 @@ func (m *MicrosoftStore) Search(ctx context.Context, c *Client, title, region st
 	}
 	var out []Product
 	for _, id := range ids {
-		if p, ok := found[id]; ok && !p.demo {
-			out = append(out, p.Product)
+		if p, ok := found[id]; ok && !p.Extra {
+			out = append(out, p)
 		}
 	}
 	return out, nil

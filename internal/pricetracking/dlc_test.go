@@ -194,3 +194,51 @@ func TestListedDLC_Stays(t *testing.T) {
 	f.want(t, user, ug, "pc-windows", switch1, switch2)
 	f.checkAt(t, "a Platform added", user, ug, "gog", OutcomeFound, "dlc")
 }
+
+// TestDLC_TitledWithLanguages: some stores put a product's languages in its
+// title. The user chooses those, as they do for a game.
+func TestDLC_TitledWithLanguages(t *testing.T) {
+	for _, languages := range []string{
+		" (English/Chinese/Korean/Japanese Ver.)", " (Simplified Chinese, English, Korean, Thai, Traditional Chinese)",
+		" (중국어(간체자), 한국어, 태국어, 중국어(번체자))", " (한국어판)",
+	} {
+		f := setupEShop(t)
+		user := seedUser(t)
+		f.gog.shelf = []seller.Product{on(dlc(priced("dlc", "ELDEN RING Shadow of the Erdtree"+languages, 20, 40)), switch2), cosmetic, artbook}
+		f.wantDefault(t, user, switch2)
+		ug := seedDLC(t, user, 1, erdtreeTitle, igdbDLC)
+		if _, err := f.Track(ctx, user, ug); err != nil {
+			t.Fatalf("Track: %v", err)
+		}
+		f.checkAt(t, "tracked", user, ug, "gog", OutcomeFound)
+		got, err := f.Choices(ctx, user, ug, "gog", "")
+		if err != nil {
+			t.Fatalf("Choices: %v", err)
+		}
+		if want := []string{"dlc"}; !slices.Equal(choiceIDs(got), want) {
+			t.Errorf("choices with%s = %v, want %v", languages, choiceIDs(got), want)
+		}
+	}
+}
+
+// TestExtras: IGDB can name a game's demo or soundtrack among its products.
+func TestExtras(t *testing.T) {
+	f := setup(t)
+	user := seedUser(t)
+	demo := priced("demo", "Hades II Demo", 1, 2)
+	demo.Extra = true
+	f.steam.shelf = []seller.Product{demo, priced("game", "Hades II", 10, 20)}
+	f.igdb.ids[sourceSteam] = []string{"demo", "game"}
+	ug := tracked(t, f, user, 1, "Hades II")
+	f.checkAt(t, "tracked", user, ug, "steam", OutcomeFound, "game")
+	// The second time the price is reused.
+	for range 2 {
+		got, err := f.Choices(ctx, user, ug, "steam", "")
+		if err != nil {
+			t.Fatalf("Choices: %v", err)
+		}
+		if want := []string{"game"}; !slices.Equal(choiceIDs(got), want) {
+			t.Errorf("choices = %v, want %v", choiceIDs(got), want)
+		}
+	}
+}

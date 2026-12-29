@@ -2154,6 +2154,103 @@
   }
  },
  {
+  "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1570934743%2C2093619782",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "items": [
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "0 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "0 DKK",
+         "lowestPrice": null
+        },
+        {
+         "basePrice": "0 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "0 EUR",
+         "lowestPrice": null
+        },
+        {
+         "basePrice": "0 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "0 USD",
+         "lowestPrice": null
+        }
+       ],
+       "product": {
+        "id": 1570934743
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1570934743/prices?countryCode=DK"
+       }
+      }
+     },
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "44730 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "13400 DKK",
+         "lowestPrice": "13400 DKK"
+        },
+        {
+         "basePrice": "5999 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "1799 EUR",
+         "lowestPrice": "1799 EUR"
+        },
+        {
+         "basePrice": "6579 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "1975 USD",
+         "lowestPrice": "1975 USD"
+        }
+       ],
+       "product": {
+        "id": 2093619782
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/2093619782/prices?countryCode=DK"
+       }
+      }
+     }
+    ]
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1570934743%2C2093619782"
+    }
+   }
+  }
+ },
+ {
   "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1640424747%2C1441199941%2C1179418179",
   "status": 200,
   "body": {
@@ -2246,6 +2343,103 @@
    "_links": {
     "self": {
      "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1640424747%2C1441199941%2C1179418179"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1884873240%2C2093619782",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "items": [
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "1490 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "750 DKK",
+         "lowestPrice": "750 DKK"
+        },
+        {
+         "basePrice": "199 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "99 EUR",
+         "lowestPrice": "99 EUR"
+        },
+        {
+         "basePrice": "219 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "109 USD",
+         "lowestPrice": "109 USD"
+        }
+       ],
+       "product": {
+        "id": 1884873240
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1884873240/prices?countryCode=DK"
+       }
+      }
+     },
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "44730 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "13400 DKK",
+         "lowestPrice": "13400 DKK"
+        },
+        {
+         "basePrice": "5999 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "1799 EUR",
+         "lowestPrice": "1799 EUR"
+        },
+        {
+         "basePrice": "6579 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "1975 USD",
+         "lowestPrice": "1975 USD"
+        }
+       ],
+       "product": {
+        "id": 2093619782
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/2093619782/prices?countryCode=DK"
+       }
+      }
+     }
+    ]
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1884873240%2C2093619782"
     }
    }
   }
@@ -4934,6 +5128,84 @@
   }
  },
  {
+  "url": "https://api.gog.com/v2/games/1570934743",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "globalWishlist": {
+     "globalWishlistId": "56237849973199179"
+    },
+    "product": {
+     "_links": {
+      "checkout": {
+       "href": "https://www.gog.com/en/checkout/manual/1570934743"
+      },
+      "prices": {
+       "href": "https://api.gog.com/products/1570934743/prices?countryCode={country}",
+       "templated": true
+      }
+     },
+     "category": "GAME",
+     "globalReleaseDate": "2026-10-08T00:00:00+02:00",
+     "gogReleaseDate": "2026-10-08T21:28:00+02:00",
+     "hasDreamlistStories": true,
+     "hasFaqInformation": true,
+     "hasHowLongToBeatInformation": true,
+     "hasOpenCriticInformation": true,
+     "hasPatrons": false,
+     "hasProductCard": true,
+     "id": 1570934743,
+     "isAvailableForSale": true,
+     "isInstallable": true,
+     "isPreorder": false,
+     "isSecret": true,
+     "isVisibleInAccount": true,
+     "isVisibleInCatalog": true,
+     "title": "Glasshouse Demo"
+    },
+    "productType": "GAME"
+   },
+   "_links": {
+    "backgroundImage": {
+     "href": "https://images.gog-statics.com/94a9451518bc56d0a793069b74204b5d44a928a527db241dddd9c55d1595a225.jpg"
+    },
+    "boxArtImage": {
+     "href": "https://images.gog-statics.com/2f18d40392cb757b05e5502a5ce8a8e33b7be0c1bd8a403dadae1cf2b13348e6.jpg"
+    },
+    "forum": {
+     "href": "https://www.gog.com/forum/glasshouse"
+    },
+    "galaxyBackgroundImage": {
+     "href": "https://images.gog-statics.com/63681c40cd277189363a852e17cd1f69245a6c55072c90edc3e19a34610b2299.jpg"
+    },
+    "icon": {
+     "href": "https://images.gog-statics.com/8ccd6305fbcdc665e3a9e22b042ae6f9741a98ec72e945716ffebd949023cbf5.png"
+    },
+    "iconSquare": {
+     "href": "https://images.gog-statics.com/e4dc6af2cd9009660a18c31f92bc33a1b5b1a0e41518539df7b7196bf9918c3d.png"
+    },
+    "logo": {
+     "href": "https://images.gog-statics.com/22b4b721ca271c599ee6288937b62b9a668a894286d47599f491e7a90003a221.png"
+    },
+    "self": {
+     "href": "https://api.gog.com/v2/games/1570934743?locale=en-US"
+    },
+    "store": {
+     "href": "https://www.gog.com/en/game/glasshouse_demo"
+    },
+    "support": {
+     "href": "https://www.gog.com/support/glasshouse_demo"
+    }
+   },
+   "inDevelopment": {
+    "active": false
+   },
+   "isUsingDosBox": false,
+   "releaseStatus": "default",
+   "size": 0
+  }
+ },
+ {
   "url": "https://api.gog.com/v2/games/1590005828",
   "status": 200,
   "body": {
@@ -5502,6 +5774,94 @@
    "isUsingDosBox": false,
    "releaseStatus": "default",
    "size": 0
+  }
+ },
+ {
+  "url": "https://api.gog.com/v2/games/1884873240",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "product": {
+     "_links": {
+      "checkout": {
+       "href": "https://www.gog.com/en/checkout/manual/1884873240"
+      },
+      "prices": {
+       "href": "https://api.gog.com/products/1884873240/prices?countryCode={country}",
+       "templated": true
+      }
+     },
+     "category": "DLC",
+     "globalReleaseDate": "2023-04-05T00:00:00+02:00",
+     "gogReleaseDate": "2023-08-09T17:55:00+02:00",
+     "hasDreamlistStories": true,
+     "hasFaqInformation": true,
+     "hasHowLongToBeatInformation": true,
+     "hasOpenCriticInformation": true,
+     "hasPatrons": false,
+     "hasProductCard": true,
+     "id": 1884873240,
+     "isAvailableForSale": true,
+     "isInstallable": false,
+     "isPreorder": false,
+     "isSecret": true,
+     "isVisibleInAccount": true,
+     "isVisibleInCatalog": true,
+     "title": "Wall World Original Soundtrack"
+    },
+    "productType": "DLC"
+   },
+   "_links": {
+    "backgroundImage": {
+     "href": "https://images.gog-statics.com/230aff06a270569e7a6c2c7111e6de1de4460a7f10159649e88ca8eb5d7b91ab.jpg"
+    },
+    "boxArtImage": {
+     "href": "https://images.gog-statics.com/7c6818950a5b21e5757e1f185936b91e57eca3e76ae282228955c1d430f1c404.jpg"
+    },
+    "forum": {
+     "href": "https://www.gog.com/forum/wall_world"
+    },
+    "galaxyBackgroundImage": {
+     "href": "https://images.gog-statics.com/b4b1cdf74db6b5fecc223b44cd5697adbcfa1e4c77389b8d6c51d0ebd1e1598c.jpg"
+    },
+    "icon": {
+     "href": "https://images.gog-statics.com/df0bff42ff5166328a3b364ee77c491beba06592eaec94dad6f7915dd62f6c29.png"
+    },
+    "iconSquare": {
+     "href": "https://images.gog-statics.com/3ef825696fd2f9d172ddeb46da24f2b9533e0d8688d172840f301cb61b6b461b.png"
+    },
+    "isIncludedInGames": [
+     {
+      "href": "https://api.gog.com/v2/games/1750357921?locale=en-US",
+      "id": 1750357921,
+      "isSecret": true,
+      "releaseStatus": "default"
+     }
+    ],
+    "logo": {
+     "href": "https://images.gog-statics.com/06970688fbd83ca837b51aa6f51abdc32b0836d5b2ca5bb1e27a7e04a61ba529.png"
+    },
+    "requiresGames": [
+     {
+      "href": "https://api.gog.com/v2/games/1346065995?locale=en-US"
+     }
+    ],
+    "self": {
+     "href": "https://api.gog.com/v2/games/1884873240?locale=en-US"
+    },
+    "store": {
+     "href": "https://www.gog.com/en/game/wall_world_original_soundtrack"
+    },
+    "support": {
+     "href": "https://www.gog.com/support/wall_world_original_soundtrack"
+    }
+   },
+   "inDevelopment": {
+    "active": false
+   },
+   "isUsingDosBox": false,
+   "releaseStatus": "default",
+   "size": 149
   }
  },
  {
