@@ -39,9 +39,15 @@ func (h *UserGamesHandler) HandleSetCustomCover(c *echo.Context) error {
 	}
 	defer func() { _ = file.Close() }()
 
-	err = usergame.SetCustomCover(c.Request().Context(), h.db, usergame.SetCustomCoverParams{
+	// The upload has arrived: finish also when the client is gone.
+	ctx := context.WithoutCancel(c.Request().Context())
+	err = usergame.SetCustomCover(ctx, h.db, usergame.SetCustomCoverParams{
 		UserID: userID, UserGameID: id, StoragePath: h.storagePath, Image: file,
 	})
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return fileError(c, "set custom cover: store", err)
+	}
 	if err != nil {
 		return h.httpError(c, err)
 	}
@@ -73,13 +79,10 @@ func (h *UserGamesHandler) answerWithGame(c *echo.Context, what string) error {
 // browser asks again on every use, so signing out takes the cover away.
 func (h *UserGamesHandler) HandleGetCustomCover(c *echo.Context) error {
 	ctx := c.Request().Context()
-	id, userID := c.Param("id"), auth.UserIDFromContext(c)
-	if err := h.verifyUserGameOwnership(ctx, id, userID); err != nil {
-		return h.ownershipError(c, err)
-	}
 	var name *string
-	if err := h.db.NewRaw(`SELECT custom_cover FROM user_games WHERE id = ? AND user_id = ?`, id, userID).Scan(ctx, &name); err != nil {
-		return dbError(ctx, "get custom cover", err)
+	if err := h.db.NewRaw(`SELECT custom_cover FROM user_games WHERE id = ? AND user_id = ?`,
+		c.Param("id"), auth.UserIDFromContext(c)).Scan(ctx, &name); err != nil {
+		return h.ownershipError(c, err)
 	}
 	if name == nil {
 		return apierror.New(apierror.CustomCoverNotFound)

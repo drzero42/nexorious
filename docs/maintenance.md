@@ -26,6 +26,12 @@ export job completed. It also removes files in the exports directory that no Job
 refers to and that are more than a day old: the partial file of an export that
 was killed, or the file of a run whose Job had been cancelled meanwhile.
 
+## Custom cover cleanup
+
+Every night, removes the custom covers no user game refers to and that are more
+than a day old: replaced or removed ones, and those whose game or user was
+deleted. It never runs during a backup or restore; it waits until that is done.
+
 ## Unreferenced game cleanup
 
 Removes `games` catalogue entries that no longer have any user in their library.
