@@ -133,12 +133,13 @@ func TestPrices_Extras(t *testing.T) {
 		seller      Seller
 		extra, game string
 	}{
-		{NewSteam(), "2950840", "1145350"},                    // Hades II Original Soundtrack
-		{NewSteam(), "3241970", "1145350"},                    // Heroes of Might and Magic: Olden Era Demo
-		{NewGOG(), "1570934743", "2093619782"},                // Glasshouse Demo
-		{NewGOG(), "1884873240", "2093619782"},                // Wall World Original Soundtrack
-		{NewMicrosoftStore(), "9NX1G4RDD17P", "9N2S04LGXXH4"}, // Hero of the Kingdom III Demo, not marked as one
-		{NewMicrosoftStore(), "9MZ7G5CM4R5D", "9N2S04LGXXH4"}, // REPLACED Demo
+		{NewSteam(), "2950840", "1145350"},                                        // Hades II Original Soundtrack
+		{NewSteam(), "3241970", "1145350"},                                        // Heroes of Might and Magic: Olden Era Demo
+		{NewGOG(), "1570934743", "2093619782"},                                    // Glasshouse Demo
+		{NewGOG(), "1884873240", "2093619782"},                                    // Wall World Original Soundtrack
+		{NewMicrosoftStore(), "9NX1G4RDD17P", "9N2S04LGXXH4"},                     // Hero of the Kingdom III Demo, not marked as one
+		{NewMicrosoftStore(), "9MZ7G5CM4R5D", "9N2S04LGXXH4"},                     // REPLACED Demo
+		{NewItchIO(), "thepipiw/kingdom-of-marionettes", "adamgryu/a-short-hike"}, // Kingdom Of Marionettes (DEMO)
 	} {
 		c := NewClient(Rate{}, noLimit{}, replay(t, tc.seller.Facts().Name))
 		got := pricesByID(t, tc.seller, c, []string{tc.extra, tc.game}, "dk")

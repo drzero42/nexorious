@@ -49,7 +49,8 @@ var (
 // neither its currency nor the platforms are in it: those are read from the
 // game's page (ADR 0023). A game costs the same everywhere, in the currency its
 // creator chose, so the deal region changes nothing. A pre-order answers as a
-// released game does, and a game taken down as one that never was.
+// released game does, and a game taken down as one that never was. Nothing marks a
+// DLC, so none is reported as one.
 type ItchIO struct{}
 
 // NewItchIO returns the itch.io Seller.
@@ -88,8 +89,8 @@ func (i *ItchIO) Prices(ctx context.Context, c *Client, ids []string, _ string) 
 }
 
 // Search implements Seller. It asks what the search box of itch.io's own site
-// asks, which answers without prices. It returns no product that is for none of
-// the Seller's Platforms.
+// asks, which answers without prices. It returns no demo, and no product that is
+// for none of the Seller's Platforms, as a soundtrack is.
 func (i *ItchIO) Search(ctx context.Context, c *Client, title, region string) ([]Product, error) {
 	var answer struct {
 		Games *[]struct {
@@ -115,7 +116,7 @@ func (i *ItchIO) Search(ctx context.Context, c *Client, title, region string) ([
 		return nil, err
 	}
 	return slices.DeleteFunc(found, func(p Product) bool {
-		return p.State == enum.ListingGone || len(p.Platforms) == 0
+		return p.State == enum.ListingGone || p.Extra || len(p.Platforms) == 0
 	}), nil
 }
 
@@ -160,7 +161,7 @@ func (i *ItchIO) product(ctx context.Context, c *Client, id string) (Product, er
 	if data.ID == 0 || data.Title == "" || !ok {
 		return fail(errors.New("no game in the answer"))
 	}
-	p := Product{ID: id, Title: data.Title, URL: itchIOPageURL(current), State: enum.ListingFree}
+	p := Product{ID: id, Title: data.Title, URL: itchIOPageURL(current), Extra: demoTitle.MatchString(data.Title), State: enum.ListingFree}
 	document, err := c.getPage(ctx, p.URL)
 	if err != nil {
 		return fail(err)

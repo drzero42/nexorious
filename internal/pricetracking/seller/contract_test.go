@@ -29,7 +29,8 @@ type known struct {
 	// restricted isn't sold in restrictedIn; empty for a Seller that can't
 	// tell.
 	restricted, restrictedIn string
-	// dlcSearch finds the DLC dlc and its game.
+	// dlcSearch finds the DLC dlc and its game; empty for a Seller that can't
+	// tell DLC.
 	dlcSearch, dlc, game string
 	// userAgent is what its requests' User-Agent starts with; empty for
 	// Nexorious.
@@ -160,23 +161,8 @@ func TestSellerContract(t *testing.T) {
 				t.Errorf("search for %q does not find %q in %+v", k.search, k.title, found)
 			}
 
-			got = pricesByID(t, s, c, []string{k.dlc, k.game}, k.region)
-			for id, isDLC := range map[string]bool{k.dlc: true, k.game: false} {
-				if p := got[id]; p.State != enum.ListingPriced || p.DLC != isDLC {
-					t.Errorf("%s = %+v, want it priced, DLC: %v", id, p, isDLC)
-				}
-				checkProduct(t, facts, got[id], false)
-			}
-			if found, err = s.Search(context.Background(), c, k.dlcSearch, k.region); err != nil {
-				t.Fatalf("Search: %v", err)
-			}
-			for _, id := range []string{k.dlc, k.game} {
-				i := slices.IndexFunc(found, func(p Product) bool { return p.ID == id })
-				if i < 0 {
-					t.Errorf("search for %q does not find %s in %+v", k.dlcSearch, id, found)
-				} else if found[i].DLC != got[id].DLC || found[i].Title != got[id].Title {
-					t.Errorf("search found %+v, but its price is of %+v", found[i], got[id])
-				}
+			if k.dlcSearch != "" {
+				checkDLC(t, s, c, k)
 			}
 
 			for _, ua := range rec.userAgent {
@@ -185,6 +171,30 @@ func TestSellerContract(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// checkDLC checks that s tells k's DLC from its game, by its ID and in a search.
+func checkDLC(t *testing.T, s Seller, c *Client, k known) {
+	t.Helper()
+	got := pricesByID(t, s, c, []string{k.dlc, k.game}, k.region)
+	for id, isDLC := range map[string]bool{k.dlc: true, k.game: false} {
+		if p := got[id]; p.State != enum.ListingPriced || p.DLC != isDLC {
+			t.Errorf("%s = %+v, want it priced, DLC: %v", id, p, isDLC)
+		}
+		checkProduct(t, s.Facts(), got[id], false)
+	}
+	found, err := s.Search(context.Background(), c, k.dlcSearch, k.region)
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	for _, id := range []string{k.dlc, k.game} {
+		i := slices.IndexFunc(found, func(p Product) bool { return p.ID == id })
+		if i < 0 {
+			t.Errorf("search for %q does not find %s in %+v", k.dlcSearch, id, found)
+		} else if found[i].DLC != got[id].DLC || found[i].Title != got[id].Title {
+			t.Errorf("search found %+v, but its price is of %+v", found[i], got[id])
+		}
 	}
 }
 

@@ -56,5 +56,6 @@ It finds products through the search box of itch.io's own site, which is undocum
 - No Seller tells packs of in-game items from other DLC, so they are reported as DLC too. Only their title tells them apart (ADR 0024).
 - IGDB has itch.io's numeric game IDs, but nothing public leads from one to a page. An itch.io product ID is the creator and the game in its page's address, and products are found by title only. A renamed game is found for as long as itch.io redirects its old address.
 - A pre-order at itch.io answers exactly like a released game, so it shows as priced, not as not yet released.
+- itch.io doesn't mark DLC, so its DLC counts as a game: a wishlisted game can be offered its own DLC there, and a wishlisted DLC is never followed without asking.
 - itch.io publishes no rate limit. We stay at 600 requests an hour, and a lookup takes two.
 - The search box of itch.io doesn't list every game there. One it leaves out, often a small one, can't be found.

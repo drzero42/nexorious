@@ -109,7 +109,7 @@ type Seller interface {
 var extraTitle = regexp.MustCompile(`(?i)\b(soundtrack|ost|art ?book)\b`)
 
 // demoTitle matches the title of a demo, for a Seller that files one as a game.
-var demoTitle = regexp.MustCompile(`(?i)\bdemo$`)
+var demoTitle = regexp.MustCompile(`(?i)\bdemo[)\]]?$`)
 
 // otherRegion returns the country asked about a product that can't be bought in
 // region, to tell "not sold there" from Gone.
