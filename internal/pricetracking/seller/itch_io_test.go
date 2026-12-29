@@ -36,6 +36,10 @@ func TestItchIO_Platforms(t *testing.T) {
 	if err != nil || len(found) != 0 {
 		t.Errorf("search for an Android-only game = %+v, %v, want nothing", found, err)
 	}
+	found, err = s.Search(context.Background(), c, "Kingdom Of Marionettes", "dk")
+	if err != nil || len(found) != 0 {
+		t.Errorf("search for a demo = %+v, %v, want nothing", found, err)
+	}
 }
 
 func TestItchIO_Free(t *testing.T) {

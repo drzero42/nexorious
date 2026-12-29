@@ -39,10 +39,7 @@ var epicWholeUnits = []string{"JPY", "KRW", "VND"}
 var (
 	// epicProductID matches a product ID: an offer's namespace and its id.
 	epicProductID = regexp.MustCompile(`^[0-9A-Za-z]+/[0-9a-f]{32}$`)
-	// epicExtra matches the title of a soundtrack or artbook, which can be filed
-	// as DLC alone.
-	epicExtra   = regexp.MustCompile(`(?i)\b(soundtrack|ost|art ?book)\b`)
-	epicCountry = regexp.MustCompile(`\b[A-Z]{2}\b`)
+	epicCountry   = regexp.MustCompile(`\b[A-Z]{2}\b`)
 )
 
 // EpicGamesStore is the Epic Games Store as a Seller, through go-epicgames
@@ -163,7 +160,7 @@ func (s *EpicGamesStore) Prices(ctx context.Context, c *Client, ids []string, re
 // product returns o as a Product in region. Epic quotes a price for whatever
 // it knows, also for what can't be bought, so the state comes first.
 func (s *EpicGamesStore) product(o epicgames.StoreOffer, region string) (Product, error) {
-	out := Product{ID: o.Namespace + "/" + o.ID, Title: o.Title, Platforms: pcPlatforms}
+	out := Product{ID: o.Namespace + "/" + o.ID, Title: o.Title, Platforms: pcPlatforms, DLC: !epicIn(o, epicGames)}
 	if slug := epicPage(o); slug != "" {
 		out.URL = epicStoreURL + "p/" + url.PathEscape(slug)
 	} else {
@@ -207,16 +204,18 @@ func (s *EpicGamesStore) product(o epicgames.StoreOffer, region string) (Product
 }
 
 // epicSells reports whether o is a game, an edition or bundle of games, or a
-// DLC.
+// DLC. A soundtrack or artbook can be filed as DLC alone.
 func epicSells(o epicgames.StoreOffer) bool {
-	in := func(categories []string) bool {
-		return slices.ContainsFunc(o.Categories, func(c epicgames.Category) bool {
-			return slices.ContainsFunc(categories, func(category string) bool {
-				return c.Path == category || strings.HasPrefix(c.Path, category+"/")
-			})
+	return epicIn(o, epicWanted) && !epicIn(o, epicUnwanted) && (epicIn(o, epicGames) || !extraTitle.MatchString(o.Title))
+}
+
+// epicIn reports whether o is in one of categories, or in one below them.
+func epicIn(o epicgames.StoreOffer, categories []string) bool {
+	return slices.ContainsFunc(o.Categories, func(c epicgames.Category) bool {
+		return slices.ContainsFunc(categories, func(category string) bool {
+			return c.Path == category || strings.HasPrefix(c.Path, category+"/")
 		})
-	}
-	return in(epicWanted) && !in(epicUnwanted) && (in(epicGames) || !epicExtra.MatchString(o.Title))
+	})
 }
 
 // epicPage returns the slug of o's page in the store, empty when it has none.

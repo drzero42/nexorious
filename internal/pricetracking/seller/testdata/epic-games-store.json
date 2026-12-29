@@ -6377,6 +6377,145 @@
  },
  {
   "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!, $namespace1: String!, $id1: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n1: catalogOffer(namespace: $namespace1, id: $id1) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"DK\",\"id0\":\"ed52fde47c0e4b198cbf388c8a1807b3\",\"id1\":\"dd845909e1504c048c14499eab60ec62\",\"namespace0\":\"catnip\",\"namespace1\":\"catnip\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "addons"
+       },
+       {
+        "path": "games"
+       },
+       {
+        "path": "addons/durable"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "publisherName",
+        "value": "2K"
+       },
+       {
+        "key": "developerName",
+        "value": "Gearbox Software"
+       }
+      ],
+      "effectiveDate": "2020-11-09T13:00:00.000Z",
+      "expiryDate": null,
+      "id": "ed52fde47c0e4b198cbf388c8a1807b3",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "6a3c06879500496b853726573b896dff",
+        "namespace": "catnip"
+       }
+      ],
+      "namespace": "catnip",
+      "offerMappings": [
+       {
+        "pageSlug": "borderlands-3--designers-cut",
+        "pageType": "offer"
+       }
+      ],
+      "offerType": "DLC",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 3815,
+        "discountPrice": 7085,
+        "originalPrice": 10900
+       }
+      },
+      "productSlug": null,
+      "releaseDate": "2020-11-09T13:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Borderlands 3: Designer's Cut",
+      "url": null,
+      "urlSlug": "borderlands-3--designers-cut"
+     },
+     "n1": {
+      "categories": [
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition/base"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "maskEpicPrice",
+        "value": "true"
+       },
+       {
+        "key": "com.epicgames.app.blacklist",
+        "value": "{}"
+       },
+       {
+        "key": "publisherName",
+        "value": "2K"
+       },
+       {
+        "key": "developerName",
+        "value": "Gearbox Software"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "borderlands-3"
+       }
+      ],
+      "effectiveDate": "2019-09-12T10:00:00.000Z",
+      "expiryDate": null,
+      "id": "dd845909e1504c048c14499eab60ec62",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "c204662afac64acd8a2117590be477da",
+        "namespace": "catnip"
+       }
+      ],
+      "namespace": "catnip",
+      "offerMappings": [
+       {
+        "pageSlug": "borderlands-3",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 40410,
+        "discountPrice": 4490,
+        "originalPrice": 44900
+       }
+      },
+      "productSlug": "borderlands-3",
+      "releaseDate": "2019-09-13T15:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Borderlands 3",
+      "url": null,
+      "urlSlug": "borderlands-3-standard-edition"
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
   "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!, $namespace1: String!, $id1: String!, $namespace2: String!, $id2: String!, $namespace3: String!, $id3: String!, $namespace4: String!, $id4: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n1: catalogOffer(namespace: $namespace1, id: $id1) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n2: catalogOffer(namespace: $namespace2, id: $id2) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n3: catalogOffer(namespace: $namespace3, id: $id3) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n4: catalogOffer(namespace: $namespace4, id: $id4) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"DK\",\"id0\":\"2ae6edb2223c4f8c97e9839b5b6497bb\",\"id1\":\"09176f4ff7564bbbb499bbe20bd6348f\",\"id2\":\"87085ffb434c46afa60463396b1a4794\",\"id3\":\"0791d6a1f29946e2b14da1410ec098cc\",\"id4\":\"ffffffffffffffffffffffffffffffff\",\"namespace0\":\"min\",\"namespace1\":\"fn\",\"namespace2\":\"a5b2e2249c8f4d059785a9adf91fc479\",\"namespace3\":\"3208641686484e5cae750ab29727127d\",\"namespace4\":\"min\"}}",
   "status": 200,
   "body": {

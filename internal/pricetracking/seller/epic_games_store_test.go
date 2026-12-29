@@ -40,8 +40,9 @@ func TestEpicGamesStore_Search(t *testing.T) {
 		"Borderlands 3: Designer's Cut":      "borderlands-3--designers-cut",
 		"Borderlands 3 Super Deluxe Edition": "borderlands-3--super-deluxe-edition",
 	} {
-		if p := found[title]; p.State != enum.ListingPriced || p.URL != "https://store.epicgames.com/en-US/p/"+slug {
-			t.Errorf("%s = %+v, want it priced with its page %s", title, p, slug)
+		dlc := title == "Borderlands 3: Season Pass 2" || title == "Borderlands 3: Designer's Cut"
+		if p := found[title]; p.State != enum.ListingPriced || p.DLC != dlc || p.URL != "https://store.epicgames.com/en-US/p/"+slug {
+			t.Errorf("%s = %+v, want it priced with its page %s, DLC: %v", title, p, slug, dlc)
 		}
 	}
 	found = search("Hades II")

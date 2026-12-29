@@ -31,6 +31,8 @@ type quoteRow struct {
 	Regular   *int64            `bun:"regular_price"`
 	Currency  *string           `bun:"currency"`
 	Platforms []string          `bun:"platforms,array"`
+	DLC       bool              `bun:"dlc"`
+	Extra     bool              `bun:"extra"`
 	FetchedAt time.Time         `bun:"fetched_at"`
 }
 
@@ -44,7 +46,7 @@ func (m *Module) quotes(ctx context.Context, s registered, ids []string, region 
 	}
 	var rows []quoteRow
 	if err := m.db.NewRaw(
-		`SELECT product_id, title, url, state, price, regular_price, currency, platforms, fetched_at FROM price_quotes
+		`SELECT product_id, title, url, state, price, regular_price, currency, platforms, dlc, extra, fetched_at FROM price_quotes
 		 WHERE seller = ? AND region = ? AND product_id IN (?) AND fetched_at > ?`,
 		s.facts.Name, region, bun.List(ids), m.now().Add(-quoteTTL),
 	).Scan(ctx, &rows); err != nil {
@@ -54,7 +56,7 @@ func (m *Module) quotes(ctx context.Context, s registered, ids []string, region 
 		if last, ok := seen[r.ProductID]; ok && !r.FetchedAt.After(last) {
 			continue
 		}
-		q := quote{Product: seller.Product{ID: r.ProductID, Title: r.Title, URL: r.URL, Platforms: r.Platforms, State: r.State}, FetchedAt: r.FetchedAt}
+		q := quote{Product: seller.Product{ID: r.ProductID, Title: r.Title, URL: r.URL, Platforms: r.Platforms, DLC: r.DLC, Extra: r.Extra, State: r.State}, FetchedAt: r.FetchedAt}
 		q.Price = priceOf(r.Price, r.Regular, r.Currency)
 		out[r.ProductID] = q
 	}
@@ -94,12 +96,12 @@ func (m *Module) keep(ctx context.Context, s registered, products []seller.Produ
 	for _, p := range products {
 		price, regular, currency := columns(p.Price)
 		if _, err := m.db.NewRaw(
-			`INSERT INTO price_quotes (seller, product_id, region, title, url, state, price, regular_price, currency, platforms, fetched_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			`INSERT INTO price_quotes (seller, product_id, region, title, url, state, price, regular_price, currency, platforms, dlc, extra, fetched_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT (seller, product_id, region) DO UPDATE SET title = EXCLUDED.title, url = EXCLUDED.url,
 			   state = EXCLUDED.state, price = EXCLUDED.price, regular_price = EXCLUDED.regular_price,
-			   currency = EXCLUDED.currency, platforms = EXCLUDED.platforms, fetched_at = EXCLUDED.fetched_at`,
-			s.facts.Name, p.ID, region, p.Title, p.URL, p.State, price, regular, currency, pgdialect.Array(append([]string{}, p.Platforms...)), now,
+			   currency = EXCLUDED.currency, platforms = EXCLUDED.platforms, dlc = EXCLUDED.dlc, extra = EXCLUDED.extra, fetched_at = EXCLUDED.fetched_at`,
+			s.facts.Name, p.ID, region, p.Title, p.URL, p.State, price, regular, currency, pgdialect.Array(append([]string{}, p.Platforms...)), p.DLC, p.Extra, now,
 		).Exec(ctx); err != nil {
 			return nil, fmt.Errorf("store fetched price: %w", err)
 		}

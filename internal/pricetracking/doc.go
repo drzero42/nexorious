@@ -17,6 +17,11 @@
 // product for a wanted Platform has a title that is or starts with the game's.
 // Everything else the user chooses.
 //
+// Which products count for a game goes by whether it is DLC (dlc.go). Only a
+// wishlisted DLC gets DLC products: those with just its title, or with what the
+// user searched for. It is also offered the sets whose title starts so, but they
+// are never listed without asking, nor keep a DLC product from being.
+//
 // The Platforms a game is wanted on (platforms.go) and the Storefronts it is
 // wanted from (storefronts.go) can be chosen whether or not it is tracked; the
 // two follow the same rules (wanted.go). Only products for a wanted Platform at

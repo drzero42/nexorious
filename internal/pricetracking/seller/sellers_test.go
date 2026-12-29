@@ -93,6 +93,62 @@ func TestSteam_Editions(t *testing.T) {
 	}
 }
 
+// TestSteam_Kinds: a package is DLC when the game isn't in it. Demos and
+// soundtracks, sold as apps and as packages, are left out.
+func TestSteam_Kinds(t *testing.T) {
+	s := NewSteam()
+	found := searched(t, s, "Fallout 4")
+	checkFound(t, s, found, map[string]bool{
+		"Fallout 4": false, "Fallout 4: Game of the Year Edition": false,
+		"Fallout 4 Far Harbor": true, "Fallout 4 Season Pass": true,
+	})
+	// The package of a DLC that is found itself.
+	if p, ok := found["Fallout 4 - Far Harbor"]; ok {
+		t.Errorf("found Far Harbor again as %+v", p)
+	}
+	// Steam says software of this set of a DLC and software.
+	checkFound(t, s, searched(t, s, "Cyberpunk 2077"), map[string]bool{
+		"Cyberpunk 2077": false, "Cyberpunk 2077: Ultimate Edition": false,
+		"Cyberpunk 2077: Phantom Liberty": true, "Cyberpunk 2077: Phantom Liberty with Immerse Gamepack": true,
+	})
+	for search, titles := range map[string][]string{
+		"Hades II":      {"Hades II Original Soundtrack", "Hades II Soundtrack"},
+		"The Witcher 3": {"Immerse Gamepack Cyberpunk 2077 | The Witcher 3 Demo", "The Witcher 3: Wild Hunt Soundtrack"},
+	} {
+		found := searched(t, s, search)
+		if len(found) == 0 {
+			t.Errorf("found nothing for %q", search)
+		}
+		for _, title := range titles {
+			if p, ok := found[title]; ok {
+				t.Errorf("found %+v", p)
+			}
+		}
+	}
+}
+
+// TestPrices_Extras: the price of what a search leaves out says what it is.
+func TestPrices_Extras(t *testing.T) {
+	for _, tc := range []struct {
+		seller      Seller
+		extra, game string
+	}{
+		{NewSteam(), "2950840", "1145350"},                                        // Hades II Original Soundtrack
+		{NewSteam(), "3241970", "1145350"},                                        // Heroes of Might and Magic: Olden Era Demo
+		{NewGOG(), "1570934743", "2093619782"},                                    // Glasshouse Demo
+		{NewGOG(), "1884873240", "2093619782"},                                    // Wall World Original Soundtrack
+		{NewMicrosoftStore(), "9NX1G4RDD17P", "9N2S04LGXXH4"},                     // Hero of the Kingdom III Demo, not marked as one
+		{NewMicrosoftStore(), "9MZ7G5CM4R5D", "9N2S04LGXXH4"},                     // REPLACED Demo
+		{NewItchIO(), "thepipiw/kingdom-of-marionettes", "adamgryu/a-short-hike"}, // Kingdom Of Marionettes (DEMO)
+	} {
+		c := NewClient(Rate{}, noLimit{}, replay(t, tc.seller.Facts().Name))
+		got := pricesByID(t, tc.seller, c, []string{tc.extra, tc.game}, "dk")
+		if !got[tc.extra].Extra || got[tc.game].Extra {
+			t.Errorf("%s: %+v, want only the first to be an extra", tc.seller.Facts().Name, got)
+		}
+	}
+}
+
 // TestSteam_PageWithoutOffer: a page shown with nothing for sale is "not sold
 // in your region" when another country sells it.
 func TestSteam_PageWithoutOffer(t *testing.T) {
@@ -153,20 +209,22 @@ func TestMicrosoftStore_NoOffer(t *testing.T) {
 	}
 }
 
-// TestMicrosoftStore_SearchFindsOnlyGames: the search also answers with
-// add-ons, and with demos, which would pass for the game at no cost.
-func TestMicrosoftStore_SearchFindsOnlyGames(t *testing.T) {
+// TestMicrosoftStore_SearchLeavesOut: the search also answers with currency, and
+// with demos, which would pass for the game at no cost.
+func TestMicrosoftStore_SearchLeavesOut(t *testing.T) {
 	const found = `{"Products":[{"ProductId":"GAME00000001","ProductKind":"Game"},
-		{"ProductId":"DEMO00000001","ProductKind":"Game"},{"ProductId":"ADDON0000001","ProductKind":"Durable"}]}`
+		{"ProductId":"DEMO00000001","ProductKind":"Game"},{"ProductId":"ADDON0000001","ProductKind":"Durable"},
+		{"ProductId":"COINS0000001","ProductKind":"Consumable"}]}`
 	const offer = `"DisplaySkuAvailabilities":[{"Sku":{},"Availabilities":[{"Actions":["Purchase"]}]}]`
-	const products = `{"Products":[{"ProductId":"GAME00000001",` + offer + `},
+	const products = `{"Products":[{"ProductId":"GAME00000001","ProductKind":"Game",` + offer + `},
+		{"ProductId":"ADDON0000001","ProductKind":"Durable",` + offer + `},
 		{"ProductId":"DEMO00000001","Properties":{"IsDemo":true},` + offer + `}]}`
 	rt := roundTrip(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Query().Has("query") {
 			return answer(http.StatusOK, found)(r)
 		}
-		if ids := r.URL.Query().Get("bigIds"); strings.Contains(ids, "ADDON") {
-			t.Errorf("asked for the price of an add-on: %s", ids)
+		if ids := r.URL.Query().Get("bigIds"); strings.Contains(ids, "COINS") {
+			t.Errorf("asked for the price of currency: %s", ids)
 		}
 		return answer(http.StatusOK, products)(r)
 	})
@@ -174,8 +232,104 @@ func TestMicrosoftStore_SearchFindsOnlyGames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
-	if len(got) != 1 || got[0].ID != "GAME00000001" {
-		t.Errorf("found %+v, want only the game", got)
+	if len(got) != 2 || got[0].ID != "GAME00000001" || got[0].DLC || got[1].ID != "ADDON0000001" || !got[1].DLC {
+		t.Errorf("found %+v, want only the game and its DLC", got)
+	}
+}
+
+// searched returns what s finds in Denmark, by title.
+func searched(t *testing.T, s Seller, title string) map[string]Product {
+	t.Helper()
+	found, err := s.Search(context.Background(), NewClient(Rate{}, noLimit{}, replay(t, s.Facts().Name)), title, "dk")
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	out := map[string]Product{}
+	for _, p := range found {
+		out[p.Title] = p
+	}
+	return out
+}
+
+// checkFound checks that the products titled as in want are found, and are DLC
+// where it says so, by the search and by their prices.
+func checkFound(t *testing.T, s Seller, found map[string]Product, want map[string]bool) {
+	t.Helper()
+	c := NewClient(Rate{}, noLimit{}, replay(t, s.Facts().Name))
+	for title, dlc := range want {
+		p, ok := found[title]
+		if !ok || p.DLC != dlc {
+			t.Errorf("%s = %+v, want it found, DLC: %v", title, p, dlc)
+			continue
+		}
+		if again := pricesByID(t, s, c, []string{p.ID}, "dk")[p.ID]; again.DLC != dlc {
+			t.Errorf("the price of %s = %+v, want DLC: %v", title, again, dlc)
+		}
+	}
+}
+
+// TestMicrosoftStore_Bundles: a bundle of add-ons only is a game to the
+// catalogue, as is one with the game.
+func TestMicrosoftStore_Bundles(t *testing.T) {
+	want := map[string]bool{
+		"9MZ0SR207MG8": true,  // Forza Horizon 5 Premium Add-Ons Bundle
+		"9P1HX37NMJLT": false, // Forza Horizon 5 Deluxe Edition
+		"9PNSZ7GMWCQZ": true,  // Forza Horizon 5: Hot Wheels
+	}
+	c := NewClient(Rate{}, noLimit{}, replay(t, "microsoft-store"))
+	got := pricesByID(t, NewMicrosoftStore(), c, slices.Sorted(maps.Keys(want)), "dk")
+	for id, dlc := range want {
+		if p := got[id]; p.State != enum.ListingPriced || p.DLC != dlc {
+			t.Errorf("%s = %+v, want it priced, DLC: %v", id, p, dlc)
+		}
+	}
+}
+
+// TestMicrosoftStore_BundleOfUnknownParts: what may include the game doesn't
+// count as DLC.
+func TestMicrosoftStore_BundleOfUnknownParts(t *testing.T) {
+	const bundle = `{"Products":[{"ProductId":"BUNDLE000001","ProductKind":"Game","DisplaySkuAvailabilities":[
+		{"Sku":{"Properties":{"BundledSkus":[{"BigId":"GONE00000001"}]}},"Availabilities":[{"Actions":["Purchase"]}]}]}]}`
+	c := NewClient(Rate{}, noLimit{}, roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Query().Get("bigIds") == "BUNDLE000001" {
+			return answer(http.StatusOK, bundle)(r)
+		}
+		return answer(http.StatusOK, `{"Products":[]}`)(r)
+	}))
+	if p := pricesByID(t, NewMicrosoftStore(), c, []string{"BUNDLE000001"}, "dk")["BUNDLE000001"]; p.DLC {
+		t.Errorf("%+v is DLC, want it not to be", p)
+	}
+}
+
+// TestGOG_Packs: GOG files an expansion pass as a pack, as it does an edition.
+// The first names the game it needs, the second only what it includes.
+func TestGOG_Packs(t *testing.T) {
+	g := NewGOG()
+	checkFound(t, g, searched(t, g, "Kingdom Come: Deliverance II"), map[string]bool{
+		"Kingdom Come: Deliverance II Expansion Pass": true,
+		"Kingdom Come: Deliverance II":                false,
+	})
+	checkFound(t, g, searched(t, g, "Metro Exodus"), map[string]bool{
+		"Metro Exodus Expansion Pass": true,
+		"Metro Exodus - Gold Edition": false,
+	})
+}
+
+// TestGOG_SearchLeavesOut: GOG files a soundtrack or artbook as DLC, and a demo
+// as a game.
+func TestGOG_SearchLeavesOut(t *testing.T) {
+	for search, title := range map[string]string{
+		"Kingdom Come: Deliverance II": "Kingdom Come: Deliverance II Digital Artbook",
+		"Wall World":                   "Wall World Original Soundtrack",
+		"Glasshouse":                   "Glasshouse Demo",
+	} {
+		found := searched(t, NewGOG(), search)
+		if len(found) == 0 {
+			t.Errorf("found nothing for %q", search)
+		}
+		if p, ok := found[title]; ok {
+			t.Errorf("found %+v", p)
+		}
 	}
 }
 
@@ -257,28 +411,49 @@ func TestNintendoEShop_EntryWithSeveralProducts(t *testing.T) {
 	}
 }
 
-// TestNintendoEShop_Bundles: a game sold with its DLC is found, DLC sold
-// together is not. Japan doesn't tell them apart, so none is found there.
+// TestNintendoEShop_Bundles: a game sold with its DLC isn't DLC, DLC sold
+// together is. Japan doesn't tell them apart, so none is found there.
 func TestNintendoEShop_Bundles(t *testing.T) {
 	c := NewClient(Rate{}, noLimit{}, replay(t, "nintendo-eshop"))
 	found := nintendoSearch(t, c, "Fire Emblem Warriors Season Pass Bundle", "us")
 	if !slices.ContainsFunc(slices.Collect(maps.Values(found)), func(p Product) bool {
-		return p.Title == "Fire Emblem Warriors + Season Pass Bundle" && strings.HasPrefix(p.URL, "https://ec.nintendo.com/US/en/bundles/7007")
+		return p.Title == "Fire Emblem Warriors + Season Pass Bundle" && !p.DLC && strings.HasPrefix(p.URL, "https://ec.nintendo.com/US/en/bundles/7007")
 	}) {
 		t.Errorf("no game with its season pass in %+v", found)
 	}
-	for _, p := range nintendoSearch(t, c, "Dead Cells: DLC Bundle", "us") {
-		if p.Title == "Dead Cells: DLC Bundle" {
-			t.Errorf("found DLC: %+v", p)
-		}
+	const dlc, pass = "70070000013454", "70070000030298"
+	if p := nintendoSearch(t, c, "Dead Cells: DLC Bundle", "us")[dlc]; !p.DLC || p.State != enum.ListingPriced {
+		t.Errorf("the DLC bundle = %+v, want it as DLC", p)
+	}
+	if p := nintendoSearch(t, c, "Sonic Racing: CrossWorlds Season Pass", "dk")[pass]; !p.DLC || p.State != enum.ListingPriced {
+		t.Errorf("the season pass = %+v, want it as DLC", p)
 	}
 	found = nintendoSearch(t, c, "ゼノブレイド3", "jp")
 	if len(found) == 0 {
 		t.Error("found nothing in Japan")
 	}
 	for id := range found {
-		if !strings.HasPrefix(id, "7001") {
+		if strings.HasPrefix(id, "7007") {
 			t.Errorf("found a bundle in Japan: %+v", found[id])
+		}
+	}
+}
+
+// TestNintendoEShop_DLC: each area names DLC in its own way.
+func TestNintendoEShop_DLC(t *testing.T) {
+	c := NewClient(Rate{}, noLimit{}, replay(t, "nintendo-eshop"))
+	both := []string{"nintendo-switch", "nintendo-switch-2"}
+	for region, tc := range map[string]struct{ search, id, page string }{
+		"dk": {"Outer Wilds: Echoes of the Eye", "70050000045024", "https://ec.nintendo.com/DK/en/aocs/"},
+		"us": {"Dead Cells: Return to Castlevania", "70050000036097", "https://ec.nintendo.com/US/en/aocs/"},
+		"jp": {"HADES", "70050000071423", "https://ec.nintendo.com/JP/ja/aocs/"},
+	} {
+		priced := pricesByID(t, NewNintendoEShop(), c, []string{tc.id}, region)[tc.id]
+		if !priced.DLC || priced.State != enum.ListingPriced || priced.Title == "" || priced.URL != tc.page+tc.id || !slices.Equal(priced.Platforms, both) {
+			t.Errorf("in %s: %+v, want DLC priced with its page", region, priced)
+		}
+		if p := nintendoSearch(t, c, tc.search, region)[tc.id]; !p.DLC || p.Title != priced.Title || p.Price == nil || *p.Price != *priced.Price {
+			t.Errorf("in %s: search found %+v, want %+v", region, p, priced)
 		}
 	}
 }
@@ -356,9 +531,9 @@ func TestPlayStationStore_Platforms(t *testing.T) {
 	}
 }
 
-// TestPlayStationStore_SearchFindsOnlyGames: the search also answers with DLC,
-// and a concept lists trials, neither of which may pass for the game.
-func TestPlayStationStore_SearchFindsOnlyGames(t *testing.T) {
+// TestPlayStationStore_Search: a set with the DLC isn't DLC, and a concept's
+// trials, which would pass for the game, are left out.
+func TestPlayStationStore_Search(t *testing.T) {
 	c := NewClient(Rate{}, noLimit{}, replay(t, "playstation-store"))
 	search := func(title string) map[string]Product {
 		t.Helper()
@@ -374,12 +549,12 @@ func TestPlayStationStore_SearchFindsOnlyGames(t *testing.T) {
 	}
 	found := search("Elden Ring")
 	for _, title := range []string{"ELDEN RING", "ELDEN RING Shadow of the Erdtree Edition", "ELDEN RING Shadow of the Erdtree Deluxe Edition"} {
-		if p := found[title]; p.State != enum.ListingPriced || !strings.HasPrefix(p.URL, "https://store.playstation.com/en-dk/product/EP0700-") {
+		if p := found[title]; p.State != enum.ListingPriced || p.DLC || !strings.HasPrefix(p.URL, "https://store.playstation.com/en-dk/product/EP0700-") {
 			t.Errorf("%s = %+v, want it priced with its page", title, p)
 		}
 	}
-	if p, ok := found["ELDEN RING Shadow of the Erdtree"]; ok {
-		t.Errorf("found the DLC as %+v", p)
+	if p := found["ELDEN RING Shadow of the Erdtree"]; !p.DLC || p.State != enum.ListingPriced {
+		t.Errorf("the DLC = %+v, want it priced, as DLC", p)
 	}
 	found = search("It Takes Two")
 	if p := found["It Takes Two"]; p.State != enum.ListingPriced {
@@ -397,7 +572,7 @@ func TestPlayStationStore_SearchLooksUpFew(t *testing.T) {
 	rec := replay(t, "playstation-store")
 	for title, atMost := range map[string]int{
 		"Split Fiction": 3, // one concept
-		"Elden Ring":    5, // with Nightreign's
+		"Elden Ring":    7, // with Nightreign's, and the DLC of both
 		"Stalker 2":     7, // titled S.T.A.L.K.E.R. 2: the best three
 	} {
 		limit := &countingLimit{}
@@ -409,6 +584,32 @@ func TestPlayStationStore_SearchLooksUpFew(t *testing.T) {
 		if len(found) == 0 || limit.n > atMost {
 			t.Errorf("%q: found %d products with %d requests, want some with at most %d", title, len(found), limit.n, atMost)
 		}
+	}
+}
+
+// TestPlayStationStore_AddOnPages: a game can have hundreds of add-ons, which
+// come in pages. They are asked for until the DLC is there, or there are no more.
+func TestPlayStationStore_AddOnPages(t *testing.T) {
+	const page = `{"data":{"addOnProductsByTitleIdRetrieve":{"addOnProducts":[{"id":"EP0001-CUSA00745_00-000000000000000%s",
+		"name":"Song","platforms":["PS4"],"mobilectas":[{"type":"ADD_TO_CART","price":{"basePriceValue":10,"discountedValue":5,"currencyCode":"DKK"}}]}],
+		"pageInfo":{"totalCount":250}}}}`
+	asked := 0
+	c := NewClient(Rate{}, noLimit{}, roundTrip(func(r *http.Request) (*http.Response, error) {
+		asked++
+		for offset, n := range map[string]string{"0": "0", "100": "1", "200": "2"} {
+			if strings.Contains(r.URL.Query().Get("variables"), `"offset":`+offset+`,`) {
+				return answer(http.StatusOK, strings.Replace(page, "%s", n, 1))(r)
+			}
+		}
+		t.Errorf("asked past the last page: %s", r.URL.Query().Get("variables"))
+		return answer(http.StatusTeapot, "")(r)
+	}))
+	const second, missing = "addon/EP0001-CUSA00745_00-0000000000000001", "addon/EP0001-CUSA00745_00-0000000000000009"
+	if p := pricesByID(t, NewPlayStationStore(), c, []string{second}, "dk")[second]; !p.DLC || p.State != enum.ListingPriced || asked != 2 {
+		t.Errorf("%+v after %d requests, want it priced as DLC after 2", p, asked)
+	}
+	if p := pricesByID(t, NewPlayStationStore(), c, []string{missing}, "dk")[missing]; p.State != enum.ListingGone {
+		t.Errorf("%+v, want it gone", p)
 	}
 }
 
@@ -436,6 +637,8 @@ func TestPlayStationStore_Titles(t *testing.T) {
 		"Grand Theft Auto Online (PlayStation®5)": "Grand Theft Auto Online",
 		"Tekken 6  PS4® & PS5®":                   "Tekken 6",
 		"NBA 2K26 for PS5®":                       "NBA 2K26",
+		"ELDEN RING PS4 & PS5 (English)":          "ELDEN RING (English)",
+		"The Trilogy (PS5 & PS4) (English, Thai)": "The Trilogy (English, Thai)",
 		"Red Dead Redemption (PS5 & PS4)":         "Red Dead Redemption",
 		"Persona 5":                               "Persona 5",
 	} {

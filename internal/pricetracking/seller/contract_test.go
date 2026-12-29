@@ -29,6 +29,9 @@ type known struct {
 	// restricted isn't sold in restrictedIn; empty for a Seller that can't
 	// tell.
 	restricted, restrictedIn string
+	// dlcSearch finds the DLC dlc and its game; empty for a Seller that can't
+	// tell DLC.
+	dlcSearch, dlc, game string
 	// userAgent is what its requests' User-Agent starts with; empty for
 	// Nexorious.
 	userAgent string
@@ -40,20 +43,24 @@ var contract = map[string]known{
 		region: "dk", search: "Hades II", title: "Hades II",
 		priced: "1145350", free: "570", unreleased: "5850630", gone: "12120", unknown: "999999999",
 		restricted: "213670", restrictedIn: "jp",
+		dlcSearch: "ELDEN RING", dlc: "2778580", game: "1245620",
 	},
 	"gog": {
 		region: "dk", search: "The Witcher 3", title: "The Witcher 3 REDkit",
 		priced: "1207658924", free: "1441199941", unreleased: "1179418179", gone: "1", unknown: "99999999999",
+		dlcSearch: "Cyberpunk 2077", dlc: "1256837418", game: "2093619782",
 	},
 	"microsoft-store": {
 		region: "dk", search: "Resident Evil Village", title: "Resident Evil Village Gold Edition",
 		priced: "9N2S04LGXXH4", free: "9MWBFDRGH1SW", unreleased: "9P4P8HDVHH2J", gone: "9P60KL3MHCNH", unknown: "ZZZZZZZZZZZZ",
 		restricted: "9NGN7D8GJN02", restrictedIn: "dk",
+		dlcSearch: "Resident Evil Village", dlc: "9MVVXX20B1N7", game: "9N2S04LGXXH4",
 	},
 	"nintendo-eshop": {
 		region: "dk", search: "Hades II", title: "Hades II",
 		priced: "70010000036786", free: "70010000000458", unreleased: "70010000126832", gone: "70010000035704", unknown: "70019999999999",
 		restricted: "70010000063714", restrictedIn: "dk",
+		dlcSearch: "Dead Cells", dlc: "70050000036095", game: "70010000007705",
 	},
 	"playstation-store": {
 		region: "dk", search: "Elden Ring", title: "ELDEN RING",
@@ -63,6 +70,7 @@ var contract = map[string]known{
 		gone:       "234567/EP4497-CUSA18278_00-00000000000000N2",
 		unknown:    "99999999/EP0000-CUSA00000_00-0000000000000000",
 		restricted: "10002684/EP9000-PPSA21567_00-0000000000000000", restrictedIn: "us",
+		dlcSearch: "Elden Ring", dlc: "addon/EP0700-PPSA04609_00-ELDENRINGDLC0000", game: "10000333/EP0700-PPSA04609_00-ELDENRING0000000",
 	},
 	"epic-games-store": {
 		region: "dk", search: "Hades II", title: "Hades II",
@@ -72,6 +80,7 @@ var contract = map[string]known{
 		gone:       "3208641686484e5cae750ab29727127d/0791d6a1f29946e2b14da1410ec098cc",
 		unknown:    "min/ffffffffffffffffffffffffffffffff",
 		restricted: "catnip/0542c7901aaf4841b75f0446af309feb", restrictedIn: "sa",
+		dlcSearch: "Borderlands 3", dlc: "catnip/ed52fde47c0e4b198cbf388c8a1807b3", game: "catnip/dd845909e1504c048c14499eab60ec62",
 		userAgent: "EpicGamesLauncher/",
 	},
 	"itch-io": {
@@ -152,12 +161,40 @@ func TestSellerContract(t *testing.T) {
 				t.Errorf("search for %q does not find %q in %+v", k.search, k.title, found)
 			}
 
+			if k.dlcSearch != "" {
+				checkDLC(t, s, c, k)
+			}
+
 			for _, ua := range rec.userAgent {
 				if !strings.HasPrefix(ua, cmp.Or(k.userAgent, "Nexorious")) {
 					t.Errorf("a request identified itself as %q", ua)
 				}
 			}
 		})
+	}
+}
+
+// checkDLC checks that s tells k's DLC from its game, by its ID and in a search.
+func checkDLC(t *testing.T, s Seller, c *Client, k known) {
+	t.Helper()
+	got := pricesByID(t, s, c, []string{k.dlc, k.game}, k.region)
+	for id, isDLC := range map[string]bool{k.dlc: true, k.game: false} {
+		if p := got[id]; p.State != enum.ListingPriced || p.DLC != isDLC {
+			t.Errorf("%s = %+v, want it priced, DLC: %v", id, p, isDLC)
+		}
+		checkProduct(t, s.Facts(), got[id], false)
+	}
+	found, err := s.Search(context.Background(), c, k.dlcSearch, k.region)
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	for _, id := range []string{k.dlc, k.game} {
+		i := slices.IndexFunc(found, func(p Product) bool { return p.ID == id })
+		if i < 0 {
+			t.Errorf("search for %q does not find %s in %+v", k.dlcSearch, id, found)
+		} else if found[i].DLC != got[id].DLC || found[i].Title != got[id].Title {
+			t.Errorf("search found %+v, but its price is of %+v", found[i], got[id])
+		}
 	}
 }
 

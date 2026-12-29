@@ -22231,5 +22231,242 @@
     }
    ]
   }
+ },
+ {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22e98d01ff5c1854409a405a5f79b5a9bcd36a5c0679fb33f4e18113c157d4d916%22%7D%7D\u0026operationName=metGetAddOnsByTitleId\u0026variables=%7B%22npTitleId%22%3A%22PPSA04609_00%22%2C%22pageArgs%22%3A%7B%22offset%22%3A0%2C%22size%22%3A100%7D%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "addOnProductsByTitleIdRetrieve": {
+     "__typename": "AddOnProducts",
+     "addOnProducts": [
+      {
+       "__typename": "Product",
+       "id": "EP0700-PPSA04609_00-ELDENRINGDLC0000",
+       "localizedStoreDisplayClassification": "Map",
+       "mobilectas": [
+        {
+         "__typename": "GameCTA",
+         "meta": {
+          "__typename": "CTAMeta",
+          "exclusive": false,
+          "ineligibilityReasons": [
+           {
+            "__typename": "IneligibilityReason",
+            "names": [],
+            "type": "UNKNOWN"
+           }
+          ],
+          "preOrder": false,
+          "upSellService": "NONE"
+         },
+         "price": {
+          "__typename": "Price",
+          "basePrice": "Kr 299,00",
+          "basePriceValue": 29900,
+          "campaignId": null,
+          "currencyCode": "DKK",
+          "discountText": null,
+          "discountedPrice": "Kr 299,00",
+          "discountedValue": 29900,
+          "endTime": null,
+          "isExclusive": false,
+          "isFree": false,
+          "isTiedToSubscription": false,
+          "rewardId": "",
+          "serviceBranding": [
+           "NONE"
+          ],
+          "upsellText": null
+         },
+         "type": "ADD_TO_CART"
+        }
+       ],
+       "name": "ELDEN RING Shadow of the Erdtree PS4 \u0026 PS5",
+       "platforms": [
+        "PS4",
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 299,00",
+        "basePriceValue": 29900,
+        "campaignId": null,
+        "currencyCode": "DKK",
+        "discountText": null,
+        "discountedPrice": "Kr 299,00",
+        "discountedValue": 29900,
+        "endTime": null,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "rewardId": "",
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP0700-PPSA04609_00-ELDENRINGDLC0000-E002",
+        "upsellText": null
+       },
+       "storeDisplayClassification": "MAP"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP0700-PPSA04609_00-ELDENRINGDLC0001",
+       "localizedStoreDisplayClassification": "Add-on",
+       "mobilectas": [
+        {
+         "__typename": "GameCTA",
+         "meta": {
+          "__typename": "CTAMeta",
+          "exclusive": false,
+          "ineligibilityReasons": [
+           {
+            "__typename": "IneligibilityReason",
+            "names": [],
+            "type": "UNKNOWN"
+           }
+          ],
+          "preOrder": false,
+          "upSellService": "NONE"
+         },
+         "price": {
+          "__typename": "Price",
+          "basePrice": "Kr 37,00",
+          "basePriceValue": 3700,
+          "campaignId": null,
+          "currencyCode": "DKK",
+          "discountText": null,
+          "discountedPrice": "Kr 37,00",
+          "discountedValue": 3700,
+          "endTime": null,
+          "isExclusive": false,
+          "isFree": false,
+          "isTiedToSubscription": false,
+          "rewardId": "",
+          "serviceBranding": [
+           "NONE"
+          ],
+          "upsellText": null
+         },
+         "type": "ADD_TO_CART"
+        }
+       ],
+       "name": "ELDEN RING Tarnished Pack",
+       "platforms": [
+        "PS4",
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 37,00",
+        "basePriceValue": 3700,
+        "campaignId": null,
+        "currencyCode": "DKK",
+        "discountText": null,
+        "discountedPrice": "Kr 37,00",
+        "discountedValue": 3700,
+        "endTime": null,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "rewardId": "",
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP0700-PPSA04609_00-ELDENRINGDLC0001-E001",
+        "upsellText": null
+       },
+       "storeDisplayClassification": "OTHER"
+      }
+     ],
+     "pageInfo": {
+      "__typename": "PageInfo",
+      "totalCount": 2
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22e98d01ff5c1854409a405a5f79b5a9bcd36a5c0679fb33f4e18113c157d4d916%22%7D%7D\u0026operationName=metGetAddOnsByTitleId\u0026variables=%7B%22npTitleId%22%3A%22PPSA25381_00%22%2C%22pageArgs%22%3A%7B%22offset%22%3A0%2C%22size%22%3A100%7D%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "addOnProductsByTitleIdRetrieve": {
+     "__typename": "AddOnProducts",
+     "addOnProducts": [
+      {
+       "__typename": "Product",
+       "id": "EP0700-PPSA25381_00-ERSLDLC000000000",
+       "localizedStoreDisplayClassification": "Add-on",
+       "mobilectas": [
+        {
+         "__typename": "GameCTA",
+         "meta": {
+          "__typename": "CTAMeta",
+          "exclusive": false,
+          "ineligibilityReasons": [],
+          "preOrder": false,
+          "upSellService": "NONE"
+         },
+         "price": {
+          "__typename": "Price",
+          "basePrice": "Kr 110,00",
+          "basePriceValue": 11000,
+          "campaignId": null,
+          "currencyCode": "DKK",
+          "discountText": null,
+          "discountedPrice": "Kr 110,00",
+          "discountedValue": 11000,
+          "endTime": null,
+          "isExclusive": false,
+          "isFree": false,
+          "isTiedToSubscription": false,
+          "rewardId": "",
+          "serviceBranding": [
+           "NONE"
+          ],
+          "upsellText": null
+         },
+         "type": "ADD_TO_CART"
+        }
+       ],
+       "name": "ELDEN RING NIGHTREIGN The Forsaken Hollows",
+       "platforms": [
+        "PS4",
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 110,00",
+        "basePriceValue": 11000,
+        "campaignId": null,
+        "currencyCode": "DKK",
+        "discountText": null,
+        "discountedPrice": "Kr 110,00",
+        "discountedValue": 11000,
+        "endTime": null,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "rewardId": "",
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP0700-PPSA25381_00-ERSLDLC000000000-E002",
+        "upsellText": null
+       },
+       "storeDisplayClassification": "OTHER"
+      }
+     ],
+     "pageInfo": {
+      "__typename": "PageInfo",
+      "totalCount": 1
+     }
+    }
+   }
+  }
  }
 ]

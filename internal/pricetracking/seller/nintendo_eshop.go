@@ -34,6 +34,7 @@ const (
 	nintendoSearchLimit = 25
 
 	nintendoGame   = "7001"
+	nintendoDLC    = "7005"
 	nintendoBundle = "7007"
 )
 
@@ -42,9 +43,13 @@ const (
 	nintendoSwitch2 = "nintendo-switch-2"
 )
 
-// nintendoProductID matches the ID of a game or a bundle. Those of DLC and
-// upgrade packs start with 7005.
-var nintendoProductID = regexp.MustCompile(`^700[17][0-9]{10}$`)
+// nintendoProductID matches the ID of a game, a DLC or a bundle. That of an
+// upgrade pack looks like a DLC's.
+var nintendoProductID = regexp.MustCompile(`^700[157][0-9]{10}$`)
+
+// nintendoUpgrade matches the title of an upgrade pack in Japan, where nothing
+// else tells it from DLC.
+var nintendoUpgrade = regexp.MustCompile(`アップグレード(パス|パック)$`)
 
 // nintendoShop is the eShop of one country.
 type nintendoShop struct {
@@ -75,19 +80,21 @@ var nintendoShops = func() map[string]nintendoShop {
 // no other region to ask.
 var nintendoAreas = []area{{"gb", "de"}, {"us", "ca"}, {"jp", ""}}
 
-// nintendoEntry is a catalogue's entry for a game.
+// nintendoEntry is a catalogue's entry for a game or DLC.
 type nintendoEntry struct {
 	// ids are the products it is sold as.
 	ids       []string
 	title     string
 	platforms []string
+	dlc       bool
 }
 
 // nintendoCatalogue lists products of one area, whose IDs no other area has.
 // Values that are equal are the same catalogue; in the Americas each country
 // has its own.
 type nintendoCatalogue interface {
-	// search returns the entries for games, editions and bundles found by title.
+	// search returns the entries for games, editions, bundles and DLC found
+	// by title.
 	search(ctx context.Context, c *Client, title string) ([]nintendoEntry, error)
 	// byID returns the entries of those of ids it has.
 	byID(ctx context.Context, c *Client, ids []string) ([]nintendoEntry, error)
@@ -224,7 +231,10 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 	keep := func(found []nintendoEntry, shop nintendoShop) {
 		for _, e := range found {
 			for _, id := range e.ids {
-				entries[id], listedBy[id] = e, shop
+				// A game's entry can name the DLC sold for it.
+				if !entries[id].dlc {
+					entries[id], listedBy[id] = e, shop
+				}
 			}
 		}
 	}
@@ -257,7 +267,7 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 		} else if shop, ok := listedBy[id]; ok {
 			p.URL = shop.page(id)
 		}
-		p.Title, p.Platforms = entries[id].title, entries[id].platforms
+		p.Title, p.Platforms, p.DLC = entries[id].title, entries[id].platforms, entries[id].dlc
 		out[id] = p
 	}
 	return out, nil
@@ -266,8 +276,11 @@ func (n *NintendoEShop) lookUp(ctx context.Context, c *Client, ids []string, reg
 // page is the address of a product in the shop.
 func (s nintendoShop) page(id string) string {
 	kind := "titles"
-	if strings.HasPrefix(id, nintendoBundle) {
+	switch {
+	case strings.HasPrefix(id, nintendoBundle):
 		kind = "bundles"
+	case strings.HasPrefix(id, nintendoDLC):
+		kind = "aocs"
 	}
 	return nintendoStoreURL + s.country + "/" + s.language + "/" + kind + "/" + id
 }
@@ -362,12 +375,15 @@ type nintendoEurope struct{}
 // excludes the word after it.
 func (e nintendoEurope) search(ctx context.Context, c *Client, title string) ([]nintendoEntry, error) {
 	title = strings.NewReplacer("{", " ", "}", " ", "!", " ").Replace(title)
-	found, err := e.ask(ctx, c, title, "nsuid_txt:[* TO *]", nintendoSearchLimit)
+	// DLC takes up entries too.
+	found, err := e.ask(ctx, c, title, "nsuid_txt:[* TO *]", 2*nintendoSearchLimit)
 	if err != nil {
 		return nil, err
 	}
-	for i := range found {
-		found[i].ids = nintendoOffered(found[i].ids)
+	for i, entry := range found {
+		if !entry.dlc {
+			found[i].ids = nintendoOffered(entry.ids)
+		}
 	}
 	return found, nil
 }
@@ -390,9 +406,16 @@ func nintendoOffered(ids []string) []string {
 	return nil
 }
 
+// byID asks for more entries than IDs, as one can be in several.
 func (e nintendoEurope) byID(ctx context.Context, c *Client, ids []string) ([]nintendoEntry, error) {
-	return e.ask(ctx, c, "*", "nsuid_txt:("+strings.Join(ids, " OR ")+")", len(ids))
+	return e.ask(ctx, c, "*", "nsuid_txt:("+strings.Join(ids, " OR ")+")", 4*len(ids))
 }
+
+// nintendoEuropeWanted are the entries for Switch games and for their DLC but
+// upgrade packs. A DLC names the consoles it was made for, a game those it can
+// be played on.
+const nintendoEuropeWanted = "(type:GAME AND playable_on_txt:(HAC OR BEE)) OR " +
+	"(type:DLC AND originally_for_t:(HAC OR BEE) AND NOT dlc_type_s:upgrade)"
 
 func (nintendoEurope) ask(ctx context.Context, c *Client, query, filter string, limit int) ([]nintendoEntry, error) {
 	var answer struct {
@@ -401,12 +424,15 @@ func (nintendoEurope) ask(ctx context.Context, c *Client, query, filter string, 
 				Title     string   `json:"title"`
 				IDs       []string `json:"nsuid_txt"`
 				Platforms []string `json:"playable_on_txt"`
+				Type      string   `json:"type"`
+				// MadeFor is "HAC", "BEE" or "BEE,HAC".
+				MadeFor string `json:"originally_for_t"`
 			} `json:"docs"`
 		} `json:"response"`
 	}
 	q := url.Values{
-		"q": {query}, "fq": {"type:GAME", "playable_on_txt:(HAC OR BEE)", filter}, "rows": {strconv.Itoa(limit)},
-		"fl": {"title,nsuid_txt,playable_on_txt"}, "wt": {"json"},
+		"q": {query}, "fq": {nintendoEuropeWanted, filter}, "rows": {strconv.Itoa(limit)},
+		"fl": {"title,nsuid_txt,playable_on_txt,type,originally_for_t"}, "wt": {"json"},
 	}
 	if err := c.getJSON(ctx, nintendoEuropeURL, q, &answer); err != nil {
 		return nil, err
@@ -416,9 +442,13 @@ func (nintendoEurope) ask(ctx context.Context, c *Client, query, filter string, 
 	}
 	var out []nintendoEntry
 	for _, d := range *answer.Response.Docs {
+		dlc, platforms := d.Type == "DLC", d.Platforms
+		if dlc {
+			platforms = strings.Split(d.MadeFor, ",")
+		}
 		out = append(out, nintendoEntry{
-			ids: d.IDs, title: strings.TrimSpace(d.Title),
-			platforms: nintendoPlatforms(slices.Contains(d.Platforms, "HAC"), slices.Contains(d.Platforms, "BEE")),
+			ids: d.IDs, title: strings.TrimSpace(d.Title), dlc: dlc,
+			platforms: nintendoPlatforms(slices.Contains(platforms, "HAC"), slices.Contains(platforms, "BEE")),
 		})
 	}
 	return out, nil
@@ -447,7 +477,8 @@ func (a nintendoAmericas) ask(ctx context.Context, c *Client, q url.Values) ([]n
 			ID       string `json:"nsuid"`
 			Title    string `json:"title"`
 			Platform string `json:"platformCode"`
-			// OnlyDLC is set on DLC, and on a bundle without a game.
+			// OnlyDLC is set on DLC, and on a bundle without a game, but not on an
+			// upgrade pack.
 			OnlyDLC bool `json:"isOnlyDlc"`
 		} `json:"hits"`
 	}
@@ -464,10 +495,11 @@ func (a nintendoAmericas) ask(ctx context.Context, c *Client, q url.Values) ([]n
 	var out []nintendoEntry
 	for _, h := range *answer.Hits {
 		platforms := nintendoPlatforms(h.Platform == "NINTENDO_SWITCH", h.Platform == "NINTENDO_SWITCH_2")
-		if h.OnlyDLC || platforms == nil || !nintendoProductID.MatchString(h.ID) {
+		upgrade := strings.HasPrefix(h.ID, nintendoDLC) && !h.OnlyDLC
+		if upgrade || platforms == nil || !nintendoProductID.MatchString(h.ID) {
 			continue
 		}
-		out = append(out, nintendoEntry{ids: []string{h.ID}, title: strings.TrimSpace(h.Title), platforms: platforms})
+		out = append(out, nintendoEntry{ids: []string{h.ID}, title: strings.TrimSpace(h.Title), platforms: platforms, dlc: h.OnlyDLC})
 	}
 	return out, nil
 }
@@ -483,7 +515,7 @@ func (j nintendoJapan) search(ctx context.Context, c *Client, title string) ([]n
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(found, func(e nintendoEntry) bool { return !strings.HasPrefix(e.ids[0], nintendoGame) }), nil
+	return slices.DeleteFunc(found, func(e nintendoEntry) bool { return strings.HasPrefix(e.ids[0], nintendoBundle) }), nil
 }
 
 func (j nintendoJapan) byID(ctx context.Context, c *Client, ids []string) ([]nintendoEntry, error) {
@@ -509,10 +541,11 @@ func (nintendoJapan) ask(ctx context.Context, c *Client, q url.Values) ([]ninten
 	var out []nintendoEntry
 	for _, i := range *answer.Result.Items {
 		platforms := nintendoPlatforms(i.Platform == "1_HAC", i.Platform == "05_BEE")
-		if platforms == nil || !nintendoProductID.MatchString(i.ID) {
+		title, dlc := strings.TrimSpace(i.Title), strings.HasPrefix(i.ID, nintendoDLC)
+		if platforms == nil || !nintendoProductID.MatchString(i.ID) || (dlc && nintendoUpgrade.MatchString(title)) {
 			continue
 		}
-		out = append(out, nintendoEntry{ids: []string{i.ID}, title: strings.TrimSpace(i.Title), platforms: platforms})
+		out = append(out, nintendoEntry{ids: []string{i.ID}, title: title, platforms: platforms, dlc: dlc})
 	}
 	return out, nil
 }
