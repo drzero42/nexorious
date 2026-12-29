@@ -2,6 +2,31 @@
 
 ## 0.120.0 (2026-12-29)
 
+### Summary
+
+A wishlist is mostly a list of games you are waiting to buy, and until now all Nexorious could do was keep it. The waiting was still up to you: remembering to look, on every store, for every game. Nexorious can now do that for you. Pick a game, say how big a discount is worth hearing about, and it tells you when the game gets there.
+
+It asks the stores themselves rather than a price comparison site, so no one else ends up with the list of games you want. It is also careful about what it follows: when it isn't sure which product is your game, it asks you, and it tells you about a sale once instead of every day.
+
+Two older parts of Nexorious have been rebuilt so they no longer depend on outside tools: backups and the Epic Games Store sync. That leaves less to install and less that can break, but both need some attention when you upgrade, so read the list below first.
+
+* **[Price tracking](https://nexorious.org/user/price-tracking/)** follows wishlisted games and DLC on Steam, GOG, the Microsoft Store, the Nintendo eShop, the PlayStation Store, the Epic Games Store and itch.io. Open a wishlisted game and choose **Track prices**, or use **Track all** on the Wishlist page.
+* **The Wishlist page** shows the best price of each tracked game, and can show only the games that are on target.
+* **[Custom covers](https://nexorious.org/user/library/#custom-covers):** use your own image when IGDB has no cover for a game, or a poor one. Only you see it. nexctl and AI agents can set one too.
+* **Backups** can be restored into any PostgreSQL version Nexorious runs on, whichever version they were taken on.
+* **Smaller fixes** to the menu, the Add Game search and the list of a job's items.
+
+### Upgrading
+
+* **Everyone who syncs the Epic Games Store has to connect it again, once.** Until they do, their Epic sync fails.
+* **Helm:** remove `nexorious.legendaryWorkDir` from your values if you set it, or the upgrade is refused. Other installs can drop `LEGENDARY_WORK_DIR`, which is now ignored.
+* **NixOS:** remove `services.nexorious.database.clientPackage` and any `postgresqlClient` override of the package, or the configuration no longer evaluates.
+* **Going back to the previous release works differently.** Stop the server and [restore the pre-migration backup](https://nexorious.org/admin/upgrading/#going-back-to-the-previous-release) with `nexorious restore` from *this* release, and only then start the old one. Epic has to be connected again after that too.
+* **Older releases can't restore backups made by this one.** Backups you already have still work here.
+* **PostgreSQL client tools are no longer needed,** and `PG_CLIENT_PATH` is ignored. Nexorious still runs on PostgreSQL 15 and newer, and the container image can now back up 15 and 16 as well.
+* **Keep your own tables out of the `public` schema.** Backups leave them out, and a restore is refused while they are there.
+* **Price tracking can be turned off** for the whole server in the [admin section](https://nexorious.org/admin/admin-section/#price-tracking). Humble Bundle is off until you turn it on there; read why first.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
