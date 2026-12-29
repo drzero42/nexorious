@@ -2,9 +2,10 @@
 // prices. All lists them; each is one implementation of Seller.
 //
 // Prices come only from the seller itself, never from an aggregator, and a
-// request says it is Nexorious (ADR 0023). A Seller makes every request
-// through the Client it is given, which identifies the server and waits for
-// the Seller's rate limit.
+// request says it is Nexorious wherever the seller answers one that does (ADR
+// 0023). A Seller makes every request through the Client it is given, which
+// says so and waits for the Seller's rate limit. The Epic Games Store's go
+// through go-epicgames, which names Epic's launcher instead.
 //
 // A Seller only reports what it sells: internal/pricetracking computes
 // discounts, decides whether a Price target is met, and stores everything.
@@ -35,8 +36,8 @@ type Facts struct {
 	Rate      Rate
 }
 
-// pcPlatforms is what every product of Steam and GOG counts for, whatever
-// systems its store page names: a Windows game also runs on Linux through
+// pcPlatforms is what every product of Steam, GOG and the Epic Games Store
+// counts for, whatever systems its store page names: a Windows game also runs on Linux through
 // Proton (#2189).
 var pcPlatforms = []string{"pc-windows", "mac", "pc-linux"}
 
@@ -119,5 +120,5 @@ func elsewhere(areas []area, region string) []string {
 
 // All returns every registered Seller, in the order they are shown.
 func All() []Seller {
-	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore()}
+	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore(), NewEpicGamesStore()}
 }

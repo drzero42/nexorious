@@ -1,6 +1,7 @@
 package seller
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,7 +38,7 @@ type statusError struct {
 func (e *statusError) Error() string { return fmt.Sprintf("%s answered HTTP %d", e.host, e.status) }
 
 // Client makes a Seller's requests: it waits for the Seller's rate limit and
-// identifies the server honestly.
+// says they are Nexorious's, except those a library writes (libraryHTTP).
 type Client struct {
 	http    *http.Client
 	limiter ratelimit.Limiter
@@ -52,6 +53,52 @@ func NewClient(rate Rate, limiter ratelimit.Limiter, transport http.RoundTripper
 		limiter: limiter,
 		prefix:  rate.PathPrefix,
 	}
+}
+
+// libraryHTTP returns an HTTP client for a library that writes a seller's
+// requests itself, its User-Agent included. Its requests wait for the rate limit
+// as the Client's own do, and an answer is as limited in time and size.
+func (c *Client) libraryHTTP() *http.Client {
+	return &http.Client{Transport: limitedTransport{c}}
+}
+
+// limitedTransport makes the requests of libraryHTTP.
+type limitedTransport struct{ c *Client }
+
+// RoundTrip waits for the rate limit before the time for the request starts, and
+// reads the whole answer within it.
+func (l limitedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if err := l.c.wait(req.Context(), req.URL.Path); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(req.Context(), requestTimeout)
+	defer cancel()
+	transport := l.c.http.Transport
+	if transport == nil {
+		transport = http.DefaultTransport
+	}
+	resp, err := transport.RoundTrip(req.WithContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponse))
+	if err != nil {
+		return nil, fmt.Errorf("read the answer of %s: %w", req.URL.Host, err)
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	return resp, nil
+}
+
+// wait waits for the rate limit when it covers path.
+func (c *Client) wait(ctx context.Context, path string) error {
+	if !strings.HasPrefix(path, c.prefix) {
+		return nil
+	}
+	if err := c.limiter.Wait(ctx); err != nil {
+		return fmt.Errorf("wait for the rate limit: %w", err)
+	}
+	return nil
 }
 
 // getJSON decodes the JSON answer to a GET of base with query into out. A 404
@@ -73,10 +120,8 @@ func (c *Client) getJSONWith(ctx context.Context, header http.Header, base strin
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/json")
-	if strings.HasPrefix(req.URL.Path, c.prefix) {
-		if err := c.limiter.Wait(ctx); err != nil {
-			return fmt.Errorf("wait for the rate limit: %w", err)
-		}
+	if err := c.wait(ctx, req.URL.Path); err != nil {
+		return err
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {

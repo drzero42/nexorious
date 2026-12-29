@@ -4,7 +4,7 @@ Price tracking (#2007) needs the current price of games a user wants to buy. Agg
 
 We decided that a price comes only from the seller of the product, asked by the user's own server. An aggregator is never queried or scraped: its prices are its business, while a seller wants its prices seen. Asking the seller also keeps the list of games a user wants on their server; each Seller learns only which of its own products are looked up, and from which IP address.
 
-A request says it is Nexorious and never poses as a browser. A seller that answers a server with a bot check is not worked around: until it offers another route, it is not a Seller. Each Seller has one rate limit shared by every user on the server, its published one where there is one.
+A request says it is Nexorious wherever the seller answers one that does. Where a seller's API answers only its own client, the request names that client. It never poses as a browser. A seller that answers a server with a bot check is not worked around: until it offers another route, it is not a Seller. Each Seller has one rate limit shared by every user on the server, its published one where there is one.
 
 ## robots.txt
 
@@ -22,6 +22,10 @@ Sony's website terms forbid automated access to its site and services. The PlayS
 
 That API answers only to request IDs on Sony's allowlist. Those of the three requests we make are built into Nexorious. When Sony retires one, the PlayStation Store isn't answering until Nexorious is updated; its products are never taken to be Gone.
 
+## The Epic Games Store's launcher
+
+The service behind the Epic Games Store answers its own launcher; a request that says it is Nexorious gets a bot check. That service is another route than the store's website, whose bot check we don't pass or answer. The Epic Games Store Seller asks through [`go-epicgames`](https://github.com/drzero42/go-epicgames), which names the launcher, as library sync does (ADR 0025). It uses no sign-in, and looks up only products a user tracks or searched for. When Epic stops answering it, the Epic Games Store isn't answering until Nexorious is updated; its products are never taken to be Gone.
+
 ## Considered options
 
 - **IsThereAnyDeal's API.** One integration would cover most PC stores. Rejected: it would hand one company every user's wishlist and make price tracking depend on its terms.
@@ -38,3 +42,6 @@ That API answers only to request IDs on Sony's allowlist. Those of the three req
 - The PlayStation Store has prices only for a concept, a game with all its editions, so a product ID there carries its concept. A search names no concepts, so it looks up only the best matches with the words of the search in their title.
 - The PlayStation Store's API still quotes prices for Russia, where Sony has stopped selling. It is treated as a country without a store.
 - A PlayStation Store product is taken to be Gone when it is for sale neither in the user's Deal region nor in one country of each area known to have products of its own. One sold only in a few other countries looks Gone too.
+- IGDB has an Epic offer's ID without its namespace, and a lookup needs both. An Epic Games Store product ID is the two together, and products are found by title only.
+- Epic keeps a withdrawn game's offer, sometimes only with a sale date far in the future, as it does for a game whose launch slipped. Both show as not yet released, without the price Epic quotes, since nobody can buy at it.
+- Epic files packs of in-game items under the same category as DLC, so those are found too.

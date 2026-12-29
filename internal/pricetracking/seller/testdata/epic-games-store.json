@@ -1,0 +1,6664 @@
+[
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $keywords: String, $category: String, $count: Int) { Catalog { searchStore(country: $country, keywords: $keywords, category: $category, count: $count) { elements { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } paging { start count total } } } }\",\"variables\":{\"category\":\"addons/durable|games/edition|bundles/games\",\"count\":40,\"country\":\"DK\",\"keywords\":\"Borderlands 3\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "searchStore": {
+      "elements": [
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3"
+         }
+        ],
+        "effectiveDate": "2019-09-12T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "dd845909e1504c048c14499eab60ec62",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "c204662afac64acd8a2117590be477da",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 40410,
+          "discountPrice": 4490,
+          "originalPrice": 44900
+         }
+        },
+        "productSlug": "borderlands-3",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3",
+        "url": null,
+        "urlSlug": "borderlands-3-standard-edition"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2020-11-09T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "ed52fde47c0e4b198cbf388c8a1807b3",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--designers-cut",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3815,
+          "discountPrice": 7085,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2020-11-09T13:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Designer's Cut",
+        "url": null,
+        "urlSlug": "borderlands-3--designers-cut"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable/seasonpass"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2019-09-11T12:00:00.000Z",
+        "expiryDate": null,
+        "id": "c3913a91e07b43cfbbbcfd8244c86dcc",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--season-pass",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 25830,
+          "discountPrice": 11070,
+          "originalPrice": 36900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:05:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Season Pass",
+        "url": null,
+        "urlSlug": "borderlands-3--season-pass"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-04-08T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "3e4d16ea778c4a9f89cba96e4b91dc56",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--directors-cut",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3815,
+          "discountPrice": 7085,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:03:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Director's Cut",
+        "url": null,
+        "urlSlug": "borderlands-3--directors-cut"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/moxxis-heist-of-the-handsome-jackpot"
+         }
+        ],
+        "effectiveDate": "2019-12-19T16:00:00.000Z",
+        "expiryDate": null,
+        "id": "dca6900140a24c34be67f6c2cfc216ba",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--moxxis-heist-of-the-handsome-jackpot",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3597,
+          "discountPrice": 7303,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": "borderlands-3/moxxis-heist-of-the-handsome-jackpot",
+        "releaseDate": "2019-12-19T11:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Moxxi's Heist of the Handsome Jackpot",
+        "url": null,
+        "urlSlug": "borderlands-3--moxxis-heist-of-the-handsome-jackpot"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable/seasonpass"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-10-25T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "03eba3730db246859c79a756ac8a06be",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e4dcfb440be94028971f7f6d2f934e79",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "60a074474a8a4a168ca015cf87fadb3d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         },
+         {
+          "id": "edf571463872475481ee76ba55ee84bb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a3aaf17e54f44e089973d774c382b699",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1ac1731af6c343079815fd18f00e58a2",
+          "namespace": "catnip"
+         },
+         {
+          "id": "66a6515a52804975b22ccf226d83667d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--season-pass-bundle",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 34103,
+          "discountPrice": 16797,
+          "originalPrice": 50900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-10-25T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Season Pass Bundle",
+        "url": null,
+        "urlSlug": "borderlands-3--season-pass-bundle"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable/seasonpass"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2020-11-09T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "ae92e152c0334e36b7363f2cdcea63ba",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e4dcfb440be94028971f7f6d2f934e79",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         },
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "60a074474a8a4a168ca015cf87fadb3d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         },
+         {
+          "id": "edf571463872475481ee76ba55ee84bb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1ac1731af6c343079815fd18f00e58a2",
+          "namespace": "catnip"
+         },
+         {
+          "id": "66a6515a52804975b22ccf226d83667d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--season-pass-2",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 8760,
+          "discountPrice": 13140,
+          "originalPrice": 21900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:10:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Season Pass 2",
+        "url": null,
+        "urlSlug": "borderlands-3--season-pass-2"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/guns-love-and-tentacles"
+         }
+        ],
+        "effectiveDate": "2020-03-26T15:00:00.000Z",
+        "expiryDate": null,
+        "id": "753f764696184cef9370fa75d43f026d",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--guns-love-and-tentacles",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3597,
+          "discountPrice": 7303,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": "borderlands-3/guns-love-and-tentacles",
+        "releaseDate": "2020-03-26T16:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Guns, Love, and Tentacles The Marriage of Wainwright \u0026 Hammerlock",
+        "url": null,
+        "urlSlug": "borderlands-3--guns-love-and-tentacles"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2020-09-10T16:00:00.000Z",
+        "expiryDate": null,
+        "id": "a6d2cc9eb3ca4f1bb41ce49d67131f1f",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--psycho-krieg-and-the-fantastic-fustercluck",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3597,
+          "discountPrice": 7303,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2020-09-10T16:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Psycho Krieg and the Fantastic Fustercluck",
+        "url": null,
+        "urlSlug": "borderlands-3--psycho-krieg-and-the-fantastic--fustercluck"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-04-08T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "3bce973725754df49d7a6abbc8a8a947",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--multiverse-disciples-of-the-vault-fl2k-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7400,
+          "originalPrice": 7400
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Multiverse Disciples of the Vault FL4K Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--multiverse-disciples-of-the-vault-fl2k-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "[]"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/bounty-of-blood"
+         }
+        ],
+        "effectiveDate": "2020-06-25T15:00:00.000Z",
+        "expiryDate": null,
+        "id": "6c5da3de74684641bcf5f360f006be4d",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--bounty-of-blood",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3597,
+          "discountPrice": 7303,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": "borderlands-3/bounty-of-blood",
+        "releaseDate": "2020-06-25T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Bounty of Blood",
+        "url": null,
+        "urlSlug": "borderlands-3--bounty-of-blood"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-04-08T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "3714f313f3ec421aa0cb8fb4c0589e71",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--multiverse-disciples-of-the-vault-moze-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7400,
+          "originalPrice": 7400
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Multiverse Disciples of the Vault Moze Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--multiverse-disciples-of-the-vault-moze-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-04-08T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "c2efef5a66b54082ba2b9b8cbef6ad99",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--multiverse-disciples-of-the-vault-zane-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7400,
+          "originalPrice": 7400
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Multiverse Disciples of the Vault Zane Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--multiverse-disciples-of-the-vault-zane-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/neon-cosmetic-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "7fff0ce99ec541a4b9c00fc02fbe131e",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--neon-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/neon-cosmetic-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Neon Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--neon-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/gold-weapon-skins-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "c8966e86e2e24a6b839e58aecfc584a1",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "cd4cceaa96da49bb81aeedfb110f49c5",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--gold-weapon-skins-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/gold-weapon-skins-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Gold Weapon Skins Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--gold-weapon-skins-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/gearbox-cosmetic-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T14:00:00.000Z",
+        "expiryDate": null,
+        "id": "9499a89828be40deb2ad4a77db49d294",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "552f87ec7f474410a213c521ff9d3140",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--gearbox-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/gearbox-cosmetic-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Gearbox Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--gearbox-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "com.epicgames.app.whitelist",
+          "value": "SA"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-10-25T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "7fc3be734f1c4288b3aa3e887dbea50b",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e4dcfb440be94028971f7f6d2f934e79",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "60a074474a8a4a168ca015cf87fadb3d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "edf571463872475481ee76ba55ee84bb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a3aaf17e54f44e089973d774c382b699",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1ac1731af6c343079815fd18f00e58a2",
+          "namespace": "catnip"
+         },
+         {
+          "id": "66a6515a52804975b22ccf226d83667d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--season-pass-bundle-1",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 34103,
+          "discountPrice": 16797,
+          "originalPrice": 50900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-10-25T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Season Pass Bundle",
+        "url": null,
+        "urlSlug": "borderlands-3--season-pass-bundle-1"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2020-11-09T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "06b549e01c0a4b389aa18bbed6f107f8",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--multiverse-final-form-amara-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7400,
+          "originalPrice": 7400
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2020-11-09T13:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Multiverse Final Form Amara Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--multiverse-final-form-amara-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/toy-box-weapons-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T14:00:00.000Z",
+        "expiryDate": null,
+        "id": "b2d0c0bef1cc4cc0b2a606c529d304a2",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "c8ccbe393545484cae756a6aad7e7e99",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--toy-box-weapons-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/toy-box-weapons-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Toy Box Weapons Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--toy-box-weapons-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/retro-cosmetic-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "af733612e48943a283e0e1e1906f8baa",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "29da568810454587930011b042eb4ebb",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--retro-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/retro-cosmetic-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Retro Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--retro-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/ultimate-edition"
+         }
+        ],
+        "effectiveDate": "2020-11-09T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "0542c7901aaf4841b75f0446af309feb",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e4dcfb440be94028971f7f6d2f934e79",
+          "namespace": "catnip"
+         },
+         {
+          "id": "cd4cceaa96da49bb81aeedfb110f49c5",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c8ccbe393545484cae756a6aad7e7e99",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "14c3b4ea8a8d43a796038619c4e944c3",
+          "namespace": "catnip"
+         },
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         },
+         {
+          "id": "edf571463872475481ee76ba55ee84bb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3bf444ec239e4f23bbbb3dff5f769085",
+          "namespace": "catnip"
+         },
+         {
+          "id": "60a074474a8a4a168ca015cf87fadb3d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1ac1731af6c343079815fd18f00e58a2",
+          "namespace": "catnip"
+         },
+         {
+          "id": "66a6515a52804975b22ccf226d83667d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "552f87ec7f474410a213c521ff9d3140",
+          "namespace": "catnip"
+         },
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+          "namespace": "catnip"
+         },
+         {
+          "id": "23a8fd6e336c4502bc8549ba1210caa0",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a026ef5770364885802458f697af698c",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         },
+         {
+          "id": "29da568810454587930011b042eb4ebb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c204662afac64acd8a2117590be477da",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1740410901da40578aa96d5e856bc1c6",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--ultimate-edition",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "EDITION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 59920,
+          "discountPrice": 14980,
+          "originalPrice": 74900
+         }
+        },
+        "productSlug": "borderlands-3/ultimate-edition",
+        "releaseDate": "2020-11-09T13:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Ultimate Edition",
+        "url": null,
+        "urlSlug": "borderlands-3-ultimate-edition"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/super-deluxe-edition"
+         }
+        ],
+        "effectiveDate": "2019-09-12T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "74979939bb5a48979b05efa83310c69f",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "23a8fd6e336c4502bc8549ba1210caa0",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a026ef5770364885802458f697af698c",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         },
+         {
+          "id": "29da568810454587930011b042eb4ebb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c8ccbe393545484cae756a6aad7e7e99",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c204662afac64acd8a2117590be477da",
+          "namespace": "catnip"
+         },
+         {
+          "id": "14c3b4ea8a8d43a796038619c4e944c3",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1740410901da40578aa96d5e856bc1c6",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+          "namespace": "catnip"
+         },
+         {
+          "id": "552f87ec7f474410a213c521ff9d3140",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--super-deluxe-edition",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "EDITION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 50065,
+          "discountPrice": 8835,
+          "originalPrice": 58900
+         }
+        },
+        "productSlug": "borderlands-3/super-deluxe-edition",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Super Deluxe Edition",
+        "url": null,
+        "urlSlug": "borderlands-3-super-deluxe-edition-01"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "com.epicgames.app.whitelist",
+          "value": "SA"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3"
+         }
+        ],
+        "effectiveDate": "2019-12-20T13:23:00.000Z",
+        "expiryDate": null,
+        "id": "54dee778e7274fd1a512fd2c0cd8ca5f",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "23a8fd6e336c4502bc8549ba1210caa0",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a026ef5770364885802458f697af698c",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c204662afac64acd8a2117590be477da",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "14c3b4ea8a8d43a796038619c4e944c3",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1740410901da40578aa96d5e856bc1c6",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+          "namespace": "catnip"
+         },
+         {
+          "id": "552f87ec7f474410a213c521ff9d3140",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [],
+        "offerType": "EDITION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 50065,
+          "discountPrice": 8835,
+          "originalPrice": 58900
+         }
+        },
+        "productSlug": "borderlands-3",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Super Deluxe Edition",
+        "url": null,
+        "urlSlug": "borderlands-3-super-deluxe-edition-02"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "CU,IR,SY,VE"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-2"
+         }
+        ],
+        "effectiveDate": "2099-01-01T00:00:00.000Z",
+        "expiryDate": null,
+        "id": "529b04a9c9094cc4b87e9149c4726fc0",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "aeee0bdf01f44f9ba56751358f00850a",
+          "namespace": "f4a7772a4da24870a3ea6dfb8aeac662"
+         }
+        ],
+        "namespace": "f4a7772a4da24870a3ea6dfb8aeac662",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-2",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 0,
+          "originalPrice": 0
+         }
+        },
+        "productSlug": "borderlands-2",
+        "releaseDate": "2099-01-01T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 2",
+        "url": null,
+        "urlSlug": "borderlands-2"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "isManuallySetRefundableType",
+          "value": "true"
+         },
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "isPromotionalContentUsed",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetPCReleaseDate",
+          "value": "false"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2026-06-25T16:00:03.000Z",
+        "expiryDate": null,
+        "id": "aca004ec5239467a8d5dfa1d92b20de6",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "6e69a16f9e8249299474ab9a13066848",
+          "namespace": "4e00072a641f4d839f220614dccd1c0a"
+         }
+        ],
+        "namespace": "4e00072a641f4d839f220614dccd1c0a",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-4-borderlands-4-bounty-pack-3-part-1-f9cbe0",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 1335,
+          "discountPrice": 3115,
+          "originalPrice": 4450
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2026-06-25T16:00:03.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands®4 - Bounty Pack 3: A Zane to Kill For",
+        "url": null,
+        "urlSlug": "borderlands-4-bounty-pack-3-part-1"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "isManuallySetRefundableType",
+          "value": "true"
+         },
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "isPromotionalContentUsed",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetPCReleaseDate",
+          "value": "false"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2026-06-25T16:00:03.000Z",
+        "expiryDate": null,
+        "id": "9519463205a140d0b12c2c7d8d982519",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "4ea164d77fcf4249a55a2630e370cad7",
+          "namespace": "4e00072a641f4d839f220614dccd1c0a"
+         }
+        ],
+        "namespace": "4e00072a641f4d839f220614dccd1c0a",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-4-borderlands-4-bounty-pack-3-part-2-47efd8",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 1335,
+          "discountPrice": 3115,
+          "originalPrice": 4450
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2026-06-25T16:00:03.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands®4 - Bounty Pack 3: Vault Card 3",
+        "url": null,
+        "urlSlug": "borderlands-4-bounty-pack-3-part-2"
+       }
+      ],
+      "paging": {
+       "count": 40,
+       "start": 0,
+       "total": 26
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $keywords: String, $category: String, $count: Int) { Catalog { searchStore(country: $country, keywords: $keywords, category: $category, count: $count) { elements { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } paging { start count total } } } }\",\"variables\":{\"category\":\"addons/durable|games/edition|bundles/games\",\"count\":40,\"country\":\"DK\",\"keywords\":\"Disco Elysium\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "searchStore": {
+      "elements": [
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "KR"
+         },
+         {
+          "key": "publisherName",
+          "value": "ZA/UM"
+         },
+         {
+          "key": "developerName",
+          "value": "ZA/UM"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "disco-elysium"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2020-06-06T18:00:00.000Z",
+        "expiryDate": null,
+        "id": "1112adb4b6af47238cbc563ae2b1c6ab",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "28f54f5e720a4c8ab67c4e4a0bbc1cd4",
+          "namespace": "ff52981b1d9947978153c7a7f8bc6d90"
+         }
+        ],
+        "namespace": "ff52981b1d9947978153c7a7f8bc6d90",
+        "offerMappings": [
+         {
+          "pageSlug": "disco-elysium",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 14175,
+          "discountPrice": 4725,
+          "originalPrice": 18900
+         }
+        },
+        "productSlug": "disco-elysium",
+        "releaseDate": "2020-06-06T18:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Disco Elysium - The Final Cut",
+        "url": null,
+        "urlSlug": "lynxgeneralaudience"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "publisherName",
+          "value": "ZA/UM"
+         },
+         {
+          "key": "developerName",
+          "value": "ZA/UM"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "disco-elysium--bundle"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2023-05-03T15:00:00.000Z",
+        "expiryDate": null,
+        "id": "82a3fd7976b74a498ae92719c9a10a76",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "1e1fca6cd1894eb6acb0f3fe54ef5649",
+          "namespace": "ff52981b1d9947978153c7a7f8bc6d90"
+         }
+        ],
+        "namespace": "ff52981b1d9947978153c7a7f8bc6d90",
+        "offerMappings": [
+         {
+          "pageSlug": "disco-elysium--bundle",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "EDITION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 28425,
+          "discountPrice": 9475,
+          "originalPrice": 37900
+         }
+        },
+        "productSlug": "disco-elysium--bundle",
+        "releaseDate": "2023-05-03T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Disco Elysium - The Final Cut Bundle",
+        "url": null,
+        "urlSlug": "disco-elysium--bundle"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable/seasonpass"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "publisherName",
+          "value": "ZA/UM"
+         },
+         {
+          "key": "developerName",
+          "value": "ZA/UM"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2023-05-03T15:00:00.000Z",
+        "expiryDate": null,
+        "id": "98d91ae4b97a44d7adb1ad4a8feddfa7",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "fe8eb14234924c34bbd2e74f0ed4c306",
+          "namespace": "ff52981b1d9947978153c7a7f8bc6d90"
+         }
+        ],
+        "namespace": "ff52981b1d9947978153c7a7f8bc6d90",
+        "offerMappings": [
+         {
+          "pageSlug": "disco-elysium--soundtrack-and-artbook",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 9675,
+          "discountPrice": 3225,
+          "originalPrice": 12900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2023-05-03T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Disco Elysium - Soundtrack + Artbook",
+        "url": null,
+        "urlSlug": "disco-elysium--soundtrack-and-artbook"
+       }
+      ],
+      "paging": {
+       "count": 40,
+       "start": 0,
+       "total": 3
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $keywords: String, $category: String, $count: Int) { Catalog { searchStore(country: $country, keywords: $keywords, category: $category, count: $count) { elements { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } paging { start count total } } } }\",\"variables\":{\"category\":\"addons/durable|games/edition|bundles/games\",\"count\":40,\"country\":\"DK\",\"keywords\":\"Dying Light Franchise Bundle\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "searchStore": {
+      "elements": [
+       {
+        "categories": [
+         {
+          "path": "bundles"
+         },
+         {
+          "path": "bundles/games"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "isNewLegacyBundleOffer",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "dying-light-franchise-bundle"
+         }
+        ],
+        "effectiveDate": "2026-09-14T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "447f9746758940448c8ee120a5f157f5",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e6f610d41b3b4bb2913b1eb6afde0dfb",
+          "namespace": "2c42520d342a46d7a6e0cfa77b4715de"
+         },
+         {
+          "id": "8347d9b12c2e48778b7b364cab4133bb",
+          "namespace": "7a493f5f9fcf42728c1516e4eb9d4fff"
+         },
+         {
+          "id": "11789595397d4179a0c6c6a7be2cd688",
+          "namespace": "024e99e2bdbe49a6bd291d6789239561"
+         },
+         {
+          "id": "8e24d624302c46ef9bb6e13e676bcdd0",
+          "namespace": "87b7846d2eba4bc49eead0854323aba8"
+         }
+        ],
+        "namespace": "7a493f5f9fcf42728c1516e4eb9d4fff",
+        "offerMappings": [
+         {
+          "pageSlug": "dying-light-franchise-bundle",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BUNDLE",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 96800,
+          "originalPrice": 96800
+         }
+        },
+        "productSlug": "dying-light-franchise-bundle",
+        "releaseDate": "2026-09-14T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Dying Light Franchise Bundle",
+        "url": null,
+        "urlSlug": "dying-light-franchise-bundle"
+       }
+      ],
+      "paging": {
+       "count": 40,
+       "start": 0,
+       "total": 1
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $keywords: String, $category: String, $count: Int) { Catalog { searchStore(country: $country, keywords: $keywords, category: $category, count: $count) { elements { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } paging { start count total } } } }\",\"variables\":{\"category\":\"addons/durable|games/edition|bundles/games\",\"count\":40,\"country\":\"DK\",\"keywords\":\"Fortnite\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "searchStore": {
+      "elements": [
+       {
+        "categories": [
+         {
+          "path": "attention/in-app-purchases"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "attention"
+         },
+         {
+          "path": "attention/in-app-purchases/supported"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "iosCatalogItemId",
+          "value": "909dd1fd19bf41f99b23edf2ce461927"
+         },
+         {
+          "key": "androidCatalogItemId",
+          "value": "4fe75bbc5a674f4f9b356b5c90567da5"
+         },
+         {
+          "key": "developerName",
+          "value": "Epic Games"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "fortnite"
+         }
+        ],
+        "effectiveDate": "2017-09-20T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "09176f4ff7564bbbb499bbe20bd6348f",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "48ff3f41680e403bb2717737f68731c5",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "OTHERS",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 0,
+          "originalPrice": 0
+         }
+        },
+        "productSlug": "fortnite",
+        "releaseDate": "2017-07-21T09:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Fortnite",
+        "url": null,
+        "urlSlug": "fortnite-free-audience"
+       },
+       {
+        "categories": [
+         {
+          "path": "subscription/level"
+         },
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "subscription"
+         },
+         {
+          "path": "subscription/level/main"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2025-05-08T14:00:00.000Z",
+        "expiryDate": null,
+        "id": "9ec21a8d4f744f8b938fbf79d02d40b9",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "c6cb1a1d11f54fab8e17301f66bc27a4",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--crew",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "SUBSCRIPTION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7300,
+          "originalPrice": 7300
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2020-12-01T05:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Fortnite Crew",
+        "url": null,
+        "urlSlug": "fortnite--crew"
+       },
+       {
+        "categories": [
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "isPromotionalContentUsed",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetPCReleaseDate",
+          "value": "false"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2099-01-01T00:00:00.000Z",
+        "expiryDate": null,
+        "id": "918250a96d3d4f48921e9d43b111c210",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "935841d3c3c24244992c0c89f15c6dc9",
+          "namespace": "093450f47c8448d3818974dd5e56bec0"
+         }
+        ],
+        "namespace": "093450f47c8448d3818974dd5e56bec0",
+        "offerMappings": [
+         {
+          "pageSlug": "ai-copilot-for-fortnite-a9f5e9",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3100,
+          "originalPrice": 3100
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2099-01-01T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "AI Copilot™ for Fortnite®",
+        "url": null,
+        "urlSlug": "e45696b86205429397f7bd1ce614594f"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "testing"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2026-12-08T00:00:00.000Z",
+        "expiryDate": "2027-06-01T00:00:00.000Z",
+        "id": "eb3be953b32744d2acb91e5a223bf0af",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "2c9698920ece41ecaa9027a643131663",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--chill-vibez-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": null,
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 5000,
+          "originalPrice": 5000
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2023-12-21T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Chill Vibez Pack",
+        "url": null,
+        "urlSlug": "fortnite--chill-vibez-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "testing"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2026-12-02T00:00:00.000Z",
+        "expiryDate": "2027-12-02T00:00:00.000Z",
+        "id": "5c47a6157ab849d99db457eaeb80aa4e",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "af7ae43b01db4ff09f4b50b2ceb43aaa",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--storm-wild-raven-starter-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 2700,
+          "originalPrice": 2700
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2024-12-13T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Storm-Wild Raven Starter Pack",
+        "url": null,
+        "urlSlug": "fortnite--storm-wild-raven-starter-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "testing"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2026-11-17T00:00:00.000Z",
+        "expiryDate": "2027-01-07T00:00:00.000Z",
+        "id": "493dd27f9efa42aa89a25c1400c02a29",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "971dba3233f54a80956bfafcdc295b07",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--frozen-legends-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 5600,
+          "discountPrice": 5600,
+          "originalPrice": 11200
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2022-11-16T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Frozen Legends Pack",
+        "url": null,
+        "urlSlug": "fortnite--frozen-legends-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "testing"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2026-11-17T00:00:00.000Z",
+        "expiryDate": "2027-01-07T00:00:00.000Z",
+        "id": "b1258b4806274d459fc31f6ea7f9a4d8",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "3ff07dcf1e794029b704238d9975b254",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--golden-tactical-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 5600,
+          "discountPrice": 5600,
+          "originalPrice": 11200
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2025-03-19T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Golden Tactical Pack",
+        "url": null,
+        "urlSlug": "fortnite--golden-tactical-pack"
+       }
+      ],
+      "paging": {
+       "count": 40,
+       "start": 0,
+       "total": 7
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $keywords: String, $category: String, $count: Int) { Catalog { searchStore(country: $country, keywords: $keywords, category: $category, count: $count) { elements { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } paging { start count total } } } }\",\"variables\":{\"category\":\"addons/durable|games/edition|bundles/games\",\"count\":40,\"country\":\"DK\",\"keywords\":\"Hades II\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "searchStore": {
+      "elements": [
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "isPromotionalContentUsed",
+          "value": "false"
+         },
+         {
+          "key": "publisherName",
+          "value": "Supergiant Games"
+         },
+         {
+          "key": "isManuallySetPCReleaseDate",
+          "value": "false"
+         },
+         {
+          "key": "developerName",
+          "value": "Supergiant Games"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "hades-ii"
+         }
+        ],
+        "effectiveDate": "2024-05-06T16:30:00.000Z",
+        "expiryDate": null,
+        "id": "adbc94588a184ce3a6122a19aae940ae",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "d313e9f5a46b4efe83a082f37eaf091c",
+          "namespace": "36a21c249987423a93f8442cc40a0e33"
+         }
+        ],
+        "namespace": "36a21c249987423a93f8442cc40a0e33",
+        "offerMappings": [
+         {
+          "pageSlug": "hades-ii",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 5670,
+          "discountPrice": 13230,
+          "originalPrice": 18900
+         }
+        },
+        "productSlug": "hades-ii",
+        "releaseDate": "2024-05-06T16:30:00.000Z",
+        "status": "ACTIVE",
+        "title": "Hades II",
+        "url": null,
+        "urlSlug": "hades-ii"
+       }
+      ],
+      "paging": {
+       "count": 40,
+       "start": 0,
+       "total": 1
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $keywords: String, $category: String, $count: Int) { Catalog { searchStore(country: $country, keywords: $keywords, category: $category, count: $count) { elements { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } paging { start count total } } } }\",\"variables\":{\"category\":\"games/edition|bundles/games|addons/durable\",\"count\":40,\"country\":\"DK\",\"keywords\":\"Borderlands 3\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "searchStore": {
+      "elements": [
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3"
+         }
+        ],
+        "effectiveDate": "2019-09-12T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "dd845909e1504c048c14499eab60ec62",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "c204662afac64acd8a2117590be477da",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 40410,
+          "discountPrice": 4490,
+          "originalPrice": 44900
+         }
+        },
+        "productSlug": "borderlands-3",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3",
+        "url": null,
+        "urlSlug": "borderlands-3-standard-edition"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2020-11-09T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "ed52fde47c0e4b198cbf388c8a1807b3",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--designers-cut",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3815,
+          "discountPrice": 7085,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2020-11-09T13:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Designer's Cut",
+        "url": null,
+        "urlSlug": "borderlands-3--designers-cut"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable/seasonpass"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2019-09-11T12:00:00.000Z",
+        "expiryDate": null,
+        "id": "c3913a91e07b43cfbbbcfd8244c86dcc",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--season-pass",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 25830,
+          "discountPrice": 11070,
+          "originalPrice": 36900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:05:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Season Pass",
+        "url": null,
+        "urlSlug": "borderlands-3--season-pass"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-04-08T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "3e4d16ea778c4a9f89cba96e4b91dc56",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--directors-cut",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3815,
+          "discountPrice": 7085,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:03:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Director's Cut",
+        "url": null,
+        "urlSlug": "borderlands-3--directors-cut"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/moxxis-heist-of-the-handsome-jackpot"
+         }
+        ],
+        "effectiveDate": "2019-12-19T16:00:00.000Z",
+        "expiryDate": null,
+        "id": "dca6900140a24c34be67f6c2cfc216ba",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--moxxis-heist-of-the-handsome-jackpot",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3597,
+          "discountPrice": 7303,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": "borderlands-3/moxxis-heist-of-the-handsome-jackpot",
+        "releaseDate": "2019-12-19T11:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Moxxi's Heist of the Handsome Jackpot",
+        "url": null,
+        "urlSlug": "borderlands-3--moxxis-heist-of-the-handsome-jackpot"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable/seasonpass"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-10-25T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "03eba3730db246859c79a756ac8a06be",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e4dcfb440be94028971f7f6d2f934e79",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "60a074474a8a4a168ca015cf87fadb3d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         },
+         {
+          "id": "edf571463872475481ee76ba55ee84bb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a3aaf17e54f44e089973d774c382b699",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1ac1731af6c343079815fd18f00e58a2",
+          "namespace": "catnip"
+         },
+         {
+          "id": "66a6515a52804975b22ccf226d83667d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--season-pass-bundle",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 34103,
+          "discountPrice": 16797,
+          "originalPrice": 50900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-10-25T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Season Pass Bundle",
+        "url": null,
+        "urlSlug": "borderlands-3--season-pass-bundle"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable/seasonpass"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2020-11-09T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "ae92e152c0334e36b7363f2cdcea63ba",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e4dcfb440be94028971f7f6d2f934e79",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         },
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "60a074474a8a4a168ca015cf87fadb3d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         },
+         {
+          "id": "edf571463872475481ee76ba55ee84bb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1ac1731af6c343079815fd18f00e58a2",
+          "namespace": "catnip"
+         },
+         {
+          "id": "66a6515a52804975b22ccf226d83667d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--season-pass-2",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 8760,
+          "discountPrice": 13140,
+          "originalPrice": 21900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:10:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Season Pass 2",
+        "url": null,
+        "urlSlug": "borderlands-3--season-pass-2"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/guns-love-and-tentacles"
+         }
+        ],
+        "effectiveDate": "2020-03-26T15:00:00.000Z",
+        "expiryDate": null,
+        "id": "753f764696184cef9370fa75d43f026d",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--guns-love-and-tentacles",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3597,
+          "discountPrice": 7303,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": "borderlands-3/guns-love-and-tentacles",
+        "releaseDate": "2020-03-26T16:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Guns, Love, and Tentacles The Marriage of Wainwright \u0026 Hammerlock",
+        "url": null,
+        "urlSlug": "borderlands-3--guns-love-and-tentacles"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2020-09-10T16:00:00.000Z",
+        "expiryDate": null,
+        "id": "a6d2cc9eb3ca4f1bb41ce49d67131f1f",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--psycho-krieg-and-the-fantastic-fustercluck",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3597,
+          "discountPrice": 7303,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2020-09-10T16:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Psycho Krieg and the Fantastic Fustercluck",
+        "url": null,
+        "urlSlug": "borderlands-3--psycho-krieg-and-the-fantastic--fustercluck"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-04-08T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "3bce973725754df49d7a6abbc8a8a947",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--multiverse-disciples-of-the-vault-fl2k-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7400,
+          "originalPrice": 7400
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Multiverse Disciples of the Vault FL4K Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--multiverse-disciples-of-the-vault-fl2k-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "[]"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/bounty-of-blood"
+         }
+        ],
+        "effectiveDate": "2020-06-25T15:00:00.000Z",
+        "expiryDate": null,
+        "id": "6c5da3de74684641bcf5f360f006be4d",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--bounty-of-blood",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 3597,
+          "discountPrice": 7303,
+          "originalPrice": 10900
+         }
+        },
+        "productSlug": "borderlands-3/bounty-of-blood",
+        "releaseDate": "2020-06-25T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Bounty of Blood",
+        "url": null,
+        "urlSlug": "borderlands-3--bounty-of-blood"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-04-08T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "3714f313f3ec421aa0cb8fb4c0589e71",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--multiverse-disciples-of-the-vault-moze-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7400,
+          "originalPrice": 7400
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Multiverse Disciples of the Vault Moze Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--multiverse-disciples-of-the-vault-moze-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-04-08T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "c2efef5a66b54082ba2b9b8cbef6ad99",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--multiverse-disciples-of-the-vault-zane-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7400,
+          "originalPrice": 7400
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-04-08T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Multiverse Disciples of the Vault Zane Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--multiverse-disciples-of-the-vault-zane-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/neon-cosmetic-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "7fff0ce99ec541a4b9c00fc02fbe131e",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--neon-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/neon-cosmetic-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Neon Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--neon-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/gold-weapon-skins-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "c8966e86e2e24a6b839e58aecfc584a1",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "cd4cceaa96da49bb81aeedfb110f49c5",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--gold-weapon-skins-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/gold-weapon-skins-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Gold Weapon Skins Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--gold-weapon-skins-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/gearbox-cosmetic-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T14:00:00.000Z",
+        "expiryDate": null,
+        "id": "9499a89828be40deb2ad4a77db49d294",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "552f87ec7f474410a213c521ff9d3140",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--gearbox-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/gearbox-cosmetic-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Gearbox Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--gearbox-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "com.epicgames.app.whitelist",
+          "value": "SA"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2021-10-25T17:00:00.000Z",
+        "expiryDate": null,
+        "id": "7fc3be734f1c4288b3aa3e887dbea50b",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e4dcfb440be94028971f7f6d2f934e79",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "60a074474a8a4a168ca015cf87fadb3d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "edf571463872475481ee76ba55ee84bb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a3aaf17e54f44e089973d774c382b699",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1ac1731af6c343079815fd18f00e58a2",
+          "namespace": "catnip"
+         },
+         {
+          "id": "66a6515a52804975b22ccf226d83667d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--season-pass-bundle-1",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 34103,
+          "discountPrice": 16797,
+          "originalPrice": 50900
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2021-10-25T17:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Season Pass Bundle",
+        "url": null,
+        "urlSlug": "borderlands-3--season-pass-bundle-1"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         }
+        ],
+        "effectiveDate": "2020-11-09T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "06b549e01c0a4b389aa18bbed6f107f8",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--multiverse-final-form-amara-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7400,
+          "originalPrice": 7400
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2020-11-09T13:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Multiverse Final Form Amara Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--multiverse-final-form-amara-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/toy-box-weapons-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T14:00:00.000Z",
+        "expiryDate": null,
+        "id": "b2d0c0bef1cc4cc0b2a606c529d304a2",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "c8ccbe393545484cae756a6aad7e7e99",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--toy-box-weapons-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/toy-box-weapons-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Toy Box Weapons Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--toy-box-weapons-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "{}"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/retro-cosmetic-pack"
+         }
+        ],
+        "effectiveDate": "2019-10-18T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "af733612e48943a283e0e1e1906f8baa",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "29da568810454587930011b042eb4ebb",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--retro-cosmetic-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "DLC",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3900,
+          "originalPrice": 3900
+         }
+        },
+        "productSlug": "borderlands-3/retro-cosmetic-pack",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 - Retro Cosmetic Pack",
+        "url": null,
+        "urlSlug": "borderlands-3--retro-cosmetic-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/ultimate-edition"
+         }
+        ],
+        "effectiveDate": "2020-11-09T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "0542c7901aaf4841b75f0446af309feb",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "e4dcfb440be94028971f7f6d2f934e79",
+          "namespace": "catnip"
+         },
+         {
+          "id": "cd4cceaa96da49bb81aeedfb110f49c5",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c8ccbe393545484cae756a6aad7e7e99",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "14c3b4ea8a8d43a796038619c4e944c3",
+          "namespace": "catnip"
+         },
+         {
+          "id": "55f6f076a534462ea87f73c8a64279cc",
+          "namespace": "catnip"
+         },
+         {
+          "id": "edf571463872475481ee76ba55ee84bb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "6a3c06879500496b853726573b896dff",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3bf444ec239e4f23bbbb3dff5f769085",
+          "namespace": "catnip"
+         },
+         {
+          "id": "60a074474a8a4a168ca015cf87fadb3d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1ac1731af6c343079815fd18f00e58a2",
+          "namespace": "catnip"
+         },
+         {
+          "id": "66a6515a52804975b22ccf226d83667d",
+          "namespace": "catnip"
+         },
+         {
+          "id": "552f87ec7f474410a213c521ff9d3140",
+          "namespace": "catnip"
+         },
+         {
+          "id": "12f2fca1c9304897b581254a0913ac51",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+          "namespace": "catnip"
+         },
+         {
+          "id": "23a8fd6e336c4502bc8549ba1210caa0",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a026ef5770364885802458f697af698c",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         },
+         {
+          "id": "29da568810454587930011b042eb4ebb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a4cd77f237c94acfab406fcbdcf53eae",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c204662afac64acd8a2117590be477da",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1740410901da40578aa96d5e856bc1c6",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--ultimate-edition",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "EDITION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 59920,
+          "discountPrice": 14980,
+          "originalPrice": 74900
+         }
+        },
+        "productSlug": "borderlands-3/ultimate-edition",
+        "releaseDate": "2020-11-09T13:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3: Ultimate Edition",
+        "url": null,
+        "urlSlug": "borderlands-3-ultimate-edition"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "SA"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3/super-deluxe-edition"
+         }
+        ],
+        "effectiveDate": "2019-09-12T10:00:00.000Z",
+        "expiryDate": null,
+        "id": "74979939bb5a48979b05efa83310c69f",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "23a8fd6e336c4502bc8549ba1210caa0",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a026ef5770364885802458f697af698c",
+          "namespace": "catnip"
+         },
+         {
+          "id": "3a6a3f9b351b4b599808df3267669b83",
+          "namespace": "catnip"
+         },
+         {
+          "id": "29da568810454587930011b042eb4ebb",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c8ccbe393545484cae756a6aad7e7e99",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c204662afac64acd8a2117590be477da",
+          "namespace": "catnip"
+         },
+         {
+          "id": "14c3b4ea8a8d43a796038619c4e944c3",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1740410901da40578aa96d5e856bc1c6",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+          "namespace": "catnip"
+         },
+         {
+          "id": "552f87ec7f474410a213c521ff9d3140",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-3--super-deluxe-edition",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "EDITION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 50065,
+          "discountPrice": 8835,
+          "originalPrice": 58900
+         }
+        },
+        "productSlug": "borderlands-3/super-deluxe-edition",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Super Deluxe Edition",
+        "url": null,
+        "urlSlug": "borderlands-3-super-deluxe-edition-01"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "maskEpicPrice",
+          "value": "true"
+         },
+         {
+          "key": "publisherName",
+          "value": "2K"
+         },
+         {
+          "key": "com.epicgames.app.whitelist",
+          "value": "SA"
+         },
+         {
+          "key": "developerName",
+          "value": "Gearbox Software"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-3"
+         }
+        ],
+        "effectiveDate": "2019-12-20T13:23:00.000Z",
+        "expiryDate": null,
+        "id": "54dee778e7274fd1a512fd2c0cd8ca5f",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "23a8fd6e336c4502bc8549ba1210caa0",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff8e1152ddf742b68f9ac0cecd378917",
+          "namespace": "catnip"
+         },
+         {
+          "id": "939e660825764e208938ab4f26b4da56",
+          "namespace": "catnip"
+         },
+         {
+          "id": "4c43a9a691114ccd91c1884ab18f4e27",
+          "namespace": "catnip"
+         },
+         {
+          "id": "a026ef5770364885802458f697af698c",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ff96eef22b0e4c498e8ed80ac0030325",
+          "namespace": "catnip"
+         },
+         {
+          "id": "c204662afac64acd8a2117590be477da",
+          "namespace": "catnip"
+         },
+         {
+          "id": "8c826db6e14f44aeac8816e1bd593632",
+          "namespace": "catnip"
+         },
+         {
+          "id": "14c3b4ea8a8d43a796038619c4e944c3",
+          "namespace": "catnip"
+         },
+         {
+          "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+          "namespace": "catnip"
+         },
+         {
+          "id": "fbc46bb6056940d2847ee1e80037a9af",
+          "namespace": "catnip"
+         },
+         {
+          "id": "1740410901da40578aa96d5e856bc1c6",
+          "namespace": "catnip"
+         },
+         {
+          "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5021e93a73374d6db1c1ce6c92234f8f",
+          "namespace": "catnip"
+         },
+         {
+          "id": "9c0b1eb3265340678dff0fcb106402b1",
+          "namespace": "catnip"
+         },
+         {
+          "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+          "namespace": "catnip"
+         },
+         {
+          "id": "552f87ec7f474410a213c521ff9d3140",
+          "namespace": "catnip"
+         }
+        ],
+        "namespace": "catnip",
+        "offerMappings": [],
+        "offerType": "EDITION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 50065,
+          "discountPrice": 8835,
+          "originalPrice": 58900
+         }
+        },
+        "productSlug": "borderlands-3",
+        "releaseDate": "2019-09-13T15:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 3 Super Deluxe Edition",
+        "url": null,
+        "urlSlug": "borderlands-3-super-deluxe-edition-02"
+       },
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "com.epicgames.app.blacklist",
+          "value": "CU,IR,SY,VE"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "borderlands-2"
+         }
+        ],
+        "effectiveDate": "2099-01-01T00:00:00.000Z",
+        "expiryDate": null,
+        "id": "529b04a9c9094cc4b87e9149c4726fc0",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "aeee0bdf01f44f9ba56751358f00850a",
+          "namespace": "f4a7772a4da24870a3ea6dfb8aeac662"
+         }
+        ],
+        "namespace": "f4a7772a4da24870a3ea6dfb8aeac662",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-2",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 0,
+          "originalPrice": 0
+         }
+        },
+        "productSlug": "borderlands-2",
+        "releaseDate": "2099-01-01T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands 2",
+        "url": null,
+        "urlSlug": "borderlands-2"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "isManuallySetRefundableType",
+          "value": "true"
+         },
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "isPromotionalContentUsed",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetPCReleaseDate",
+          "value": "false"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2026-06-25T16:00:03.000Z",
+        "expiryDate": null,
+        "id": "aca004ec5239467a8d5dfa1d92b20de6",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "6e69a16f9e8249299474ab9a13066848",
+          "namespace": "4e00072a641f4d839f220614dccd1c0a"
+         }
+        ],
+        "namespace": "4e00072a641f4d839f220614dccd1c0a",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-4-borderlands-4-bounty-pack-3-part-1-f9cbe0",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 1335,
+          "discountPrice": 3115,
+          "originalPrice": 4450
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2026-06-25T16:00:03.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands®4 - Bounty Pack 3: A Zane to Kill For",
+        "url": null,
+        "urlSlug": "borderlands-4-bounty-pack-3-part-1"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "isManuallySetRefundableType",
+          "value": "true"
+         },
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "isPromotionalContentUsed",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetPCReleaseDate",
+          "value": "false"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2026-06-25T16:00:03.000Z",
+        "expiryDate": null,
+        "id": "9519463205a140d0b12c2c7d8d982519",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "4ea164d77fcf4249a55a2630e370cad7",
+          "namespace": "4e00072a641f4d839f220614dccd1c0a"
+         }
+        ],
+        "namespace": "4e00072a641f4d839f220614dccd1c0a",
+        "offerMappings": [
+         {
+          "pageSlug": "borderlands-4-borderlands-4-bounty-pack-3-part-2-47efd8",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 1335,
+          "discountPrice": 3115,
+          "originalPrice": 4450
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2026-06-25T16:00:03.000Z",
+        "status": "ACTIVE",
+        "title": "Borderlands®4 - Bounty Pack 3: Vault Card 3",
+        "url": null,
+        "urlSlug": "borderlands-4-bounty-pack-3-part-2"
+       }
+      ],
+      "paging": {
+       "count": 40,
+       "start": 0,
+       "total": 26
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $keywords: String, $category: String, $count: Int) { Catalog { searchStore(country: $country, keywords: $keywords, category: $category, count: $count) { elements { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } paging { start count total } } } }\",\"variables\":{\"category\":\"games/edition|bundles/games|addons/durable\",\"count\":40,\"country\":\"DK\",\"keywords\":\"Fortnite\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "searchStore": {
+      "elements": [
+       {
+        "categories": [
+         {
+          "path": "attention/in-app-purchases"
+         },
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "attention"
+         },
+         {
+          "path": "attention/in-app-purchases/supported"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "iosCatalogItemId",
+          "value": "909dd1fd19bf41f99b23edf2ce461927"
+         },
+         {
+          "key": "androidCatalogItemId",
+          "value": "4fe75bbc5a674f4f9b356b5c90567da5"
+         },
+         {
+          "key": "developerName",
+          "value": "Epic Games"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "fortnite"
+         }
+        ],
+        "effectiveDate": "2017-09-20T13:00:00.000Z",
+        "expiryDate": null,
+        "id": "09176f4ff7564bbbb499bbe20bd6348f",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "48ff3f41680e403bb2717737f68731c5",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "OTHERS",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 0,
+          "originalPrice": 0
+         }
+        },
+        "productSlug": "fortnite",
+        "releaseDate": "2017-07-21T09:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Fortnite",
+        "url": null,
+        "urlSlug": "fortnite-free-audience"
+       },
+       {
+        "categories": [
+         {
+          "path": "subscription/level"
+         },
+         {
+          "path": "addons"
+         },
+         {
+          "path": "addons/durable"
+         },
+         {
+          "path": "subscription"
+         },
+         {
+          "path": "subscription/level/main"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2025-05-08T14:00:00.000Z",
+        "expiryDate": null,
+        "id": "9ec21a8d4f744f8b938fbf79d02d40b9",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "c6cb1a1d11f54fab8e17301f66bc27a4",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--crew",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "SUBSCRIPTION",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 7300,
+          "originalPrice": 7300
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2020-12-01T05:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Fortnite Crew",
+        "url": null,
+        "urlSlug": "fortnite--crew"
+       },
+       {
+        "categories": [
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "isPromotionalContentUsed",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetPCReleaseDate",
+          "value": "false"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         }
+        ],
+        "effectiveDate": "2099-01-01T00:00:00.000Z",
+        "expiryDate": null,
+        "id": "918250a96d3d4f48921e9d43b111c210",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "935841d3c3c24244992c0c89f15c6dc9",
+          "namespace": "093450f47c8448d3818974dd5e56bec0"
+         }
+        ],
+        "namespace": "093450f47c8448d3818974dd5e56bec0",
+        "offerMappings": [
+         {
+          "pageSlug": "ai-copilot-for-fortnite-a9f5e9",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 3100,
+          "originalPrice": 3100
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2099-01-01T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "AI Copilot™ for Fortnite®",
+        "url": null,
+        "urlSlug": "e45696b86205429397f7bd1ce614594f"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "testing"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2026-12-08T00:00:00.000Z",
+        "expiryDate": "2027-06-01T00:00:00.000Z",
+        "id": "eb3be953b32744d2acb91e5a223bf0af",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "2c9698920ece41ecaa9027a643131663",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--chill-vibez-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": null,
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 5000,
+          "originalPrice": 5000
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2023-12-21T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Chill Vibez Pack",
+        "url": null,
+        "urlSlug": "fortnite--chill-vibez-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "testing"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2026-12-02T00:00:00.000Z",
+        "expiryDate": "2027-12-02T00:00:00.000Z",
+        "id": "5c47a6157ab849d99db457eaeb80aa4e",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "af7ae43b01db4ff09f4b50b2ceb43aaa",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--storm-wild-raven-starter-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 0,
+          "discountPrice": 2700,
+          "originalPrice": 2700
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2024-12-13T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Storm-Wild Raven Starter Pack",
+        "url": null,
+        "urlSlug": "fortnite--storm-wild-raven-starter-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "testing"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2026-11-17T00:00:00.000Z",
+        "expiryDate": "2027-01-07T00:00:00.000Z",
+        "id": "493dd27f9efa42aa89a25c1400c02a29",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "971dba3233f54a80956bfafcdc295b07",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--frozen-legends-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 5600,
+          "discountPrice": 5600,
+          "originalPrice": 11200
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2022-11-16T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Frozen Legends Pack",
+        "url": null,
+        "urlSlug": "fortnite--frozen-legends-pack"
+       },
+       {
+        "categories": [
+         {
+          "path": "addons"
+         },
+         {
+          "path": "testing"
+         },
+         {
+          "path": "addons/durable"
+         }
+        ],
+        "customAttributes": [],
+        "effectiveDate": "2026-11-17T00:00:00.000Z",
+        "expiryDate": "2027-01-07T00:00:00.000Z",
+        "id": "b1258b4806274d459fc31f6ea7f9a4d8",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "3ff07dcf1e794029b704238d9975b254",
+          "namespace": "fn"
+         }
+        ],
+        "namespace": "fn",
+        "offerMappings": [
+         {
+          "pageSlug": "fortnite--golden-tactical-pack",
+          "pageType": "offer"
+         }
+        ],
+        "offerType": "ADD_ON",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 5600,
+          "discountPrice": 5600,
+          "originalPrice": 11200
+         }
+        },
+        "productSlug": null,
+        "releaseDate": "2025-03-19T00:00:00.000Z",
+        "status": "ACTIVE",
+        "title": "Golden Tactical Pack",
+        "url": null,
+        "urlSlug": "fortnite--golden-tactical-pack"
+       }
+      ],
+      "paging": {
+       "count": 40,
+       "start": 0,
+       "total": 7
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $keywords: String, $category: String, $count: Int) { Catalog { searchStore(country: $country, keywords: $keywords, category: $category, count: $count) { elements { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } paging { start count total } } } }\",\"variables\":{\"category\":\"games/edition|bundles/games|addons/durable\",\"count\":40,\"country\":\"DK\",\"keywords\":\"Hades II\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "searchStore": {
+      "elements": [
+       {
+        "categories": [
+         {
+          "path": "games"
+         },
+         {
+          "path": "games/edition"
+         },
+         {
+          "path": "games/edition/base"
+         },
+         {
+          "path": "applications"
+         }
+        ],
+        "customAttributes": [
+         {
+          "key": "autoGeneratedPrice",
+          "value": "false"
+         },
+         {
+          "key": "isManuallySetViewableDate",
+          "value": "true"
+         },
+         {
+          "key": "isPromotionalContentUsed",
+          "value": "false"
+         },
+         {
+          "key": "publisherName",
+          "value": "Supergiant Games"
+         },
+         {
+          "key": "isManuallySetPCReleaseDate",
+          "value": "false"
+         },
+         {
+          "key": "developerName",
+          "value": "Supergiant Games"
+         },
+         {
+          "key": "isBlockchainUsed",
+          "value": "false"
+         },
+         {
+          "key": "com.epicgames.app.productSlug",
+          "value": "hades-ii"
+         }
+        ],
+        "effectiveDate": "2024-05-06T16:30:00.000Z",
+        "expiryDate": null,
+        "id": "adbc94588a184ce3a6122a19aae940ae",
+        "isCodeRedemptionOnly": false,
+        "items": [
+         {
+          "id": "d313e9f5a46b4efe83a082f37eaf091c",
+          "namespace": "36a21c249987423a93f8442cc40a0e33"
+         }
+        ],
+        "namespace": "36a21c249987423a93f8442cc40a0e33",
+        "offerMappings": [
+         {
+          "pageSlug": "hades-ii",
+          "pageType": "productHome"
+         }
+        ],
+        "offerType": "BASE_GAME",
+        "price": {
+         "totalPrice": {
+          "currencyCode": "DKK",
+          "discount": 5670,
+          "discountPrice": 13230,
+          "originalPrice": 18900
+         }
+        },
+        "productSlug": "hades-ii",
+        "releaseDate": "2024-05-06T16:30:00.000Z",
+        "status": "ACTIVE",
+        "title": "Hades II",
+        "url": null,
+        "urlSlug": "hades-ii"
+       }
+      ],
+      "paging": {
+       "count": 40,
+       "start": 0,
+       "total": 1
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"DK\",\"id0\":\"0791d6a1f29946e2b14da1410ec098cc\",\"namespace0\":\"3208641686484e5cae750ab29727127d\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games/edition/base"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "com.epicgames.app.blacklist",
+        "value": "[]"
+       },
+       {
+        "key": "publisherName",
+        "value": "Crytivo"
+       },
+       {
+        "key": "developerName",
+        "value": "Soda Den"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "roots-of-pacha"
+       }
+      ],
+      "effectiveDate": "2099-02-01T00:00:00.000Z",
+      "expiryDate": null,
+      "id": "0791d6a1f29946e2b14da1410ec098cc",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "4829059127e74613a9b0a26bfa02bc1b",
+        "namespace": "3208641686484e5cae750ab29727127d"
+       }
+      ],
+      "namespace": "3208641686484e5cae750ab29727127d",
+      "offerMappings": [],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 0,
+        "discountPrice": 0,
+        "originalPrice": 0
+       }
+      },
+      "productSlug": "roots-of-pacha",
+      "releaseDate": "2099-01-02T03:00:00.000Z",
+      "status": "SUNSET",
+      "title": "Roots of Pacha",
+      "url": null,
+      "urlSlug": "roots-of-pacha"
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"DK\",\"id0\":\"09176f4ff7564bbbb499bbe20bd6348f\",\"namespace0\":\"fn\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "attention/in-app-purchases"
+       },
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games/edition/base"
+       },
+       {
+        "path": "attention"
+       },
+       {
+        "path": "attention/in-app-purchases/supported"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "iosCatalogItemId",
+        "value": "909dd1fd19bf41f99b23edf2ce461927"
+       },
+       {
+        "key": "androidCatalogItemId",
+        "value": "4fe75bbc5a674f4f9b356b5c90567da5"
+       },
+       {
+        "key": "developerName",
+        "value": "Epic Games"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "fortnite"
+       }
+      ],
+      "effectiveDate": "2017-09-20T13:00:00.000Z",
+      "expiryDate": null,
+      "id": "09176f4ff7564bbbb499bbe20bd6348f",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "48ff3f41680e403bb2717737f68731c5",
+        "namespace": "fn"
+       }
+      ],
+      "namespace": "fn",
+      "offerMappings": [
+       {
+        "pageSlug": "fortnite",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "OTHERS",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 0,
+        "discountPrice": 0,
+        "originalPrice": 0
+       }
+      },
+      "productSlug": "fortnite",
+      "releaseDate": "2017-07-21T09:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Fortnite",
+      "url": null,
+      "urlSlug": "fortnite-free-audience"
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"DK\",\"id0\":\"2ae6edb2223c4f8c97e9839b5b6497bb\",\"namespace0\":\"min\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games/edition/base"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "com.epicgames.app.blacklist",
+        "value": "{}"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "hades"
+       }
+      ],
+      "effectiveDate": "2019-12-09T09:00:00.000Z",
+      "expiryDate": null,
+      "id": "2ae6edb2223c4f8c97e9839b5b6497bb",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "d6c3519c087c4a5e92e7ab3fee2dd4f5",
+        "namespace": "min"
+       }
+      ],
+      "namespace": "min",
+      "offerMappings": [
+       {
+        "pageSlug": "hades",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 0,
+        "discountPrice": 11900,
+        "originalPrice": 11900
+       }
+      },
+      "productSlug": "hades",
+      "releaseDate": "2019-12-10T11:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Hades",
+      "url": null,
+      "urlSlug": "hades"
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"DK\",\"id0\":\"87085ffb434c46afa60463396b1a4794\",\"namespace0\":\"a5b2e2249c8f4d059785a9adf91fc479\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "games/edition/base"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "autoGeneratedPrice",
+        "value": "false"
+       },
+       {
+        "key": "isManuallySetViewableDate",
+        "value": "true"
+       },
+       {
+        "key": "isPromotionalContentUsed",
+        "value": "false"
+       },
+       {
+        "key": "isManuallySetPCReleaseDate",
+        "value": "true"
+       },
+       {
+        "key": "isBlockchainUsed",
+        "value": "false"
+       }
+      ],
+      "effectiveDate": "2099-12-15T03:00:00.000Z",
+      "expiryDate": null,
+      "id": "87085ffb434c46afa60463396b1a4794",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "0411cf3141de4fbc99a110e96e89e6f1",
+        "namespace": "a5b2e2249c8f4d059785a9adf91fc479"
+       }
+      ],
+      "namespace": "a5b2e2249c8f4d059785a9adf91fc479",
+      "offerMappings": [
+       {
+        "pageSlug": "palworld-e691bb",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 6480,
+        "discountPrice": 15120,
+        "originalPrice": 21600
+       }
+      },
+      "productSlug": null,
+      "releaseDate": "2099-12-15T03:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Palworld",
+      "url": null,
+      "urlSlug": "145802a90bf84e338c077f2ee7a91e9e"
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"DK\",\"id0\":\"ffffffffffffffffffffffffffffffff\",\"namespace0\":\"min\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": null
+    }
+   },
+   "errors": [
+    {
+     "locations": [
+      {
+       "column": 76,
+       "line": 1
+      }
+     ],
+     "message": "CatalogQuery/catalogOffer: Request failed with status code 404",
+     "path": [
+      "Catalog",
+      "n0"
+     ],
+     "status": 404
+    }
+   ]
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"HU\",\"id0\":\"2ae6edb2223c4f8c97e9839b5b6497bb\",\"namespace0\":\"min\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games/edition/base"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "com.epicgames.app.blacklist",
+        "value": "{}"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "hades"
+       }
+      ],
+      "effectiveDate": "2019-12-09T09:00:00.000Z",
+      "expiryDate": null,
+      "id": "2ae6edb2223c4f8c97e9839b5b6497bb",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "d6c3519c087c4a5e92e7ab3fee2dd4f5",
+        "namespace": "min"
+       }
+      ],
+      "namespace": "min",
+      "offerMappings": [
+       {
+        "pageSlug": "hades",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "HUF",
+        "discount": 0,
+        "discountPrice": 690000,
+        "originalPrice": 690000
+       }
+      },
+      "productSlug": "hades",
+      "releaseDate": "2019-12-10T11:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Hades",
+      "url": null,
+      "urlSlug": "hades"
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"JP\",\"id0\":\"2ae6edb2223c4f8c97e9839b5b6497bb\",\"namespace0\":\"min\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games/edition/base"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "com.epicgames.app.blacklist",
+        "value": "{}"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "hades"
+       }
+      ],
+      "effectiveDate": "2019-12-09T09:00:00.000Z",
+      "expiryDate": null,
+      "id": "2ae6edb2223c4f8c97e9839b5b6497bb",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "d6c3519c087c4a5e92e7ab3fee2dd4f5",
+        "namespace": "min"
+       }
+      ],
+      "namespace": "min",
+      "offerMappings": [
+       {
+        "pageSlug": "hades",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "JPY",
+        "discount": 0,
+        "discountPrice": 2800,
+        "originalPrice": 2800
+       }
+      },
+      "productSlug": "hades",
+      "releaseDate": "2019-12-10T11:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Hades",
+      "url": null,
+      "urlSlug": "hades"
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"SA\",\"id0\":\"0542c7901aaf4841b75f0446af309feb\",\"namespace0\":\"catnip\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "maskEpicPrice",
+        "value": "true"
+       },
+       {
+        "key": "com.epicgames.app.blacklist",
+        "value": "SA"
+       },
+       {
+        "key": "publisherName",
+        "value": "2K"
+       },
+       {
+        "key": "developerName",
+        "value": "Gearbox Software"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "borderlands-3/ultimate-edition"
+       }
+      ],
+      "effectiveDate": "2020-11-09T13:00:00.000Z",
+      "expiryDate": null,
+      "id": "0542c7901aaf4841b75f0446af309feb",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "e4dcfb440be94028971f7f6d2f934e79",
+        "namespace": "catnip"
+       },
+       {
+        "id": "cd4cceaa96da49bb81aeedfb110f49c5",
+        "namespace": "catnip"
+       },
+       {
+        "id": "c8ccbe393545484cae756a6aad7e7e99",
+        "namespace": "catnip"
+       },
+       {
+        "id": "ff96eef22b0e4c498e8ed80ac0030325",
+        "namespace": "catnip"
+       },
+       {
+        "id": "8c826db6e14f44aeac8816e1bd593632",
+        "namespace": "catnip"
+       },
+       {
+        "id": "14c3b4ea8a8d43a796038619c4e944c3",
+        "namespace": "catnip"
+       },
+       {
+        "id": "55f6f076a534462ea87f73c8a64279cc",
+        "namespace": "catnip"
+       },
+       {
+        "id": "edf571463872475481ee76ba55ee84bb",
+        "namespace": "catnip"
+       },
+       {
+        "id": "6a3c06879500496b853726573b896dff",
+        "namespace": "catnip"
+       },
+       {
+        "id": "3bf444ec239e4f23bbbb3dff5f769085",
+        "namespace": "catnip"
+       },
+       {
+        "id": "60a074474a8a4a168ca015cf87fadb3d",
+        "namespace": "catnip"
+       },
+       {
+        "id": "5021e93a73374d6db1c1ce6c92234f8f",
+        "namespace": "catnip"
+       },
+       {
+        "id": "1ac1731af6c343079815fd18f00e58a2",
+        "namespace": "catnip"
+       },
+       {
+        "id": "66a6515a52804975b22ccf226d83667d",
+        "namespace": "catnip"
+       },
+       {
+        "id": "552f87ec7f474410a213c521ff9d3140",
+        "namespace": "catnip"
+       },
+       {
+        "id": "12f2fca1c9304897b581254a0913ac51",
+        "namespace": "catnip"
+       },
+       {
+        "id": "e53a6ffdc0fb47c98553da7b54098c2b",
+        "namespace": "catnip"
+       },
+       {
+        "id": "23a8fd6e336c4502bc8549ba1210caa0",
+        "namespace": "catnip"
+       },
+       {
+        "id": "ff8e1152ddf742b68f9ac0cecd378917",
+        "namespace": "catnip"
+       },
+       {
+        "id": "939e660825764e208938ab4f26b4da56",
+        "namespace": "catnip"
+       },
+       {
+        "id": "4c43a9a691114ccd91c1884ab18f4e27",
+        "namespace": "catnip"
+       },
+       {
+        "id": "a026ef5770364885802458f697af698c",
+        "namespace": "catnip"
+       },
+       {
+        "id": "3a6a3f9b351b4b599808df3267669b83",
+        "namespace": "catnip"
+       },
+       {
+        "id": "29da568810454587930011b042eb4ebb",
+        "namespace": "catnip"
+       },
+       {
+        "id": "a4cd77f237c94acfab406fcbdcf53eae",
+        "namespace": "catnip"
+       },
+       {
+        "id": "c204662afac64acd8a2117590be477da",
+        "namespace": "catnip"
+       },
+       {
+        "id": "e9fdc1a9f47b4a5e8e63841c15de2b12",
+        "namespace": "catnip"
+       },
+       {
+        "id": "fbc46bb6056940d2847ee1e80037a9af",
+        "namespace": "catnip"
+       },
+       {
+        "id": "1740410901da40578aa96d5e856bc1c6",
+        "namespace": "catnip"
+       },
+       {
+        "id": "ab030a9f53f3428fb2baf2ddbb0bb5ac",
+        "namespace": "catnip"
+       },
+       {
+        "id": "9c0b1eb3265340678dff0fcb106402b1",
+        "namespace": "catnip"
+       },
+       {
+        "id": "71cab939e5f042ce8f65d10fe0d6b8bd",
+        "namespace": "catnip"
+       },
+       {
+        "id": "5ea1981df8cc49c68f4fe086b70f7bd8",
+        "namespace": "catnip"
+       }
+      ],
+      "namespace": "catnip",
+      "offerMappings": [
+       {
+        "pageSlug": "borderlands-3--ultimate-edition",
+        "pageType": "offer"
+       }
+      ],
+      "offerType": "EDITION",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "SAR",
+        "discount": 30000,
+        "discountPrice": 7499,
+        "originalPrice": 37499
+       }
+      },
+      "productSlug": "borderlands-3/ultimate-edition",
+      "releaseDate": "2020-11-09T13:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Borderlands 3: Ultimate Edition",
+      "url": null,
+      "urlSlug": "borderlands-3-ultimate-edition"
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://launcher.store.epicgames.com/graphql",
+  "asked": "{\"query\":\"query ($country: String!, $namespace0: String!, $id0: String!, $namespace1: String!, $id1: String!, $namespace2: String!, $id2: String!, $namespace3: String!, $id3: String!, $namespace4: String!, $id4: String!) { Catalog { n0: catalogOffer(namespace: $namespace0, id: $id0) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n1: catalogOffer(namespace: $namespace1, id: $id1) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n2: catalogOffer(namespace: $namespace2, id: $id2) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n3: catalogOffer(namespace: $namespace3, id: $id3) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } n4: catalogOffer(namespace: $namespace4, id: $id4) { id namespace title description longDescription offerType status productSlug urlSlug url developer seller { id name } effectiveDate expiryDate releaseDate isCodeRedemptionOnly keyImages { type url } items { id namespace } categories { path } tags { id name } customAttributes { key value } offerMappings { pageSlug pageType } price(country: $country) { totalPrice { originalPrice discountPrice discount currencyCode } } } } }\",\"variables\":{\"country\":\"DK\",\"id0\":\"2ae6edb2223c4f8c97e9839b5b6497bb\",\"id1\":\"09176f4ff7564bbbb499bbe20bd6348f\",\"id2\":\"87085ffb434c46afa60463396b1a4794\",\"id3\":\"0791d6a1f29946e2b14da1410ec098cc\",\"id4\":\"ffffffffffffffffffffffffffffffff\",\"namespace0\":\"min\",\"namespace1\":\"fn\",\"namespace2\":\"a5b2e2249c8f4d059785a9adf91fc479\",\"namespace3\":\"3208641686484e5cae750ab29727127d\",\"namespace4\":\"min\"}}",
+  "status": 200,
+  "body": {
+   "data": {
+    "Catalog": {
+     "n0": {
+      "categories": [
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games/edition/base"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "com.epicgames.app.blacklist",
+        "value": "{}"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "hades"
+       }
+      ],
+      "effectiveDate": "2019-12-09T09:00:00.000Z",
+      "expiryDate": null,
+      "id": "2ae6edb2223c4f8c97e9839b5b6497bb",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "d6c3519c087c4a5e92e7ab3fee2dd4f5",
+        "namespace": "min"
+       }
+      ],
+      "namespace": "min",
+      "offerMappings": [
+       {
+        "pageSlug": "hades",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 0,
+        "discountPrice": 11900,
+        "originalPrice": 11900
+       }
+      },
+      "productSlug": "hades",
+      "releaseDate": "2019-12-10T11:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Hades",
+      "url": null,
+      "urlSlug": "hades"
+     },
+     "n1": {
+      "categories": [
+       {
+        "path": "attention/in-app-purchases"
+       },
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games/edition/base"
+       },
+       {
+        "path": "attention"
+       },
+       {
+        "path": "attention/in-app-purchases/supported"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "iosCatalogItemId",
+        "value": "909dd1fd19bf41f99b23edf2ce461927"
+       },
+       {
+        "key": "androidCatalogItemId",
+        "value": "4fe75bbc5a674f4f9b356b5c90567da5"
+       },
+       {
+        "key": "developerName",
+        "value": "Epic Games"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "fortnite"
+       }
+      ],
+      "effectiveDate": "2017-09-20T13:00:00.000Z",
+      "expiryDate": null,
+      "id": "09176f4ff7564bbbb499bbe20bd6348f",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "48ff3f41680e403bb2717737f68731c5",
+        "namespace": "fn"
+       }
+      ],
+      "namespace": "fn",
+      "offerMappings": [
+       {
+        "pageSlug": "fortnite",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "OTHERS",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 0,
+        "discountPrice": 0,
+        "originalPrice": 0
+       }
+      },
+      "productSlug": "fortnite",
+      "releaseDate": "2017-07-21T09:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Fortnite",
+      "url": null,
+      "urlSlug": "fortnite-free-audience"
+     },
+     "n2": {
+      "categories": [
+       {
+        "path": "games/edition/base"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "autoGeneratedPrice",
+        "value": "false"
+       },
+       {
+        "key": "isManuallySetViewableDate",
+        "value": "true"
+       },
+       {
+        "key": "isPromotionalContentUsed",
+        "value": "false"
+       },
+       {
+        "key": "isManuallySetPCReleaseDate",
+        "value": "true"
+       },
+       {
+        "key": "isBlockchainUsed",
+        "value": "false"
+       }
+      ],
+      "effectiveDate": "2099-12-15T03:00:00.000Z",
+      "expiryDate": null,
+      "id": "87085ffb434c46afa60463396b1a4794",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "0411cf3141de4fbc99a110e96e89e6f1",
+        "namespace": "a5b2e2249c8f4d059785a9adf91fc479"
+       }
+      ],
+      "namespace": "a5b2e2249c8f4d059785a9adf91fc479",
+      "offerMappings": [
+       {
+        "pageSlug": "palworld-e691bb",
+        "pageType": "productHome"
+       }
+      ],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 6480,
+        "discountPrice": 15120,
+        "originalPrice": 21600
+       }
+      },
+      "productSlug": null,
+      "releaseDate": "2099-12-15T03:00:00.000Z",
+      "status": "ACTIVE",
+      "title": "Palworld",
+      "url": null,
+      "urlSlug": "145802a90bf84e338c077f2ee7a91e9e"
+     },
+     "n3": {
+      "categories": [
+       {
+        "path": "games"
+       },
+       {
+        "path": "games/edition"
+       },
+       {
+        "path": "games/edition/base"
+       },
+       {
+        "path": "applications"
+       }
+      ],
+      "customAttributes": [
+       {
+        "key": "com.epicgames.app.blacklist",
+        "value": "[]"
+       },
+       {
+        "key": "publisherName",
+        "value": "Crytivo"
+       },
+       {
+        "key": "developerName",
+        "value": "Soda Den"
+       },
+       {
+        "key": "com.epicgames.app.productSlug",
+        "value": "roots-of-pacha"
+       }
+      ],
+      "effectiveDate": "2099-02-01T00:00:00.000Z",
+      "expiryDate": null,
+      "id": "0791d6a1f29946e2b14da1410ec098cc",
+      "isCodeRedemptionOnly": false,
+      "items": [
+       {
+        "id": "4829059127e74613a9b0a26bfa02bc1b",
+        "namespace": "3208641686484e5cae750ab29727127d"
+       }
+      ],
+      "namespace": "3208641686484e5cae750ab29727127d",
+      "offerMappings": [],
+      "offerType": "BASE_GAME",
+      "price": {
+       "totalPrice": {
+        "currencyCode": "DKK",
+        "discount": 0,
+        "discountPrice": 0,
+        "originalPrice": 0
+       }
+      },
+      "productSlug": "roots-of-pacha",
+      "releaseDate": "2099-01-02T03:00:00.000Z",
+      "status": "SUNSET",
+      "title": "Roots of Pacha",
+      "url": null,
+      "urlSlug": "roots-of-pacha"
+     },
+     "n4": null
+    }
+   },
+   "errors": [
+    {
+     "locations": [
+      {
+       "column": 2120,
+       "line": 1
+      }
+     ],
+     "message": "CatalogQuery/catalogOffer: Request failed with status code 404",
+     "path": [
+      "Catalog",
+      "n4"
+     ],
+     "status": 404
+    }
+   ]
+  }
+ }
+]

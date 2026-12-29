@@ -1,6 +1,7 @@
 package seller
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"net/http"
@@ -25,6 +26,9 @@ type known struct {
 	// restricted isn't sold in restrictedIn; empty for a Seller that can't
 	// tell.
 	restricted, restrictedIn string
+	// userAgent is what its requests' User-Agent starts with; empty for
+	// Nexorious.
+	userAgent string
 }
 
 // contract lists what every registered Seller is tested with.
@@ -56,6 +60,16 @@ var contract = map[string]known{
 		gone:       "234567/EP4497-CUSA18278_00-00000000000000N2",
 		unknown:    "99999999/EP0000-CUSA00000_00-0000000000000000",
 		restricted: "10002684/EP9000-PPSA21567_00-0000000000000000", restrictedIn: "us",
+	},
+	"epic-games-store": {
+		region: "dk", search: "Hades II", title: "Hades II",
+		priced:     "min/2ae6edb2223c4f8c97e9839b5b6497bb",
+		free:       "fn/09176f4ff7564bbbb499bbe20bd6348f",
+		unreleased: "a5b2e2249c8f4d059785a9adf91fc479/87085ffb434c46afa60463396b1a4794",
+		gone:       "3208641686484e5cae750ab29727127d/0791d6a1f29946e2b14da1410ec098cc",
+		unknown:    "min/ffffffffffffffffffffffffffffffff",
+		restricted: "catnip/0542c7901aaf4841b75f0446af309feb", restrictedIn: "sa",
+		userAgent: "EpicGamesLauncher/",
 	},
 }
 
@@ -129,7 +143,7 @@ func TestSellerContract(t *testing.T) {
 			}
 
 			for _, ua := range rec.userAgent {
-				if !strings.HasPrefix(ua, "Nexorious") {
+				if !strings.HasPrefix(ua, cmp.Or(k.userAgent, "Nexorious")) {
 					t.Errorf("a request identified itself as %q", ua)
 				}
 			}
