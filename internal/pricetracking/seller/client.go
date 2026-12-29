@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/net/html"
+
 	"github.com/drzero42/nexorious/internal/ratelimit"
 )
 
@@ -110,6 +112,28 @@ func (c *Client) getJSON(ctx context.Context, base string, query url.Values, out
 // getJSONWith is getJSON with more request headers. They can't replace the
 // User-Agent, which says the request is Nexorious.
 func (c *Client) getJSONWith(ctx context.Context, header http.Header, base string, query url.Values, out any) error {
+	return c.get(ctx, header, "application/json", base, query, func(host string, body io.Reader) error {
+		if err := json.NewDecoder(body).Decode(out); err != nil {
+			return fmt.Errorf("decode the answer of %s: %w", host, err)
+		}
+		return nil
+	})
+}
+
+// getPage returns the parsed page at address. Its errors are those of getJSON.
+func (c *Client) getPage(ctx context.Context, address string) (*html.Node, error) {
+	var page *html.Node
+	err := c.get(ctx, nil, "text/html", address, nil, func(host string, body io.Reader) (err error) {
+		if page, err = html.Parse(body); err != nil {
+			return fmt.Errorf("read the page of %s: %w", host, err)
+		}
+		return nil
+	})
+	return page, err
+}
+
+// get asks for base with query and has read take the answer, when it is a 200.
+func (c *Client) get(ctx context.Context, header http.Header, accept, base string, query url.Values, read func(host string, body io.Reader) error) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
@@ -119,7 +143,7 @@ func (c *Client) getJSONWith(ctx context.Context, header http.Header, base strin
 		req.Header[http.CanonicalHeaderKey(name)] = values
 	}
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	if err := c.wait(ctx, req.URL.Path); err != nil {
 		return err
 	}
@@ -130,6 +154,7 @@ func (c *Client) getJSONWith(ctx context.Context, header http.Header, base strin
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
+		return read(req.URL.Host, io.LimitReader(resp.Body, maxResponse))
 	case http.StatusNotFound:
 		return errNotFound
 	default:
@@ -139,8 +164,4 @@ func (c *Client) getJSONWith(ctx context.Context, header http.Header, base strin
 		}
 		return &statusError{host: req.URL.Host, status: resp.StatusCode, body: body}
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponse)).Decode(out); err != nil {
-		return fmt.Errorf("decode the answer of %s: %w", req.URL.Host, err)
-	}
-	return nil
 }

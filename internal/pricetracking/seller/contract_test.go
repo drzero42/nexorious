@@ -20,9 +20,12 @@ type known struct {
 	search, title string
 	priced        string
 	free          string
-	unreleased    string
-	gone          string
-	unknown       string
+	// unreleased and gone are empty for a Seller that can't tell: one that
+	// doesn't mark a pre-order, or answers for a withdrawn product as for one
+	// it never had.
+	unreleased string
+	gone       string
+	unknown    string
 	// restricted isn't sold in restrictedIn; empty for a Seller that can't
 	// tell.
 	restricted, restrictedIn string
@@ -71,6 +74,10 @@ var contract = map[string]known{
 		restricted: "catnip/0542c7901aaf4841b75f0446af309feb", restrictedIn: "sa",
 		userAgent: "EpicGamesLauncher/",
 	},
+	"itch-io": {
+		region: "dk", search: "A Short Hike", title: "A Short Hike",
+		priced: "adamgryu/a-short-hike", free: "hempuli/baba-is-you", unknown: "hempuli/nope-not-here",
+	},
 }
 
 type noLimit struct{}
@@ -96,12 +103,15 @@ func TestSellerContract(t *testing.T) {
 			rec := replay(t, facts.Name)
 			c := NewClient(facts.Rate, noLimit{}, rec)
 
-			ids := []string{k.priced, k.free, k.unreleased, k.gone, k.unknown}
-			got := pricesByID(t, s, c, ids, k.region)
-			for id, want := range map[string]enum.ListingState{
+			states := map[string]enum.ListingState{
 				k.priced: enum.ListingPriced, k.free: enum.ListingFree, k.unreleased: enum.ListingNotReleased,
 				k.gone: enum.ListingGone, k.unknown: enum.ListingGone,
-			} {
+			}
+			delete(states, "")
+			ids := []string{k.priced, k.free, k.unreleased, k.gone, k.unknown}
+			ids = slices.DeleteFunc(ids, func(id string) bool { return id == "" })
+			got := pricesByID(t, s, c, ids, k.region)
+			for id, want := range states {
 				p, ok := got[id]
 				if !ok {
 					t.Errorf("%s: no answer", id)

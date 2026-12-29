@@ -46,6 +46,16 @@ func TestPrices_AmountsAndCurrency(t *testing.T) {
 		{NewEpicGamesStore(), "min/2ae6edb2223c4f8c97e9839b5b6497bb", "dk", Price{Current: 11900, Regular: 11900, Currency: "DKK"}},
 		{NewEpicGamesStore(), "min/2ae6edb2223c4f8c97e9839b5b6497bb", "jp", Price{Current: 280000, Regular: 280000, Currency: "JPY"}},
 		{NewEpicGamesStore(), "min/2ae6edb2223c4f8c97e9839b5b6497bb", "hu", Price{Current: 690000, Regular: 690000, Currency: "HUF"}},
+		// itch.io's recorded answers give "$4.39" of "$7.99", "£25.00",
+		// "1.99€" of "4.99€", "9,999.99€", "$3.00" in CAD, "$25.00" in AUD
+		// and "¥1000".
+		{NewItchIO(), "adamgryu/a-short-hike", "dk", Price{Current: 439, Regular: 799, Currency: "USD"}},
+		{NewItchIO(), "crossedpaths/ashes", "dk", Price{Current: 2500, Regular: 2500, Currency: "GBP"}},
+		{NewItchIO(), "limsodgames/limsod", "dk", Price{Current: 199, Regular: 499, Currency: "EUR"}},
+		{NewItchIO(), "m8si/ev-cruising-full-game-nes-rom", "us", Price{Current: 999999, Regular: 999999, Currency: "EUR"}},
+		{NewItchIO(), "studio8502/gridlocker", "us", Price{Current: 300, Regular: 300, Currency: "CAD"}},
+		{NewItchIO(), "rpg-megs/the-withering-of-otherwhere", "us", Price{Current: 2500, Regular: 2500, Currency: "AUD"}},
+		{NewItchIO(), "dousurugames/mosquito-buster", "dk", Price{Current: 100000, Regular: 100000, Currency: "JPY"}},
 	}
 	for _, tc := range cases {
 		name := tc.seller.Facts().Name
@@ -500,7 +510,7 @@ func TestPlayStationStore_SoldElsewhere(t *testing.T) {
 func TestPrices_UnreadableIDIsGone(t *testing.T) {
 	for _, s := range All() {
 		c := NewClient(Rate{}, noLimit{}, answer(http.StatusInternalServerError, ""))
-		for _, id := range []string{"", "witcher", "../admin", "sub/x", "xbox36066acd000-1111"} {
+		for _, id := range []string{"", "witcher", "../admin", "sub/x y", "xbox36066acd000-1111"} {
 			p := pricesByID(t, s, c, []string{id}, "dk")[id]
 			if p.State != enum.ListingGone {
 				t.Errorf("%s: %q = %+v, want gone without asking", s.Facts().Name, id, p)

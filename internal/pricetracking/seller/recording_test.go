@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -27,9 +28,12 @@ type exchange struct {
 	Locale string `json:"locale,omitempty"`
 	// Asked is the body of a request that has one: every Epic Games Store
 	// request goes to one URL.
-	Asked  string          `json:"asked,omitempty"`
-	Status int             `json:"status"`
-	Body   json.RawMessage `json:"body"`
+	Asked  string `json:"asked,omitempty"`
+	Status int    `json:"status"`
+	// Location is where a redirect leads.
+	Location string `json:"location,omitempty"`
+	// Body is the answer, a string when it is a page.
+	Body json.RawMessage `json:"body"`
 }
 
 // recording answers a Seller's requests from testdata, or records them.
@@ -107,7 +111,12 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err != nil {
 			return nil, err
 		}
-		asked.Status, asked.Body = resp.StatusCode, trim(r.t, b, needed[r.name])
+		asked.Status, asked.Location = resp.StatusCode, resp.Header.Get("Location")
+		if resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
+			asked.Body = trimPage(r.t, b)
+		} else {
+			asked.Body = trim(r.t, b, needed[r.name])
+		}
 		r.exchanges[key] = asked
 	}
 	e, ok := r.exchanges[key]
@@ -115,7 +124,16 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 		r.t.Errorf("no recorded answer to %s", key)
 		return &http.Response{StatusCode: http.StatusTeapot, Body: http.NoBody, Request: req}, nil
 	}
-	return &http.Response{StatusCode: e.Status, Body: io.NopCloser(bytes.NewReader(e.Body)), Request: req}, nil
+	body := []byte(e.Body)
+	var page string
+	if json.Unmarshal(body, &page) == nil && page != "" {
+		body = []byte(page)
+	}
+	header := http.Header{}
+	if e.Location != "" {
+		header.Set("Location", e.Location)
+	}
+	return &http.Response{StatusCode: e.Status, Header: header, Body: io.NopCloser(bytes.NewReader(body)), Request: req}, nil
 }
 
 // bulky are the parts of an answer no Seller reads, left out of a recording.
@@ -148,6 +166,30 @@ var bulky = []string{
 
 // needed are the parts one Seller reads that are bulky for the others.
 var needed = map[string][]string{"epic-games-store": {"categories"}}
+
+// bulkyPage are the parts of a page no Seller reads: its icons, styles, forms
+// and scripts, except the structured data, and what follows the game itself.
+var bulkyPage = []*regexp.Regexp{
+	regexp.MustCompile(`(?s)<svg.*?</svg>`),
+	regexp.MustCompile(`(?s)<style.*?</style>`),
+	regexp.MustCompile(`(?s)<script( type="text/javascript"| src=[^>]*)?>.*?</script>`),
+	regexp.MustCompile(`(?s)<form.*?</form>`),
+	regexp.MustCompile(`<(meta|input)[^>]*csrf_token[^>]*>`),
+	regexp.MustCompile(`(?s)<div[^>]*class="game_(comments|devlog)[^"]*".*`),
+}
+
+// trimPage removes the bulky parts of a recorded page.
+func trimPage(t *testing.T, b []byte) json.RawMessage {
+	t.Helper()
+	for _, part := range bulkyPage {
+		b = part.ReplaceAll(b, nil)
+	}
+	out, err := json.Marshal(string(b))
+	if err != nil {
+		t.Fatalf("encode page: %v", err)
+	}
+	return out
+}
 
 // trim removes the bulky parts of a recorded answer. An answer that is not
 // JSON is recorded as null.

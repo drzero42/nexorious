@@ -15,8 +15,12 @@ package seller
 
 import (
 	"context"
+	"slices"
+	"strings"
+	"unicode"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/services/matching"
 )
 
 // Facts are what internal/pricetracking needs to know about a Seller.
@@ -37,8 +41,9 @@ type Facts struct {
 }
 
 // pcPlatforms is what every product of Steam, GOG and the Epic Games Store
-// counts for, whatever systems its store page names: a Windows game also runs on Linux through
-// Proton (#2189).
+// counts for, and every download for one of them at itch.io, whatever systems
+// its store page names: a Windows game also runs on Linux through Proton
+// (#2189).
 var pcPlatforms = []string{"pc-windows", "mac", "pc-linux"}
 
 // Rate is a Seller's rate limit, shared by every user on the server. At most
@@ -59,7 +64,8 @@ type Product struct {
 	Title string
 	URL   string
 	// Platforms are the names of the Platforms the product is for, all of them
-	// in Facts.Platforms. Empty for a product the Seller doesn't know.
+	// in Facts.Platforms. Empty for a product the Seller doesn't know, or sells
+	// for none of them.
 	Platforms []string
 	State     enum.ListingState
 	// Price is nil unless the product is priced, free, or not yet released
@@ -118,7 +124,16 @@ func elsewhere(areas []area, region string) []string {
 	return out
 }
 
+// hasWords reports whether name has every word of title.
+func hasWords(name, title string) bool {
+	words := func(s string) []string {
+		return strings.FieldsFunc(matching.NormalizeTitle(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	}
+	has := words(name)
+	return !slices.ContainsFunc(words(title), func(w string) bool { return !slices.Contains(has, w) })
+}
+
 // All returns every registered Seller, in the order they are shown.
 func All() []Seller {
-	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore(), NewEpicGamesStore()}
+	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore(), NewEpicGamesStore(), NewItchIO()}
 }
