@@ -311,6 +311,16 @@
     "addToPool": "Añadir al grupo",
     "removeTitle": "¿Quitar de la colección?",
     "removeDescription": "¿Seguro que quieres quitar «{{title}}» de tu colección? Esta acción no se puede deshacer.",
+    "cover": {
+      "change": "Cambiar portada",
+      "description": "JPEG, PNG o WebP, hasta {{size}}. Solo la ves tú.",
+      "file": "Archivo de imagen",
+      "choose": "Elegir imagen",
+      "remove": "Quitar portada personalizada",
+      "save": "Guardar",
+      "saveFailed": "No se pudo guardar la portada.",
+      "removeFailed": "No se pudo quitar la portada personalizada."
+    },
     "noCover": "Sin portada",
     "igdb": "IGDB",
     "publisher": "Distribuidora",

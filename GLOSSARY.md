@@ -266,6 +266,10 @@ _Avoid_: owned games (a Library Game's Copies may be borrowed, rented or no long
 **Wishlist**:
 The Games a user wants but has not Acquired. A Game leaves the Wishlist when it is Acquired.
 
+**Custom cover**:
+An image a user chose for one of their Games, shown to them instead of the IGDB game's cover.
+_Avoid_: artwork, cover override
+
 **Copy**:
 One way a user has a Game, as in a Copy of Celeste: one Platform and, optionally, the Storefront it came from, with its own Ownership status, acquired date and hours played. A Game can have several Copies, on different Platforms or on one Platform from different Storefronts: Celeste on PC from Steam, on PC from Epic, and on Nintendo Switch as a cartridge is three Copies of Celeste.
 _Avoid_: platform (the hardware a Copy runs on), platform row, platform entry, ownership

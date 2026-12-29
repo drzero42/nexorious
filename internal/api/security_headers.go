@@ -6,11 +6,12 @@ import "github.com/labstack/echo/v5"
 // the standalone pages keep no inline script or inline event handler
 // (ui.TestPages_NoInlineScript). Styles may be inline: the editor and
 // the UI components set them. Images come from the server and from IGDB's
-// image host, which serves cover art until it is downloaded. frame-ancestors
-// forbids framing by any site, as X-Frame-Options does for older browsers.
+// image host, which serves cover art until it is downloaded; blob: is for the
+// preview of an image chosen as a Custom cover. frame-ancestors forbids framing
+// by any site, as X-Frame-Options does for older browsers.
 const contentSecurityPolicy = "script-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' https://images.igdb.com; " +
+	"img-src 'self' blob: https://images.igdb.com; " +
 	"object-src 'none'; " +
 	"base-uri 'self'; " +
 	"frame-ancestors 'none'"

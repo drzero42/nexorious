@@ -23,6 +23,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/apierror"
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -155,6 +156,12 @@ func (s *Service) createBackupLocked(ctx context.Context, backupType string) (st
 		return "", fmt.Errorf("copy cover art: %w", err)
 	}
 	manifest.CoverArtChecksum = "sha256:" + checksumDir(coverArtDst)
+	customCoverDst := filepath.Join(backupDir, customcover.DirName)
+	manifest.CustomCoverCount, manifest.CustomCoverSizeBytes, err = copyDir(customcover.Dir(s.storagePath), customCoverDst)
+	if err != nil {
+		return "", fmt.Errorf("copy custom covers: %w", err)
+	}
+	manifest.CustomCoverChecksum = "sha256:" + checksumDir(customCoverDst)
 
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -743,6 +750,17 @@ func verifyExtracted(backupDir string, manifest *Manifest) error {
 	expectedCover := strings.TrimPrefix(manifest.CoverArtChecksum, "sha256:")
 	if coverChecksum != expectedCover {
 		return fmt.Errorf("cover_art checksum mismatch: got %s, expected %s", coverChecksum, expectedCover)
+	}
+	customCovers := filepath.Join(backupDir, customcover.DirName)
+	if manifest.CustomCoverChecksum == "" {
+		// A backup from before there were Custom covers.
+		if _, err := os.Stat(customCovers); err == nil {
+			return fmt.Errorf("the archive holds %s, which the manifest does not name", customcover.DirName)
+		}
+		return nil
+	}
+	if got, want := checksumDir(customCovers), strings.TrimPrefix(manifest.CustomCoverChecksum, "sha256:"); got != want {
+		return fmt.Errorf("%s checksum mismatch: got %s, expected %s", customcover.DirName, got, want)
 	}
 	return nil
 }

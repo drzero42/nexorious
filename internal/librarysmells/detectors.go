@@ -5,6 +5,7 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
 )
@@ -22,7 +23,7 @@ var orphanGameCheck = Check{
 func detectOrphanGame(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -47,7 +48,7 @@ var storefrontLessCheck = Check{
 func detectStorefrontLess(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -72,7 +73,7 @@ var missingOwnershipCheck = Check{
 func detectMissingOwnership(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -99,7 +100,7 @@ func detectImpossibleAcquiredDate(ctx context.Context, db *bun.DB, userID string
 	// The SPA translates the two detail strings below by their exact text
 	// (useSmellText in the frontend), so a wording change is made there too.
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
 		        CASE
 		          WHEN EXISTS (SELECT 1 FROM user_game_platforms p
 		                       WHERE p.user_game_id = ug.id AND p.acquired_date > now()::date)
@@ -134,7 +135,7 @@ var wishlistedYetOwnedCheck = Check{
 func detectWishlistedYetOwned(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -159,7 +160,7 @@ var invalidStorefrontCheck = Check{
 func detectInvalidStorefront(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -189,7 +190,7 @@ var playedButNotStartedCheck = Check{
 func detectPlayedButNotStarted(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
 		        ? AS suggested_status
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
@@ -217,7 +218,7 @@ var inProgressUntouchedCheck = Check{
 func detectInProgressUntouched(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
 		        ? AS suggested_status
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
@@ -259,7 +260,7 @@ var achievementsCompleteCheck = Check{
 func detectAchievementsComplete(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
 		        ? AS suggested_status
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
@@ -290,7 +291,7 @@ var unratedAfterBeatingCheck = Check{
 func detectUnratedAfterBeating(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ?
@@ -329,7 +330,7 @@ var unfinishedDLCCheck = Check{
 func detectUnfinishedDLC(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
 	var items []FlaggedItem
 	err := db.NewRaw(
-		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, `+customcover.Columns+`,
 		        string_agg(d.title, ', ' ORDER BY d.title) AS detail
 		 FROM user_games ug
 		 JOIN games g ON g.id = ug.game_id

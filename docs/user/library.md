@@ -36,6 +36,14 @@ Press **Edit** to change your own details:
 
 Total hours played is shown as the sum across all your copies, so you don't add it up yourself.
 
+### Custom covers
+
+When IGDB has no cover for a game, or a poor one, use your own image instead: press **Change cover** under the cover on the game's page, choose a JPEG, PNG or WebP image of up to 10 MB, and press **Save**. The preview shows how it will look: covers are shown in a 3:4 frame, and an image of another shape is centred and trimmed to fit. Animated images aren't accepted.
+
+Any game in your library or on your wishlist can have one, DLC included. Only you see it, wherever the game appears; other users keep IGDB's cover. It stays when the game's metadata is refreshed or a storefront is synced, and when you move the game from your wishlist to your library. If you match a storefront game to another IGDB game, the cover doesn't follow it there. To go back to IGDB's cover, press **Change cover** and then **Remove custom cover**.
+
+Nexorious keeps a smaller copy of the image, without the details a camera or phone stores in it, such as where a photo was taken. An [export](import-export.md) doesn't include custom covers.
+
 ### DLC and expansions
 
 A game's DLC and expansions are games of their own on IGDB, so you add one like any game, and it gets its own play status, copies, tags and notes. A game's page lists the DLC you've added, or wishlisted, as cards under **DLC & expansions**; each shows its play status and opens its page. A DLC's page links back to the game it belongs to.

@@ -27,6 +27,8 @@ vi.mock('@/hooks', () => ({
   useDeleteUserGame: vi.fn(),
   useSettings: vi.fn(),
   useMoveToLibrary: vi.fn(),
+  useSetCustomCover: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useRemoveCustomCover: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useAllPlatforms: vi.fn(),
   // Pool hooks consumed by the always-mounted AddToPoolDialog. Inline default
   // implementations (survive vi.clearAllMocks, which only clears call history).

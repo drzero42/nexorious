@@ -17,6 +17,8 @@ export {
   useUpdatePlatformAssociation,
   useRemovePlatformFromUserGame,
   useMoveToLibrary,
+  useSetCustomCover,
+  useRemoveCustomCover,
   useUserGameDlc,
   useUserGameVersions,
   useIGDBDlc,

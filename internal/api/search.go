@@ -9,6 +9,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/auth"
+	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
@@ -41,6 +42,7 @@ type searchGame struct {
 	Title        string             `json:"title" bun:"title"`
 	ReleaseDate  *time.Time         `json:"release_date" bun:"release_date"`
 	CoverArtURL  *string            `json:"cover_art_url" bun:"cover_art_url"`
+	CoverSource  customcover.Source `json:"cover_source" bun:"cover_source"`
 	IgdbGameType *int16             `json:"igdb_game_type" bun:"igdb_game_type"`
 	PlayStatus   *enum.PlayStatus   `json:"play_status" bun:"play_status"`
 	IsWishlisted bool               `json:"is_wishlisted" bun:"is_wishlisted"`
@@ -72,7 +74,7 @@ func (h *SearchHandler) HandleSearch(c *echo.Context) error {
 	games := h.db.NewSelect().
 		TableExpr("user_games AS ug").
 		Join("JOIN games AS g ON g.id = ug.game_id").
-		ColumnExpr("ug.id, g.title, g.release_date, g.cover_art_url, g.igdb_game_type, ug.play_status, ug.is_wishlisted").
+		ColumnExpr("ug.id, g.title, g.release_date, "+customcover.Columns+", g.igdb_game_type, ug.play_status, ug.is_wishlisted").
 		Where("ug.user_id = ?", userID).
 		Where(match, args...)
 	if err := filter.OrderTitleMatches(games, "g.title", query).

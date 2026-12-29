@@ -32,9 +32,9 @@ func errImportTooLarge() error {
 	return apierror.New(apierror.FileTooLarge, apierror.P("size", maxImportBodyLabel))
 }
 
-// errImportTooSlow answers an import file that did not arrive within the
+// errUploadTooSlow answers an import file or a cover that did not arrive within the
 // upload read deadline.
-func errImportTooSlow() error {
+func errUploadTooSlow() error {
 	return apierror.New(apierror.UploadTimeout)
 }
 

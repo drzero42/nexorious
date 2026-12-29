@@ -23,6 +23,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AddToPoolDialog } from '@/components/pools/add-to-pool-dialog';
+import { ChangeCoverDialog } from '@/components/games/change-cover-dialog';
 import { MoveToLibraryDialog } from '@/components/games/move-to-library-dialog';
 import { PriceTrackingPanel } from '@/components/price-tracking/price-tracking-panel';
 import { RemoveGameDialog } from '@/components/games/remove-game-dialog';
@@ -457,27 +458,30 @@ export function GameDetailPage() {
         <div className="flex flex-col gap-4 p-4 md:min-h-[240px] md:flex-row md:items-end md:gap-6 md:p-6">
           <div className="flex min-w-0 flex-1 items-start gap-4 md:items-end md:gap-6">
             {/* Sharp cover, with the play-status spine on its left edge */}
-            <div className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-md bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)] md:w-40">
-              {coverUrl ? (
-                <img
-                  src={coverUrl}
-                  alt={game.game.title}
-                  loading="lazy"
-                  className="h-full w-full object-cover object-center"
-                />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
-                  <Gamepad2 className="h-6 w-6 md:h-8 md:w-8" aria-hidden="true" />
-                  <p className="text-caption">{t('detail.noCover')}</p>
-                </div>
-              )}
-              {!game.is_wishlisted && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-0 left-0 w-[5px]"
-                  style={{ backgroundColor: statusColor(game.play_status) }}
-                />
-              )}
+            <div className="w-24 shrink-0 space-y-2 md:w-40">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-md bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)]">
+                {coverUrl ? (
+                  <img
+                    src={coverUrl}
+                    alt={game.game.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover object-center"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
+                    <Gamepad2 className="h-6 w-6 md:h-8 md:w-8" aria-hidden="true" />
+                    <p className="text-caption">{t('detail.noCover')}</p>
+                  </div>
+                )}
+                {!game.is_wishlisted && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-[5px]"
+                    style={{ backgroundColor: statusColor(game.play_status) }}
+                  />
+                )}
+              </div>
+              <ChangeCoverDialog game={game} />
             </div>
 
             <div className="min-w-0 flex-1 space-y-2 md:space-y-3">

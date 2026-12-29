@@ -34,9 +34,14 @@ type Manifest struct {
 	CoverArtCount     int    `json:"cover_art_count"`
 	CoverArtSizeBytes int64  `json:"cover_art_size_bytes"`
 	CoverArtChecksum  string `json:"cover_art_checksum"`
-	StatsUsers        int    `json:"stats_users"`
-	StatsGames        int    `json:"stats_games"`
-	StatsTags         int    `json:"stats_tags"`
+	// The Custom covers. A backup from before they existed has none of these
+	// fields and no files.
+	CustomCoverCount     int    `json:"custom_cover_count,omitempty"`
+	CustomCoverSizeBytes int64  `json:"custom_cover_size_bytes,omitempty"`
+	CustomCoverChecksum  string `json:"custom_cover_checksum,omitempty"`
+	StatsUsers           int    `json:"stats_users"`
+	StatsGames           int    `json:"stats_games"`
+	StatsTags            int    `json:"stats_tags"`
 }
 
 // ManifestTable is one table in a backup. File holds its rows as PostgreSQL's

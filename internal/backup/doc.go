@@ -1,5 +1,6 @@
 // Package backup creates, lists, deletes and restores backups. A backup is a
-// tar.gz archive with one file of rows for every table, the cover art and a
+// tar.gz archive with one file of rows for every table, the cover art, the
+// Custom covers and a
 // manifest.json (ADR 0022). It holds no schema: a restore builds it from the
 // migrations in the binary, up to the backup's migration version, and loads
 // the rows into it. Everything runs over the app's own database role, and no

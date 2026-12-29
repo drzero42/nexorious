@@ -22,6 +22,8 @@ import (
 	"context"
 
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/customcover"
 )
 
 // Tier is the severity grouping of a check.
@@ -43,10 +45,11 @@ const (
 // instead and fills the entry's fields; other Checks leave them nil.
 // It carries bun tags (raw-scan target) and json tags (API response).
 type FlaggedItem struct {
-	UserGameID  string  `bun:"user_game_id"  json:"user_game_id"`
-	GameID      int32   `bun:"game_id"       json:"game_id"`
-	Title       string  `bun:"title"         json:"title"`
-	CoverArtURL *string `bun:"cover_art_url" json:"cover_art_url,omitempty"`
+	UserGameID  string             `bun:"user_game_id"  json:"user_game_id"`
+	GameID      int32              `bun:"game_id"       json:"game_id"`
+	Title       string             `bun:"title"         json:"title"`
+	CoverArtURL *string            `bun:"cover_art_url" json:"cover_art_url,omitempty"`
+	CoverSource customcover.Source `bun:"cover_source" json:"cover_source"`
 
 	SuggestedStatus *string `bun:"suggested_status" json:"suggested_status,omitempty"`
 	Detail          *string `bun:"detail"           json:"detail,omitempty"`

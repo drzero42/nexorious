@@ -13,7 +13,7 @@ With the `.deb`/`.rpm` packages, a normal `apt upgrade` / `dnf upgrade` replaces
 
 ## The pre-migration backup
 
-Before a migration run applies anything, Nexorious takes a **pre-migration backup** of the database and cover art into `BACKUP_PATH`. Every way of running migrations does: the `/migrate` page (and `nexctl setup` through it), `serve --migrate`, `nexorious migrate`, and so the Helm chart's `migrate` init container. It shows up in the backups list as **Pre-migration**.
+Before a migration run applies anything, Nexorious takes a **pre-migration backup** of the database, cover art and custom covers into `BACKUP_PATH`. Every way of running migrations does: the `/migrate` page (and `nexctl setup` through it), `serve --migrate`, `nexorious migrate`, and so the Helm chart's `migrate` init container. It shows up in the backups list as **Pre-migration**.
 
 - A run takes one only when it has something to migrate and the database is not a fresh install. Upgrading a v0.17.1 database (the adopt step) takes one.
 - Every run takes its own, a retry after a failed run included.

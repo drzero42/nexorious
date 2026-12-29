@@ -81,8 +81,11 @@ type UserGame struct {
 	IsLoved        bool             `bun:"is_loved,notnull"      json:"is_loved"`
 	IsWishlisted   bool             `bun:"is_wishlisted,notnull" json:"is_wishlisted"`
 	PersonalNotes  *string          `bun:"personal_notes"        json:"personal_notes"`
-	CreatedAt      time.Time        `bun:"created_at,nullzero,notnull" json:"created_at"`
-	UpdatedAt      time.Time        `bun:"updated_at,nullzero,notnull" json:"updated_at"`
+	// CustomCover is the file name of the user's Custom cover
+	// (internal/customcover), nil without one.
+	CustomCover *string   `bun:"custom_cover" json:"-"`
+	CreatedAt   time.Time `bun:"created_at,nullzero,notnull" json:"created_at"`
+	UpdatedAt   time.Time `bun:"updated_at,nullzero,notnull" json:"updated_at"`
 
 	Game      *Game              `bun:"rel:belongs-to,join:game_id=id"    json:"game,omitempty"`
 	Platforms []UserGamePlatform `bun:"rel:has-many,join:id=user_game_id" json:"platforms"`
