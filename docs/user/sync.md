@@ -1,6 +1,6 @@
 ---
 sidebar:
-  order: 4
+  order: 5
 ---
 
 # Syncing your storefront libraries

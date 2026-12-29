@@ -1,6 +1,6 @@
 ---
 sidebar:
-  order: 7
+  order: 8
 ---
 
 # Using nexctl (the command-line client)
