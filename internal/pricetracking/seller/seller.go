@@ -4,8 +4,8 @@
 // Prices come only from the seller itself, never from an aggregator, and a
 // request says it is Nexorious wherever the seller answers one that does (ADR
 // 0023). A Seller makes every request through the Client it is given, which
-// identifies the server and waits for the Seller's rate limit. The Epic Games
-// Store's go through go-epicgames, which names Epic's launcher.
+// says so and waits for the Seller's rate limit. The Epic Games Store's go
+// through go-epicgames, which names Epic's launcher instead.
 //
 // A Seller only reports what it sells: internal/pricetracking computes
 // discounts, decides whether a Price target is met, and stores everything.

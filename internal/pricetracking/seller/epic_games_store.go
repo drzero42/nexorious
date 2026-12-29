@@ -19,10 +19,14 @@ const (
 	epicStoreURL = "https://store.epicgames.com/en-US/"
 	// epicSearchLimit is how many offers a search reads: what one request gives.
 	epicSearchLimit = 40
-	// epicWanted are the categories searched: games with their editions, bundles
-	// of games, and DLC. An offer's type doesn't tell: Fortnite's is OTHERS.
-	epicWanted = "games/edition|bundles/games|addons/durable"
 )
+
+// epicWanted are the categories searched: games with their editions, bundles of
+// games, and DLC. An offer's type doesn't tell: Fortnite's is OTHERS.
+var epicWanted = append([]string{"addons/durable"}, epicGames...)
+
+// epicGames are those of epicWanted that are not DLC.
+var epicGames = []string{"games/edition", "bundles/games"}
 
 // epicUnwanted are the categories, with those below them, of what is not a
 // product though it can be in one of epicWanted too: soundtracks and artbooks,
@@ -35,7 +39,10 @@ var epicWholeUnits = []string{"JPY", "KRW", "VND"}
 var (
 	// epicProductID matches a product ID: an offer's namespace and its id.
 	epicProductID = regexp.MustCompile(`^[0-9A-Za-z]+/[0-9a-f]{32}$`)
-	epicCountry   = regexp.MustCompile(`\b[A-Z]{2}\b`)
+	// epicExtra matches the title of a soundtrack or artbook, which can be filed
+	// as DLC alone.
+	epicExtra   = regexp.MustCompile(`(?i)\b(soundtrack|ost|art ?book)\b`)
+	epicCountry = regexp.MustCompile(`\b[A-Z]{2}\b`)
 )
 
 // EpicGamesStore is the Epic Games Store as a Seller, through go-epicgames
@@ -68,15 +75,27 @@ func epicClient(c *Client) (*epicgames.Client, error) {
 		epicgames.WithPace(epicgames.ServiceStore, 0), epicgames.WithRateLimitPatience(0))
 }
 
+// askEpic returns what ask does, asked once more after a partial answer: Epic
+// now and then fails for one field of one offer.
+func askEpic[T any](ask func() (T, error)) (T, error) {
+	got, err := ask()
+	if errors.Is(err, epicgames.ErrPartial) {
+		return ask()
+	}
+	return got, err
+}
+
 // Search implements Seller.
 func (s *EpicGamesStore) Search(ctx context.Context, c *Client, title, region string) ([]Product, error) {
 	epic, err := epicClient(c)
 	if err != nil {
 		return nil, fmt.Errorf("epic games store: %w", err)
 	}
-	offers, err := epic.StoreSearch(ctx, epicgames.SignIn{}, epicgames.StoreSearchParams{
-		Keywords: title, Country: strings.ToUpper(region), Category: epicWanted, Details: true,
-	}, epicSearchLimit)
+	offers, err := askEpic(func() ([]epicgames.StoreOffer, error) {
+		return epic.StoreSearch(ctx, epicgames.SignIn{}, epicgames.StoreSearchParams{
+			Keywords: title, Country: strings.ToUpper(region), Category: strings.Join(epicWanted, "|"), Details: true,
+		}, epicSearchLimit)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("epic games store: search: %w", err)
 	}
@@ -113,7 +132,9 @@ func (s *EpicGamesStore) Prices(ctx context.Context, c *Client, ids []string, re
 		refs[id] = epicgames.OfferRef{Namespace: namespace, ID: offer}
 		asked = append(asked, refs[id])
 	}
-	offers, err := epic.StoreOffers(ctx, epicgames.SignIn{}, strings.ToUpper(region), asked)
+	offers, err := askEpic(func() (map[epicgames.OfferRef]*epicgames.StoreOffer, error) {
+		return epic.StoreOffers(ctx, epicgames.SignIn{}, strings.ToUpper(region), asked)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("epic games store: prices: %w", err)
 	}
@@ -195,7 +216,7 @@ func epicSells(o epicgames.StoreOffer) bool {
 			})
 		})
 	}
-	return in(strings.Split(epicWanted, "|")) && !in(epicUnwanted)
+	return in(epicWanted) && !in(epicUnwanted) && (in(epicGames) || !epicExtra.MatchString(o.Title))
 }
 
 // epicPage returns the slug of o's page in the store, empty when it has none.

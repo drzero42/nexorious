@@ -24,7 +24,7 @@ That API answers only to request IDs on Sony's allowlist. Those of the three req
 
 ## The Epic Games Store's launcher
 
-The service behind the Epic Games Store answers its own launcher; a request that says it is Nexorious gets a bot check. The Epic Games Store Seller asks through [`go-epicgames`](https://github.com/drzero42/go-epicgames), which names the launcher, as library sync does (ADR 0025). It uses no sign-in, and looks up only products a user tracks or searched for. When Epic stops answering it, the Epic Games Store isn't answering until Nexorious is updated; its products are never taken to be Gone.
+The service behind the Epic Games Store answers its own launcher; a request that says it is Nexorious gets a bot check. That service is another route than the store's website, whose bot check we don't pass or answer. The Epic Games Store Seller asks through [`go-epicgames`](https://github.com/drzero42/go-epicgames), which names the launcher, as library sync does (ADR 0025). It uses no sign-in, and looks up only products a user tracks or searched for. When Epic stops answering it, the Epic Games Store isn't answering until Nexorious is updated; its products are never taken to be Gone.
 
 ## Considered options
 

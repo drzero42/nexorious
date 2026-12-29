@@ -38,7 +38,7 @@ type statusError struct {
 func (e *statusError) Error() string { return fmt.Sprintf("%s answered HTTP %d", e.host, e.status) }
 
 // Client makes a Seller's requests: it waits for the Seller's rate limit and
-// identifies the server honestly.
+// says they are Nexorious's, except those a library writes (libraryHTTP).
 type Client struct {
 	http    *http.Client
 	limiter ratelimit.Limiter
@@ -59,14 +59,15 @@ func NewClient(rate Rate, limiter ratelimit.Limiter, transport http.RoundTripper
 // requests itself, its User-Agent included. Its requests wait for the rate limit
 // as the Client's own do, and an answer is as limited in time and size.
 func (c *Client) libraryHTTP() *http.Client {
-	return &http.Client{Transport: limited{c}}
+	return &http.Client{Transport: limitedTransport{c}}
 }
 
-type limited struct{ c *Client }
+// limitedTransport makes the requests of libraryHTTP.
+type limitedTransport struct{ c *Client }
 
 // RoundTrip waits for the rate limit before the time for the request starts, and
 // reads the whole answer within it.
-func (l limited) RoundTrip(req *http.Request) (*http.Response, error) {
+func (l limitedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err := l.c.wait(req.Context(), req.URL.Path); err != nil {
 		return nil, err
 	}

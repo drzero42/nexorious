@@ -48,6 +48,18 @@ func TestEpicGamesStore_Search(t *testing.T) {
 	if p, ok := found["Hades II Original Soundtrack"]; ok {
 		t.Errorf("found the soundtrack as %+v", p)
 	}
+	// Filed as DLC alone.
+	found = search("Disco Elysium")
+	if p := found["Disco Elysium - The Final Cut"]; p.State != enum.ListingPriced {
+		t.Errorf("Disco Elysium = %+v, want it priced", p)
+	}
+	if p, ok := found["Disco Elysium - Soundtrack + Artbook"]; ok {
+		t.Errorf("found the soundtrack as %+v", p)
+	}
+	found = search("Dying Light Franchise Bundle")
+	if p := found["Dying Light Franchise Bundle"]; p.State != enum.ListingPriced || p.URL != "https://store.epicgames.com/en-US/p/dying-light-franchise-bundle" {
+		t.Errorf("the bundle = %+v, want it priced with its page", p)
+	}
 	// Its type is OTHERS, and its subscription is in a DLC's category.
 	found = search("Fortnite")
 	if p := found["Fortnite"]; p.State != enum.ListingFree {
@@ -111,6 +123,36 @@ func TestEpicGamesStore_PartialAnswer(t *testing.T) {
 	got, err := NewEpicGamesStore().Prices(context.Background(), c, []string{"min/2ae6edb2223c4f8c97e9839b5b6497bb"}, "dk")
 	if err == nil {
 		t.Errorf("Prices = %+v, want an error", got)
+	}
+}
+
+// TestEpicGamesStore_AsksAgain: a failure for one offer, seen to pass, fails
+// neither a search nor a price request of 50.
+func TestEpicGamesStore_AsksAgain(t *testing.T) {
+	const other = "min/9fe7a1f261d845b28c6d067b5fccc951"
+	ids := []string{"min/2ae6edb2223c4f8c97e9839b5b6497bb", other}
+	const offer = `{"namespace":"min","title":"Hades","status":"ACTIVE","categories":[{"path":"games/edition/base"}],
+		"offerMappings":[{"pageSlug":"hades"}],"price":{"totalPrice":{"originalPrice":2,"discountPrice":1,"currencyCode":"DKK"}},"id":`
+	first, second := offer+`"2ae6edb2223c4f8c97e9839b5b6497bb"}`, offer+`"9fe7a1f261d845b28c6d067b5fccc951"}`
+	flaky := func(path, data string) *Client {
+		asked := 0
+		return NewClient(Rate{}, noLimit{}, roundTrip(func(r *http.Request) (*http.Response, error) {
+			asked++
+			failed := ""
+			if asked == 1 {
+				failed = `,"errors":[{"message":"upstream","status":502,"path":["Catalog",` + path + `,"offerMappings"]}]`
+			}
+			return answer(http.StatusOK, `{"data":{"Catalog":`+data+`}`+failed+`}`)(r)
+		}))
+	}
+	s := NewEpicGamesStore()
+	c := flaky(`"n1"`, `{"n0":`+first+`,"n1":`+second+`}`)
+	if got, err := s.Prices(context.Background(), c, ids, "dk"); err != nil || len(got) != 2 || got[1].ID != other || got[1].State != enum.ListingPriced {
+		t.Errorf("Prices = %+v, %v, want both priced", got, err)
+	}
+	c = flaky(`"searchStore","elements",1`, `{"searchStore":{"elements":[`+first+`,`+second+`],"paging":{"count":40,"total":2}}}`)
+	if got, err := s.Search(context.Background(), c, "Hades", "dk"); err != nil || len(got) != 2 {
+		t.Errorf("Search = %+v, %v, want both", got, err)
 	}
 }
 
