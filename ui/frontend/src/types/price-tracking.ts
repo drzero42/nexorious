@@ -19,6 +19,8 @@ export type PriceDefaultsInput = Pick<PriceDefaults, 'minDiscount' | 'frequency'
 export interface PriceTracking {
   /** The admin's switch for the whole server. */
   enabled: boolean;
+  /** The admin lets the server ask Humble Bundle. */
+  humbleBundle: boolean;
   /** The storefronts whose prices can be tracked. */
   storefronts: string[];
   /** The user tracks a game. */
@@ -74,6 +76,8 @@ export interface PriceSummary {
     discount: number;
     on_target: boolean;
     seller: string;
+    /** What the seller is called. */
+    seller_name: string;
     storefront: string;
     /** The product's title; '' when it is only the game's. */
     edition: string;
@@ -93,9 +97,13 @@ export interface StorefrontOutcome {
 
 export interface PriceSeller {
   seller: string;
+  /** What the seller is called. */
+  sellerName: string;
   storefront: string;
   /** What looking for the game there came to; '' when it was not asked. */
   outcome: '' | PriceOutcome;
+  /** The game is wanted from it, but was never looked for there. */
+  neverAsked: boolean;
   listings: PriceListing[];
 }
 

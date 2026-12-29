@@ -22,8 +22,8 @@ interface ProductChooserProps {
   userGameId: string;
   title: string;
   seller: string;
-  /** The seller's storefront's name. */
-  storefront: string;
+  /** What the seller is called. */
+  sellerName: string;
   onClose: () => void;
 }
 
@@ -32,7 +32,7 @@ export function ProductChooser({
   userGameId,
   title,
   seller,
-  storefront,
+  sellerName,
   onClose,
 }: ProductChooserProps) {
   const { t } = useTranslation('games');
@@ -65,7 +65,7 @@ export function ProductChooser({
     <Dialog open onOpenChange={(open) => !open && !change.isPending && onClose()}>
       <DialogContent className="flex flex-col overflow-hidden sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{t('priceTracking.chooser.title', { storefront })}</DialogTitle>
+          <DialogTitle>{t('priceTracking.chooser.title', { storefront: sellerName })}</DialogTitle>
           <DialogDescription>{t('priceTracking.chooser.description')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={search} className="space-y-2">
@@ -82,11 +82,14 @@ export function ProductChooser({
           {products.isFetching ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              {t('priceTracking.chooser.searching', { storefront })}
+              {t('priceTracking.chooser.searching', { storefront: sellerName })}
             </p>
           ) : products.isError ? (
             <p className="text-sm text-destructive">
-              {errorText(products.error, t('priceTracking.chooser.failed', { storefront }))}
+              {errorText(
+                products.error,
+                t('priceTracking.chooser.failed', { storefront: sellerName }),
+              )}
             </p>
           ) : products.data?.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('priceTracking.chooser.empty')}</p>

@@ -1,10 +1,12 @@
 package pricetracking
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -58,13 +60,17 @@ type registered struct {
 
 // New returns price tracking over sellers, normally seller.All(). newLimiter
 // builds the rate limiter kept under a key; the server's own shares it between
-// its instances when it is set up to.
+// its instances when it is set up to. Sellers that share a rate limit get one.
 func New(db *bun.DB, igdb StoreIDs, sellers []seller.Seller, newLimiter func(key string, rps float64, burst int) ratelimit.Limiter) *Module {
 	m := &Module{db: db, igdb: igdb, now: func() time.Time { return time.Now().UTC() }, patience: sellerPatience}
+	limiters := map[string]ratelimit.Limiter{}
 	for _, s := range sellers {
 		facts := s.Facts()
-		limiter := newLimiter("price_"+facts.Name, float64(facts.Rate.PerHour)/time.Hour.Seconds(), facts.Rate.Burst)
-		m.sellers = append(m.sellers, registered{Seller: s, facts: facts, client: seller.NewClient(facts.Rate, limiter, observability.HTTPTransport())})
+		of := cmp.Or(facts.RateOf, facts.Name)
+		if limiters[of] == nil {
+			limiters[of] = newLimiter("price_"+of, float64(facts.Rate.PerHour)/time.Hour.Seconds(), facts.Rate.Burst)
+		}
+		m.sellers = append(m.sellers, registered{Seller: s, facts: facts, client: seller.NewClient(facts.Rate, limiters[of], observability.HTTPTransport())})
 	}
 	return m
 }
@@ -89,6 +95,19 @@ func (m *Module) sellerNamed(name string) (registered, error) {
 		}
 	}
 	return registered{}, fmt.Errorf("seller %q: %w", name, ErrNotFound)
+}
+
+// askable is sellerNamed for a Seller about to be asked: one that is switched off
+// is ErrNotFound too.
+func (m *Module) askable(ctx context.Context, name string) (registered, error) {
+	off, err := switchedOff(ctx, m.db)
+	if err != nil {
+		return registered{}, err
+	}
+	if slices.Contains(off, name) {
+		return registered{}, fmt.Errorf("seller %q is switched off: %w", name, ErrNotFound)
+	}
+	return m.sellerNamed(name)
 }
 
 // region returns the user's deal region.

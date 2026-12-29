@@ -28,6 +28,7 @@ const (
 	// humbleDownload is the delivery method of what redeems on Humble Bundle
 	// itself; the others are keys for other stores.
 	humbleDownload = "download"
+	humbleSteam    = "steam"
 	humblePreorder = "preorder"
 
 	// humbleSearchLimit is how many products a search by title asks for.
@@ -49,9 +50,14 @@ var (
 	humbleCountry      = regexp.MustCompile(`^[A-Z]{2}$`)
 )
 
-// HumbleBundle is Humble Bundle as a Seller of the products it delivers as a
-// download. A product ID is the name in its page's address,
-// "legends-of-eisenwald".
+// HumbleBundle is Humble Bundle as a Seller of the products it delivers in one
+// way: as a download, or as a Steam key (SteamKeys). A product ID is the name in
+// its page's address, "legends-of-eisenwald".
+//
+// A product delivered in several ways can have a price for each, and the search
+// shows only one of them. The search for downloads shows the download's; a Steam
+// key's is then read from the product's page, and can't be known behind the age
+// check.
 //
 // Humble prices a request for the country it comes from, which its pages name,
 // so only a deal region that is the server's own country has prices; nothing is
@@ -61,23 +67,54 @@ var (
 // DLC. Nor is a soundtrack reported as an extra: its title doesn't tell it from
 // a set with the game.
 type HumbleBundle struct {
-	mu sync.Mutex
-	// action is the ID of the site's search, empty until it is found.
-	action string
+	// delivery is how the products it sells are delivered.
+	delivery string
+	action   *humbleAction
 }
 
-// NewHumbleBundle returns the Humble Bundle Seller.
-func NewHumbleBundle() *HumbleBundle { return &HumbleBundle{} }
+// humbleAction is the ID of the site's search, empty until it is found.
+type humbleAction struct {
+	mu sync.Mutex
+	id string
+}
+
+func (a *humbleAction) load() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.id
+}
+
+func (a *humbleAction) store(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.id = id
+}
+
+// NewHumbleBundle returns the Seller of Humble Bundle's downloads.
+func NewHumbleBundle() *HumbleBundle {
+	return &HumbleBundle{delivery: humbleDownload, action: &humbleAction{}}
+}
+
+// SteamKeys returns the Seller of Humble Bundle's Steam keys, which shares what h
+// finds out about the site.
+func (h *HumbleBundle) SteamKeys() *HumbleBundle {
+	return &HumbleBundle{delivery: humbleSteam, action: h.action}
+}
 
 // Facts implements Seller. Humble publishes no rate limit; the rate is a modest
-// one of our own, at most 600 requests in any hour, with room for the search
-// that has to look through the site's scripts, some 35 requests. IGDB has no IDs
-// of Humble's products.
+// one of our own, at most 600 requests in any hour for both of its Sellers
+// together, with room for the search that has to look through the site's scripts,
+// some 35 requests. IGDB has no IDs of Humble's products.
 func (h *HumbleBundle) Facts() Facts {
-	return Facts{
-		Name: "humble-bundle", Storefront: "humble-bundle", Platforms: pcPlatforms,
-		BatchSize: 1, Rate: Rate{PerHour: 540, Burst: 60},
+	const name = "humble-bundle"
+	f := Facts{
+		Name: name, Storefront: name, Platforms: pcPlatforms,
+		BatchSize: 1, Rate: Rate{PerHour: 540, Burst: 60}, OptIn: true,
 	}
+	if h.delivery == humbleSteam {
+		f.Name, f.DisplayName, f.Storefront, f.RateOf = "humble-bundle-steam", "Humble Bundle (Steam key)", "steam", name
+	}
+	return f
 }
 
 // Prices implements Seller.
@@ -94,67 +131,101 @@ func (h *HumbleBundle) Prices(ctx context.Context, c *Client, ids []string, regi
 }
 
 // Search implements Seller. Humble's search names no country a product isn't
-// sold in, so one of those shows its price until it is followed.
+// sold in, so one of those shows its price until it is followed. Steam keys are
+// not found at all in a deal region Humble has no prices for. One whose price
+// takes a request of its own is found only if its title has every word of title.
 func (h *HumbleBundle) Search(ctx context.Context, c *Client, title, region string) ([]Product, error) {
 	country, found, err := h.search(ctx, c, title, humbleSearchLimit)
 	if err != nil {
 		return nil, fmt.Errorf("humble bundle: search: %w", err)
 	}
+	if h.delivery != humbleDownload && country != region {
+		return nil, nil
+	}
 	var products []Product
 	for _, f := range found {
-		p, err := f.offer().product(f.Slug, country, region)
+		p, err := f.offer(h.delivery).product(f.Slug, country, region)
 		if err != nil {
 			return nil, fmt.Errorf("humble bundle: search: product %s: %w", f.Slug, err)
 		}
 		// One without a price can't be bought, whatever the region.
-		if f.URL == humbleStorePath+"/"+f.Slug && humbleHasPrice(f.Price) && p.State != enum.ListingGone && !p.Extra {
-			products = append(products, p)
+		if f.URL != humbleStorePath+"/"+f.Slug || !humbleHasPrice(f.Price) || p.State == enum.ListingGone || p.Extra {
+			continue
 		}
+		if !h.pricedBySearch(f) {
+			if !hasWords(f.Title, title) {
+				continue // not worth a request
+			}
+			var gated bool
+			if p, gated, err = h.page(ctx, c, f.Slug, region); err != nil {
+				return nil, fmt.Errorf("humble bundle: search: product %s: %w", f.Slug, err)
+			}
+			if gated || p.State == enum.ListingGone {
+				continue
+			}
+		}
+		products = append(products, p)
 	}
 	return products, nil
 }
 
+// pricedBySearch reports whether the price the search shows of f is the one of
+// h's delivery.
+func (h *HumbleBundle) pricedBySearch(f humbleFound) bool {
+	return h.delivery == humbleDownload || len(f.Delivery) == 1
+}
+
 // product asks for one product.
 func (h *HumbleBundle) product(ctx context.Context, c *Client, id, region string) (Product, error) {
+	p, gated, err := h.page(ctx, c, id, region)
+	if gated {
+		return h.gated(ctx, c, id, region)
+	}
+	return p, err
+}
+
+// page reads one product from its page. gated: the page is behind the age check.
+func (h *HumbleBundle) page(ctx context.Context, c *Client, id, region string) (p Product, gated bool, err error) {
 	gone := Product{ID: id, State: enum.ListingGone}
 	if !humbleID.MatchString(id) {
-		return gone, nil
+		return gone, false, nil
 	}
 	path := humbleStorePath + "/" + id
-	document, err := c.withoutRedirects().getPage(ctx, humblePageURL(id))
+	document, err := c.withoutRedirects().getPage(ctx, humblePageURL(id, h.delivery))
 	var status *statusError
 	switch {
 	case errors.Is(err, errNotFound):
-		return gone, nil
+		return gone, false, nil
 	case errors.As(err, &status) && status.location != "":
 		to, parseErr := url.Parse(status.location)
 		switch {
 		case parseErr == nil && to.Path == humbleStorePath:
-			return gone, nil
+			return gone, false, nil
 		case parseErr == nil && to.Path == path+"/age-gate":
-			return h.gated(ctx, c, id, region)
+			return Product{}, true, nil
 		}
-		return Product{}, fmt.Errorf("a redirect to %s", status.location)
+		return Product{}, false, fmt.Errorf("a redirect to %s", status.location)
 	case err != nil:
-		return Product{}, err
+		return Product{}, false, err
 	}
 
 	text := humbleText(document)
 	country, err := humblePageCountry(text)
 	if err != nil {
-		return Product{}, err
+		return Product{}, false, err
 	}
 	data, ok := humbleObject(text, "data", func(d humblePage) bool { return d.Product != nil })
 	if !ok {
-		return Product{}, errors.New("no product on its page")
+		return Product{}, false, errors.New("no product on its page")
 	}
 	if data.Product.Available == nil || data.Product.Inventory == "" {
-		return Product{}, errors.New("the page doesn't say whether the product is sold")
+		return Product{}, false, errors.New("the page doesn't say whether the product is sold")
 	}
-	if !data.pricesDownload() {
-		return Product{}, errors.New("the page doesn't show the price of the download")
+	if !data.showsPriceOf(h.delivery) {
+		return Product{}, false, fmt.Errorf("the page doesn't show the price of the delivery %q", h.delivery)
 	}
-	return data.offer().product(id, country, region)
+	p, err = data.offer(h.delivery).product(id, country, region)
+	return p, false, err
 }
 
 // gated asks the search for the product id, whose page is behind the age check.
@@ -167,10 +238,13 @@ func (h *HumbleBundle) gated(ctx context.Context, c *Client, id, region string) 
 	if i < 0 {
 		return Product{}, errors.New("behind the age check, and not in the search")
 	}
-	return found[i].offer().product(id, country, region)
+	if country == region && !h.pricedBySearch(found[i]) {
+		return Product{}, errors.New("behind the age check, and the search doesn't show the price of its key")
+	}
+	return found[i].offer(h.delivery).product(id, country, region)
 }
 
-// search returns the downloads the site's search finds for query, at most limit,
+// search returns what the site's search finds for query, at most limit products,
 // and the country Humble prices them for.
 func (h *HumbleBundle) search(ctx context.Context, c *Client, query string, limit int) (string, []humbleFound, error) {
 	c = c.withoutRedirects()
@@ -183,9 +257,7 @@ func (h *HumbleBundle) search(ctx context.Context, c *Client, query string, limi
 	if err != nil {
 		return "", nil, err
 	}
-	h.mu.Lock()
-	action := h.action
-	h.mu.Unlock()
+	action := h.action.load()
 	if action != "" {
 		found, err := h.runSearch(ctx, c, action, query, limit)
 		var status *statusError
@@ -197,9 +269,7 @@ func (h *HumbleBundle) search(ctx context.Context, c *Client, query string, limi
 	if action, err = findHumbleSearch(ctx, c, page); err != nil {
 		return "", nil, err
 	}
-	h.mu.Lock()
-	h.action = action
-	h.mu.Unlock()
+	h.action.store(action)
 	found, err := h.runSearch(ctx, c, action, query, limit)
 	return country, found, err
 }
@@ -243,7 +313,7 @@ func (h *HumbleBundle) runSearch(ctx context.Context, c *Client, action, query s
 		{"_1_query", query},
 		{"_1_page", "1"},
 		{"_1_hitsPerPage", strconv.Itoa(limit)},
-		{"_1_filters", `{"refinementList":{"deliveryMethods":["` + humbleDownload + `"]}}`},
+		{"_1_filters", `{"refinementList":{"deliveryMethods":["` + h.delivery + `"]}}`},
 		{"0", `[null,"$K1"]`},
 	}, func(_ string, body io.Reader) (err error) {
 		answer, err = io.ReadAll(body)
@@ -265,11 +335,10 @@ func (h *HumbleBundle) runSearch(ctx context.Context, c *Client, action, query s
 	return nil, errors.New("no products in the answer")
 }
 
-// humblePageURL returns the address of a product's page, with the download
-// chosen: without that the page shows the price of the Steam key, where there is
-// one, and it may be another.
-func humblePageURL(id string) string {
-	return humbleURL + humbleStorePath + "/" + id + "?via=" + humbleDownload
+// humblePageURL returns the address of a product's page with the delivery chosen,
+// which can each have a price of their own.
+func humblePageURL(id, delivery string) string {
+	return humbleURL + humbleStorePath + "/" + id + "?via=" + delivery
 }
 
 // humbleText returns the data in a page's scripts. Each has a part of it, in
@@ -345,10 +414,10 @@ type humblePage struct {
 	Price json.RawMessage `json:"displayPrice"`
 }
 
-// pricesDownload reports whether the page's price, if any, is that of the
-// download. Some products have no variant for it and come with it all the same;
-// their one price is the download's too.
-func (d humblePage) pricesDownload() bool {
+// showsPriceOf reports whether the page's price, if any, is that of delivery. Some
+// products come as a download and have no variant for it; their one price is the
+// download's too.
+func (d humblePage) showsPriceOf(delivery string) bool {
 	var price struct {
 		SKU string `json:"sku"`
 	}
@@ -357,19 +426,19 @@ func (d humblePage) pricesDownload() bool {
 	}
 	listed := false
 	for _, v := range d.Product.Variants {
-		if v.Via == humbleDownload {
+		if v.Via == delivery {
 			if v.SKU == price.SKU {
 				return true
 			}
 			listed = true
 		}
 	}
-	return !listed
+	return !listed && (delivery == humbleDownload || len(d.Product.Variants) == 0)
 }
 
-func (d humblePage) offer() humbleOffer {
+func (d humblePage) offer(as string) humbleOffer {
 	o := humbleOffer{
-		title: d.Product.Title, tag: d.Product.Tag, delivery: d.Product.Delivery, price: d.Price,
+		as: as, title: d.Product.Title, tag: d.Product.Tag, delivery: d.Product.Delivery, price: d.Price,
 		restricted: !*d.Product.Available, withdrawn: d.Product.Inventory == "permanentlyOutOfStock",
 	}
 	for _, s := range d.Product.Systems {
@@ -390,12 +459,14 @@ type humbleFound struct {
 	Price    json.RawMessage `json:"displayPrice"`
 }
 
-func (f humbleFound) offer() humbleOffer {
-	return humbleOffer{title: f.Title, tag: f.Tag, delivery: f.Delivery, systems: f.Systems, price: f.Price}
+func (f humbleFound) offer(as string) humbleOffer {
+	return humbleOffer{as: as, title: f.Title, tag: f.Tag, delivery: f.Delivery, systems: f.Systems, price: f.Price}
 }
 
 // humbleOffer is what a page or the search says of a product.
 type humbleOffer struct {
+	// as is the delivery it is sold with.
+	as                string
 	title, tag        string
 	delivery, systems []string
 	price             json.RawMessage
@@ -411,8 +482,8 @@ func (o humbleOffer) product(id, country, region string) (Product, error) {
 	if o.title == "" {
 		return Product{}, errors.New("no title")
 	}
-	p := Product{ID: id, Title: o.title, URL: humblePageURL(id), Extra: demoTitle.MatchString(o.title), State: enum.ListingGone}
-	if !slices.Contains(o.delivery, humbleDownload) ||
+	p := Product{ID: id, Title: o.title, URL: humblePageURL(id, o.as), Extra: demoTitle.MatchString(o.title), State: enum.ListingGone}
+	if !slices.Contains(o.delivery, o.as) ||
 		!slices.ContainsFunc(humbleSystems, func(s string) bool { return slices.Contains(o.systems, s) }) {
 		return p, nil
 	}

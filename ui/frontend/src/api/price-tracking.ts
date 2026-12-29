@@ -21,6 +21,7 @@ interface DefaultsApi {
 
 interface PriceTrackingApi {
   enabled: boolean;
+  humble_bundle: boolean;
   storefronts: string[];
   tracks_any: boolean;
   has_untracked: boolean;
@@ -48,12 +49,20 @@ interface GameApi {
   storefronts_chosen: boolean;
   tracked: boolean;
   min_discount: number;
-  sellers: (Omit<PriceSeller, 'listings'> & { listings: ListingApi[] })[];
+  sellers: {
+    seller: string;
+    seller_name: string;
+    storefront: string;
+    outcome: PriceSeller['outcome'];
+    never_asked: boolean;
+    listings: ListingApi[];
+  }[];
 }
 
 function toPriceTracking({ defaults: d, ...r }: PriceTrackingApi): PriceTracking {
   return {
     enabled: r.enabled,
+    humbleBundle: r.humble_bundle,
     storefronts: r.storefronts,
     tracksAny: r.tracks_any,
     hasUntracked: r.has_untracked,
@@ -76,7 +85,11 @@ function toGame(r: GameApi): GamePriceTracking {
     tracked: r.tracked,
     minDiscount: r.min_discount,
     sellers: r.sellers.map((s) => ({
-      ...s,
+      seller: s.seller,
+      sellerName: s.seller_name,
+      storefront: s.storefront,
+      outcome: s.outcome,
+      neverAsked: s.never_asked,
       listings: s.listings.map((l) => ({
         id: l.id,
         title: l.title,
@@ -111,9 +124,16 @@ export async function savePriceDefaults(d: PriceDefaultsInput): Promise<PriceTra
   );
 }
 
-/** Switches price tracking on or off for the whole server; for admins. */
-export async function switchPriceTracking(enabled: boolean): Promise<PriceTracking> {
-  return toPriceTracking(await api.put<PriceTrackingApi>('/admin/price-tracking', { enabled }));
+/** The admin's switches for the whole server. One left out stays as it is. */
+export type PriceTrackingSwitches = Partial<Pick<PriceTracking, 'enabled' | 'humbleBundle'>>;
+
+export async function switchPriceTracking(s: PriceTrackingSwitches): Promise<PriceTracking> {
+  return toPriceTracking(
+    await api.put<PriceTrackingApi>('/admin/price-tracking', {
+      enabled: s.enabled,
+      humble_bundle: s.humbleBundle,
+    }),
+  );
 }
 
 /** Starts a Price check of all the user's Listings; null when there are none to check. */

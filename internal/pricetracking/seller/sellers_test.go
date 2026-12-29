@@ -718,7 +718,7 @@ func TestPrices_UnreadableIDIsGone(t *testing.T) {
 	for _, s := range All() {
 		c := NewClient(Rate{}, noLimit{}, answer(http.StatusInternalServerError, ""))
 		for _, id := range []string{"", "witcher", "../admin", "sub/x y", "xbox36066acd000-1111"} {
-			if s.Facts().Name == "humble-bundle" && humbleID.MatchString(id) {
+			if strings.HasPrefix(s.Facts().Name, "humble-bundle") && humbleID.MatchString(id) {
 				continue // any word can be the name of a page there
 			}
 			p := pricesByID(t, s, c, []string{id}, "dk")[id]

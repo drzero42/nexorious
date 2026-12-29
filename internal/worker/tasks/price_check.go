@@ -52,13 +52,13 @@ func StartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, u
 	if err != nil || len(sellers) == 0 {
 		return joblifecycle.Created{}, err
 	}
+	names, err := pricetracking.LoadSellerNames(ctx, db)
+	if err != nil {
+		return joblifecycle.Created{}, err
+	}
 	items := make([]joblifecycle.NewItem, 0, len(sellers))
 	for _, s := range sellers {
-		name, err := sellerDisplayName(ctx, db, s)
-		if err != nil {
-			return joblifecycle.Created{}, err
-		}
-		items = append(items, joblifecycle.NewItem{UserID: userID, ItemKey: s, SourceTitle: name})
+		items = append(items, joblifecycle.NewItem{UserID: userID, ItemKey: s, SourceTitle: names.Of(s)})
 	}
 	priority := models.JobPriorityLow
 	if source == models.JobSourceManual {
@@ -110,15 +110,6 @@ func cancelActive(ctx context.Context, lc *joblifecycle.Module, jobs *bun.Select
 		}
 	}
 	return nil
-}
-
-// sellerDisplayName is the name a user knows a Seller by: its Storefront's.
-func sellerDisplayName(ctx context.Context, db bun.IDB, name string) (string, error) {
-	display, err := storefrontDisplayName(ctx, db, name)
-	if display == "" {
-		display = name
-	}
-	return display, err
 }
 
 // QueuePriceCheck is the River queue of the Price check's items. They wait on
@@ -241,17 +232,16 @@ type wishlistEvent struct {
 
 // noticeEvents returns one event for each kind there are notices of.
 func noticeEvents(ctx context.Context, tx bun.Tx, job *models.Job, notices []pricetracking.Notice) ([]wishlistEvent, error) {
+	if len(notices) == 0 {
+		return nil, nil
+	}
+	names, err := pricetracking.LoadSellerNames(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	byKind := map[pricetracking.NoticeKind][]notify.WishlistListing{}
-	names := map[string]string{}
 	for _, n := range notices {
-		if _, ok := names[n.Seller]; !ok {
-			name, err := sellerDisplayName(ctx, tx, n.Seller)
-			if err != nil {
-				return nil, err
-			}
-			names[n.Seller] = name
-		}
-		l := notify.WishlistListing{Game: n.GameTitle, Edition: n.Edition, Seller: names[n.Seller], URL: n.Listing.URL}
+		l := notify.WishlistListing{Game: n.GameTitle, Edition: n.Edition, Seller: names.Of(n.Seller), URL: n.Listing.URL}
 		if n.Kind == pricetracking.NoticeOnTarget {
 			l.Free = n.Listing.State == enum.ListingFree
 			l.Discount = n.Listing.Discount

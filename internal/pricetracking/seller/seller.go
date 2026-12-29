@@ -29,6 +29,9 @@ type Facts struct {
 	// Name identifies the Seller in the database. A Storefront's own Seller
 	// has the Storefront's slug.
 	Name string
+	// DisplayName is what the user knows a key seller by, in every language.
+	// Empty for a Storefront's own Seller, which goes by the Storefront's name.
+	DisplayName string
 	// Storefront is the slug of the Storefront its products redeem on.
 	Storefront string
 	// Platforms are the names of the Platforms it sells products for.
@@ -39,12 +42,18 @@ type Facts struct {
 	// BatchSize is the most product IDs one Prices call takes.
 	BatchSize int
 	Rate      Rate
+	// RateOf names the Seller whose rate limit this one shares, as both ask the
+	// same site; empty for a limit of its own. The two have the same Rate.
+	RateOf string
+	// OptIn: it is asked only while the admin allows that, as asking it is a risk
+	// for the server.
+	OptIn bool
 }
 
 // pcPlatforms is what every product of Steam, GOG and the Epic Games Store
-// counts for, and every download for one of them at itch.io and Humble Bundle,
-// whatever systems its store page names: a Windows game also runs on Linux through Proton
-// (#2189).
+// counts for, and every download for one of them at itch.io and every product for
+// one of them at Humble Bundle, whatever systems its store page names: a Windows
+// game also runs on Linux through Proton (#2189).
 var pcPlatforms = []string{"pc-windows", "mac", "pc-linux"}
 
 // Rate is a Seller's rate limit, shared by every user on the server. At most
@@ -151,5 +160,6 @@ func hasWords(name, title string) bool {
 
 // All returns every registered Seller, in the order they are shown.
 func All() []Seller {
-	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore(), NewEpicGamesStore(), NewItchIO(), NewHumbleBundle()}
+	humble := NewHumbleBundle()
+	return []Seller{NewSteam(), humble.SteamKeys(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore(), NewEpicGamesStore(), NewItchIO(), humble}
 }

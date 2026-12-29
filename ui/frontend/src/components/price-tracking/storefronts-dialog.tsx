@@ -45,9 +45,14 @@ export function StorefrontsDialog({ userGameId, game, defaults, onClose }: Store
   };
   const nameOf = (slug: string) => all.find((s) => s.name === slug)?.display_name ?? slug;
   const usable = found.data?.filter((s) => s.outcome === 'found') ?? [];
-  const lost = game.sellers
-    .filter((s) => s.listings.length > 0 && !selected.includes(s.storefront))
-    .map((s) => nameOf(s.storefront));
+  // Each storefront once, whichever of its sellers the products are from.
+  const lost = [
+    ...new Set(
+      game.sellers
+        .filter((s) => s.listings.length > 0 && !selected.includes(s.storefront))
+        .map((s) => nameOf(s.storefront)),
+    ),
+  ];
 
   // Where the tracked game is found by now, but isn't followed yet.
   const foundNow =

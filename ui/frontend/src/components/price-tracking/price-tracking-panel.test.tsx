@@ -23,8 +23,28 @@ const listing = {
   max_price_ignored: false,
 };
 
-const steam = { seller: 'steam', storefront: 'steam', outcome: 'found', listings: [listing] };
-const gog = { seller: 'gog', storefront: 'gog', outcome: 'not_found', listings: [] };
+const steam = {
+  seller: 'steam',
+  seller_name: 'Steam',
+  storefront: 'steam',
+  outcome: 'found',
+  never_asked: false,
+  listings: [listing],
+};
+const gog = {
+  seller: 'gog',
+  seller_name: 'GOG',
+  storefront: 'gog',
+  outcome: 'not_found',
+  never_asked: false,
+  listings: [],
+};
+const steamKeys = {
+  ...steam,
+  seller: 'humble-bundle-steam',
+  seller_name: 'Humble Bundle (Steam key)',
+  listings: [{ ...listing, id: 'l3', title: 'Hades II key' }],
+};
 
 const untracked = {
   platforms: ['pc-windows'],
@@ -194,6 +214,39 @@ describe('PriceTrackingPanel', () => {
     expect(shown.getAllByText('On target')).toHaveLength(1);
     expect(shown.getByText(/^No longer sold/)).toBeInTheDocument();
     expect(screen.queryByText(/GOG/)).not.toBeInTheDocument();
+  });
+
+  it('names a key seller by its own name', async () => {
+    serve({ ...tracked, sellers: [steam, steamKeys] });
+    show();
+    const keys = await screen.findByRole('region', { name: 'Humble Bundle (Steam key)' });
+    expect(within(keys).getByText('Hades II key')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Steam' })).toBeInTheDocument();
+  });
+
+  it('offers to search a seller the game was never looked for at', async () => {
+    const user = userEvent.setup();
+    const keys = { ...steamKeys, outcome: '', never_asked: true, listings: [] };
+    serve({ ...tracked, sellers: [steam, keys] });
+    server.use(
+      http.get(`${GAME}/sellers/humble-bundle-steam/products`, () => {
+        // The first look settles that it isn't there.
+        const looked = { ...keys, outcome: 'not_found', never_asked: false };
+        server.use(
+          http.get(GAME, () => HttpResponse.json({ ...tracked, sellers: [steam, looked] })),
+        );
+        return HttpResponse.json({ products: [] });
+      }),
+    );
+    show();
+    expect(
+      await screen.findByText('Not looked for yet on Humble Bundle (Steam key)'),
+    ).toBeInTheDocument();
+    await user.click(await button('Search on Humble Bundle (Steam key)'));
+    expect(
+      await screen.findByRole('dialog', { name: 'Find a product on Humble Bundle (Steam key)' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Not found on Humble Bundle (Steam key)')).toBeInTheDocument();
   });
 
   it('says so when no storefront sells for the wanted platforms', async () => {

@@ -410,6 +410,7 @@
     "failed": "Could not save the change.",
     "nothingSold": "None of your storefronts sells for the platforms you want this game on.",
     "notFound": "Not found on {{storefront}}",
+    "neverAsked": "Not looked for yet on {{storefront}}",
     "unanswered": "Could not look for this game on {{storefront}}.",
     "search": "Search",
     "searchOn": "Search on {{storefront}}",

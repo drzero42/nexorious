@@ -5,7 +5,7 @@ sidebar:
 
 # Tracking prices
 
-Nexorious can follow the price of a game on your [wishlist](library.md#wishlist) and [notify you](notifications.md) when it is cheap enough. It follows prices on Steam, GOG, the Microsoft Store, the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and Humble Bundle, and asks those stores themselves, so [no price site learns what you want to buy](#where-prices-come-from).
+Nexorious can follow the price of a game on your [wishlist](library.md#wishlist) and [notify you](notifications.md) when it is cheap enough. It follows prices on Steam, GOG, the Microsoft Store, the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and, if whoever runs the server has [turned it on](../admin/admin-section.md#price-tracking), Humble Bundle, including its Steam keys. It asks those stores themselves, so [no price site learns what you want to buy](#where-prices-come-from).
 
 If you don't see **Track prices** on a wishlisted game, whoever runs the server has [turned price tracking off](../admin/admin-section.md#price-tracking).
 
@@ -32,7 +32,7 @@ You also choose there how often prices are checked: every hour, daily, weekly or
 
 ## Choosing products
 
-When Nexorious is sure of the product, it follows it at once. Otherwise the game's page shows **Choose a product**: pick one or more, such as the standard and the deluxe edition. **Find a product** opens the same list at any time, and can search with other words. A storefront without the game is shown as **Not found**, with a **Search** in case it goes by another name there.
+When Nexorious is sure of the product, it follows it at once. Otherwise the game's page shows **Choose a product**: pick one or more, such as the standard and the deluxe edition. **Find a product** opens the same list at any time, and can search with other words. A storefront without the game is shown as **Not found**, with a **Search** in case it goes by another name there. **Not looked for yet** means that Nexorious learned to follow prices there after you started tracking the game: **Search** looks for it.
 
 For each product the page shows the last price, the discount, when it was checked, and whether it is on target. Instead of a price, or next to one, it can say:
 
@@ -46,7 +46,7 @@ For each product the page shows the last price, the discount, when it was checke
 
 ### Products found by title
 
-On Steam, GOG and the Microsoft Store, Nexorious goes by the products IGDB lists for the game. Where IGDB lists none, and always on the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and Humble Bundle, it goes by the title. It then follows a product at once when it has exactly the game's title, is sold in your deal region, and no other product for the platforms you want has a title that starts with the game's. If there are others, such as a bundle with the DLC, a deluxe edition or a Nintendo Switch 2 Edition, you choose.
+On Steam, GOG and the Microsoft Store, Nexorious goes by the products IGDB lists for the game. Where IGDB lists none, and always on the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and Humble Bundle, its Steam keys included, it goes by the title. It then follows a product at once when it has exactly the game's title, is sold in your deal region, and no other product for the platforms you want has a title that starts with the game's. If there are others, such as a bundle with the DLC, a deluxe edition or a Nintendo Switch 2 Edition, you choose.
 
 A different game with the same name could be followed by mistake: its title and price are on the page, and you can remove it. In some countries the [PlayStation Store](#playstation-store) titles games so that you usually choose yourself.
 
@@ -76,7 +76,7 @@ If you change your deal region, the prices are looked up again there. A maximum 
 
 ## The Wishlist page
 
-Your **Wishlist** page shows each tracked game's best price, with the discount, the storefront and, when it isn't the standard one, the edition. A product on target goes before one that isn't; after that the best price is a free one, then the lowest. Between prices in different currencies, the highest discount wins.
+Your **Wishlist** page shows each tracked game's best price, with the discount, who sells it and, when it isn't the standard one, the edition. A product on target goes before one that isn't; after that the best price is a free one, then the lowest. Between prices in different currencies, the highest discount wins.
 
 A game without a price says why, such as **Choose a product** or **Not sold in your region**: open it to sort that out. **Only games on target** shows just the games you can buy at your price.
 
@@ -129,9 +129,16 @@ itch.io doesn't say what is DLC, so you always choose a DLC there yourself, and 
 
 ### Humble Bundle
 
-It is only worth choosing when your deal region is the country your Nexorious server is in. Humble always answers with the prices of the country it is asked from, so in any other deal region everything there shows as **Not sold in your region**.
+Humble Bundle is only there if whoever runs the server has [turned it on](../admin/admin-section.md#price-tracking). It sometimes refuses to answer, so looking for a game there can fail.
 
-Only games Humble delivers as a download are followed, at the price of the download. One for Windows, Mac or Linux counts for all three, and a game you want only on a console isn't followed there. A game it sells only as a key for Steam or another store isn't found, and where it sells both, the Steam key can have another price. The Humble Choice member discount is ignored.
+Humble sells games as a download and as a key for Steam. The two are followed apart, as each can have its own price:
+
+- **Downloads** are followed when you buy from **Humble Bundle**.
+- **Steam keys** are followed when you buy from **Steam**, next to Steam's own price. They show as **Humble Bundle (Steam key)**.
+
+Humble Bundle is only worth choosing when your deal region is the country your Nexorious server is in. Humble always answers with the prices of the country it is asked from, so in any other deal region its downloads show as **Not sold in your region**, and its Steam keys aren't found. A Steam key you already follow shows as **Not sold in your region** too.
+
+A game for Windows, Mac or Linux counts for all three, and one you want only on a console isn't followed there. A game sold only as a key for another store, such as Epic or Ubisoft, isn't found. Neither is the Steam key of a mature game that Humble also sells in another way, since Humble shows its price only after an age check. The Humble Choice member discount is ignored.
 
 Humble doesn't reliably say what is DLC, so you always choose a DLC there yourself, and a game's DLC can be among the products offered for the game.
 

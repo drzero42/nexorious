@@ -34,6 +34,14 @@
 // lookups, gives each one the Client that holds its rate limit, and reuses a
 // price another user's lookup fetched within the hour (quotes.go).
 //
+// A Storefront can have several Sellers: its own, and key sellers whose products
+// redeem there. A game wanted from it is looked for at each of them, and one of
+// them having it is enough for the Storefront to have it. LoadSellerNames has what
+// the user knows them by (names.go).
+//
+// The admin's switches are in switch.go: one for all price tracking, and one, off
+// until it is turned on, for the Sellers marked seller.Facts.OptIn.
+//
 // The rules of a Price target are in target.go: whether a Listing is on
 // target, and when the user is told of it, once per sale. Check looks up one
 // Seller's Listings of one user and leaves what the user is to be told on the

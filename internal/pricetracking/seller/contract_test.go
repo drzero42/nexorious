@@ -94,6 +94,13 @@ var contract = map[string]known{
 		priced: "legends-of-eisenwald", gone: "pivvot", unknown: "nope-not-here-xyz",
 		restricted: "legends-of-eisenwald", restrictedIn: "us",
 	},
+	// Its search for the title was not recorded, as Humble answered that one with a
+	// bot check: the answer is the Steam keys of the recorded search for downloads.
+	"humble-bundle-steam": {
+		region: "dk", search: "Legends of Eisenwald", title: "Legends of Eisenwald",
+		priced: "legends-of-eisenwald", free: "back-then", gone: "pivvot", unknown: "nope-not-here-xyz",
+		restricted: "legends-of-eisenwald", restrictedIn: "us",
+	},
 }
 
 type noLimit struct{}
@@ -112,6 +119,14 @@ func TestSellerContract(t *testing.T) {
 			}
 			if facts.Storefront == "" || facts.BatchSize < 1 || facts.Rate.PerHour < 1 || facts.Rate.Burst < 1 {
 				t.Errorf("facts = %+v, want a storefront, a batch size and a rate", facts)
+			}
+			if own := facts.Name == facts.Storefront; own != (facts.DisplayName == "") {
+				t.Errorf("facts = %+v, want a display name for a key seller only", facts)
+			}
+			if facts.RateOf != "" && !slices.ContainsFunc(All(), func(o Seller) bool {
+				return o.Facts().Name == facts.RateOf && o.Facts().RateOf == "" && o.Facts().Rate == facts.Rate
+			}) {
+				t.Errorf("facts = %+v, want the rate of the Seller it shares it with", facts)
 			}
 			if len(facts.Platforms) == 0 {
 				t.Error("the Seller sells for no Platform")

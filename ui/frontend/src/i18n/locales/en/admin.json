@@ -255,6 +255,8 @@
       "description": "Lets users track the prices of games on their wishlist.",
       "label": "Track prices on this server",
       "detail": "Turning it off hides price tracking from everyone and stops the price checks. What users track is kept for when you turn it on again.",
+      "humbleLabel": "Ask Humble Bundle for prices",
+      "humbleDetail": "Humble's site rules out automated requests without permission, and it may refuse or block your server. Turning it off hides Humble Bundle from price tracking. What users follow there is kept.",
       "failed": "Could not change price tracking."
     }
   },

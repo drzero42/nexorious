@@ -16,7 +16,7 @@ We decided that `internal/pricetracking` is the only non-test Go code that write
 - **Whether a Game is on target is decided twice**, in Go for what is shown and in SQL for the Wishlist's filter, which is paginated. One test holds the two together.
 - **A Seller's outage is told of once per user**, and its end once. A Seller that didn't answer the user's last check has a row in `price_seller_outages`. An outage the user saw through a check they asked for counts as told.
 - **A fetched price is reused for an hour** for other users in the same Deal region, since it is public. A user's own check is never answered with the price they already have.
-- **The admin's switch keeps everything.** Off, the module has nothing to check, so no check starts, and the API refuses the rest. The Listings and Price targets stay for when it is on again.
+- **The admin's switch keeps everything.** Off, the module has nothing to check, so no check starts, and the API refuses the rest. The Listings and Price targets stay for when it is on again. A second switch, off until the admin turns it on, does the same for Humble Bundle's Sellers alone (ADR 0023).
 
 ## Considered options
 

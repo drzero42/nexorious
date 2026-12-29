@@ -281,6 +281,36 @@ func TestPriceCheck_SellerNotAnswering(t *testing.T) {
 	wantSent(t, "GOG still back", sent)
 }
 
+// A key seller goes by its own name, not its Storefront's or its ID.
+func TestPriceCheck_KeySellerName(t *testing.T) {
+	r := newPriceCheckRig(t)
+	const id, name = "humble-bundle-steam", "Humble Bundle (Steam key)"
+	if err := pricetracking.SetHumbleBundleEnabled(context.Background(), testDB, true); err != nil {
+		t.Fatal(err)
+	}
+	keys := &shelfSeller{name: id, price: map[string]int64{"Celeste": 4000}}
+	r.worker.Prices = pricetracking.New(testDB, storeIDs{}, []seller.Seller{r.steam, keys},
+		func(string, float64, int) ratelimit.Limiter { return ratelimit.NewLocal(1000, 1000) })
+	if _, err := testDB.ExecContext(context.Background(), `UPDATE price_listings SET seller = ? WHERE seller = 'gog'`, id); err != nil {
+		t.Fatal(err)
+	}
+	job, sent := r.run(models.JobSourceSystem)
+	wantSent(t, "a key on sale", sent, notify.TypeWishlistTargetMet)
+	if l := payloadOf[notify.WishlistTargetMetPayload](t, sent[0]).Listings; len(l) != 1 || l[0].Seller != name {
+		t.Errorf("listings = %+v, want one from %s", l, name)
+	}
+	var title string
+	if err := testDB.NewRaw(`SELECT source_title FROM job_items WHERE job_id = ? AND item_key = ?`, job, id).Scan(context.Background(), &title); err != nil || title != name {
+		t.Errorf("the item is titled %q, %v, want %s", title, err, name)
+	}
+	keys.down = true
+	_, sent = r.run(models.JobSourceSystem)
+	wantSent(t, "no answer", sent, notify.TypeWishlistSellerStatus)
+	if p := payloadOf[notify.WishlistSellerStatusPayload](t, sent[0]); p.Seller != name {
+		t.Errorf("payload = %+v, want %s", p, name)
+	}
+}
+
 // An attempt that isn't the last leaves the item to be tried again.
 func TestPriceCheck_TriesAgain(t *testing.T) {
 	r := newPriceCheckRig(t)

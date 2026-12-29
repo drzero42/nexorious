@@ -289,13 +289,19 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
   const { t } = useTranslation('games');
   const { data: storefronts = [] } = useAllStorefronts();
   const [choosing, setChoosing] = useState<PriceSeller | null>(null);
-  // One that wasn't asked sells nothing for the wanted platforms, or isn't one
+  // One that wasn't to be asked sells nothing for the wanted platforms, or isn't one
   // to buy this game from.
-  const shown = game.sellers.filter((s) => s.outcome !== '' || s.listings.length > 0);
+  const shown = game.sellers.filter(
+    (s) => s.outcome !== '' || s.neverAsked || s.listings.length > 0,
+  );
   const has = shown.filter((s) => s.outcome === 'found' || s.listings.length > 0);
   const without = shown.filter((s) => !has.includes(s));
-  const storefrontOf = (s: PriceSeller) => storefronts.find((sf) => sf.name === s.storefront);
-  const nameOf = (s: PriceSeller) => storefrontOf(s)?.display_name ?? s.storefront;
+  const whyWithout = (s: PriceSeller) => {
+    if (s.neverAsked) return t('priceTracking.neverAsked', { storefront: s.sellerName });
+    return s.outcome === 'not_found'
+      ? t('priceTracking.notFound', { storefront: s.sellerName })
+      : t('priceTracking.unanswered', { storefront: s.sellerName });
+  };
 
   if (shown.length === 0) {
     return <p className="text-sm text-muted-foreground">{t('priceTracking.nothingSold')}</p>;
@@ -303,8 +309,8 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
   return (
     <div className="space-y-4">
       {has.map((s) => {
-        const storefront = storefrontOf(s);
-        const name = nameOf(s);
+        const storefront = storefronts.find((sf) => sf.name === s.storefront);
+        const name = s.sellerName;
         return (
           <section key={s.seller} aria-label={name} className="border-t pt-4">
             <div className="flex items-center justify-between gap-2">
@@ -349,17 +355,13 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
         <ul className="space-y-1 border-t pt-4">
           {without.map((s) => (
             <li key={s.seller} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-              <span className="text-muted-foreground">
-                {s.outcome === 'not_found'
-                  ? t('priceTracking.notFound', { storefront: nameOf(s) })
-                  : t('priceTracking.unanswered', { storefront: nameOf(s) })}
-              </span>
+              <span className="text-muted-foreground">{whyWithout(s)}</span>
               <Button
                 variant="link"
                 size="sm"
                 className="h-auto min-h-6 p-0"
                 aria-haspopup="dialog"
-                aria-label={t('priceTracking.searchOn', { storefront: nameOf(s) })}
+                aria-label={t('priceTracking.searchOn', { storefront: s.sellerName })}
                 disabled={disabled}
                 onClick={() => setChoosing(s)}
               >
@@ -374,7 +376,7 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
           userGameId={userGameId}
           title={title}
           seller={choosing.seller}
-          storefront={nameOf(choosing)}
+          sellerName={choosing.sellerName}
           onClose={() => setChoosing(null)}
         />
       )}
