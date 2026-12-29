@@ -128,7 +128,7 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 		asked.Status, asked.Location = resp.StatusCode, resp.Header.Get("Location")
-		if r.name == "humble-bundle" {
+		if strings.HasPrefix(r.name, "humble-bundle") {
 			asked.Body = trimHumbleBundle(r.t, asked, b)
 		} else if resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
 			asked.Body = trimPage(r.t, b)

@@ -21,6 +21,9 @@ const (
 	humbleNoPrice   = "pivvot"
 	humbleKeyOnly   = "project-zomboid"
 	humbleNoVariant = "hollow-knight-silksong" // a download listed only under its Steam key
+	humbleGatedKey  = "dark-souls-iii"         // only a Steam key, behind the age check
+
+	humbleKeys = "humble-bundle-steam"
 )
 
 var humbleBulky = []string{
@@ -105,7 +108,13 @@ func humbleRecorded(t *testing.T) (*Client, *recording) {
 // never have it.
 func humbleChanged(t *testing.T, old, new string) *Client {
 	t.Helper()
-	rec := replay(t, "humble-bundle")
+	return humbleChangedIn(t, "humble-bundle", old, new)
+}
+
+// humbleChangedIn is humbleChanged for the recording of the Seller named name.
+func humbleChangedIn(t *testing.T, name, old, new string) *Client {
+	t.Helper()
+	rec := replay(t, name)
 	escape := func(s string) string { return strings.ReplaceAll(s, `"`, `\"`) }
 	var mu sync.Mutex
 	changed := false
@@ -318,4 +327,109 @@ func TestHumbleBundle_SearchAction(t *testing.T) {
 	search(2)
 	current = "0b" // Humble deploys
 	search(4)
+}
+
+// TestHumbleSteamKeys_Prices: a key's price is the key's own, never the
+// download's, and an error where it can't be known.
+func TestHumbleSteamKeys_Prices(t *testing.T) {
+	keyPrice := &Price{Current: 1999, Regular: 1999, Currency: "EUR"}
+	cases := []struct {
+		name, id, region string
+		old, new         string // changes the recorded answers; nothing when empty
+		want             enum.ListingState
+		price            *Price // not compared when nil
+	}{
+		{name: "also a download", id: humblePriced, want: enum.ListingPriced, price: keyPrice},
+		{name: "only a key", id: humbleKeyOnly, want: enum.ListingPriced},
+		{name: "a download listed only under its key", id: humbleNoVariant, want: enum.ListingPriced},
+		{name: "only a key, behind the age check", id: humbleGatedKey, want: enum.ListingPriced},
+		{name: "also a download, behind the age check", id: humbleGated},
+		{name: "also a key for another store, behind the age check", id: humbleGated, old: `"deliveryMethods":["download","steam"]`, new: `"deliveryMethods":["epic","steam"]`},
+		{name: "also a download, behind the age check, other region", id: humbleGated, region: "us", want: enum.ListingNotInRegion},
+		{name: "other region", id: humblePriced, region: "us", want: enum.ListingNotInRegion},
+		{name: "only a download", id: humblePriced, old: `"platforms":["download","steam"]`, new: `"platforms":["download"]`, want: enum.ListingGone},
+		{name: "the price of the download", id: humblePriced, old: `"sku":"legendsofeisenwald_storefront_steam_variant","taxIncluded"`, new: `"sku":"legendsofeisenwald_storefront_download","taxIncluded"`},
+		{name: "no variant for the key", id: humblePriced, old: `"via":"steam"`, new: `"via":"other_key"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := NewClient(Rate{}, noLimit{}, replay(t, humbleKeys))
+			if tc.old != "" {
+				c = humbleChangedIn(t, humbleKeys, tc.old, tc.new)
+			}
+			region := tc.region
+			if region == "" {
+				region = "dk"
+			}
+			got, err := NewHumbleBundle().SteamKeys().Prices(context.Background(), c, []string{tc.id}, region)
+			if tc.want == "" {
+				if err == nil {
+					t.Errorf("Prices = %+v, want an error", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Prices: %v", err)
+			}
+			p := got[0]
+			if p.State != tc.want || (p.Price != nil) != (tc.want == enum.ListingPriced) || tc.price != nil && *p.Price != *tc.price {
+				t.Errorf("product = %+v at %+v, want it %s at %+v", p, p.Price, tc.want, tc.price)
+			}
+			if !strings.HasSuffix(p.URL, "?via=steam") {
+				t.Errorf("URL = %s, want the page of the key", p.URL)
+			}
+		})
+	}
+}
+
+func TestHumbleSteamKeys_Search(t *testing.T) {
+	const both = `"deliveryMethods":["download","steam"]`
+	search := func(c *Client, region string) []Product {
+		t.Helper()
+		found, err := NewHumbleBundle().SteamKeys().Search(context.Background(), c, "Legends of Eisenwald", region)
+		if err != nil {
+			t.Fatalf("Search: %v", err)
+		}
+		return found
+	}
+	recorded := NewClient(Rate{}, noLimit{}, replay(t, humbleKeys))
+	if found := search(recorded, "us"); len(found) != 0 {
+		t.Errorf("in another region: found %+v, want nothing", found)
+	}
+	// The search shows 3.00, the price of the download.
+	for name, tc := range map[string]struct {
+		c    *Client
+		want int64
+	}{
+		"also a download":              {recorded, 1999},
+		"also a key for another store": {humbleChangedIn(t, humbleKeys, both, `"deliveryMethods":["epic","steam"]`), 1999},
+		"only a key":                   {humbleChangedIn(t, humbleKeys, both, `"deliveryMethods":["steam"]`), 300},
+	} {
+		found := search(tc.c, "dk")
+		i := slices.IndexFunc(found, func(p Product) bool { return p.ID == humblePriced })
+		if i < 0 || found[i].Price == nil || found[i].Price.Current != tc.want {
+			t.Errorf("%s: found %+v, want it at %d", name, found, tc.want)
+		}
+	}
+
+	// A price that takes a request is looked up only for a title with the words.
+	other := humbleChangedIn(t, humbleKeys, `"title":"Legends of Eisenwald"`, `"title":"Another Game"`)
+	if found := search(other, "dk"); slices.ContainsFunc(found, func(p Product) bool { return p.ID == humblePriced }) {
+		t.Errorf("another title: found %+v", found)
+	}
+
+	rec := replay(t, humbleKeys)
+	gated := NewClient(Rate{}, noLimit{}, roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/store/"+humblePriced {
+			return rec.RoundTrip(r)
+		}
+		resp, err := answer(http.StatusTemporaryRedirect, "")(r)
+		resp.Header = http.Header{"Location": {r.URL.Path + "/age-gate"}}
+		return resp, err
+	}))
+	for _, p := range search(gated, "dk") {
+		if p.ID == humblePriced {
+			t.Errorf("behind the age check: found %+v at %+v", p, p.Price)
+		}
+	}
 }

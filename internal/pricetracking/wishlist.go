@@ -3,8 +3,10 @@ package pricetracking
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/pgdialect"
 
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
@@ -21,8 +23,10 @@ type Summary struct {
 type Best struct {
 	Listing Listing
 	// Edition is the product's title, empty when it is only the game's.
-	Edition    string
-	Seller     string
+	Edition string
+	Seller  string
+	// SellerName is what the user knows the Seller by.
+	SellerName string
 	Storefront string
 }
 
@@ -90,6 +94,11 @@ func (m *Module) Summaries(ctx context.Context, userGameIDs []string) (map[strin
 		return nil, fmt.Errorf("load listings: %w", err)
 	}
 
+	names, err := LoadSellerNames(ctx, m.db)
+	if err != nil {
+		return nil, err
+	}
+
 	type at struct{ userGameID, seller string }
 	outcomes, listings := map[at]Outcome{}, map[at][]listingRow{}
 	for _, l := range looked {
@@ -99,10 +108,17 @@ func (m *Module) Summaries(ctx context.Context, userGameIDs []string) (map[strin
 		key := at{r.UserGameID, r.Seller}
 		listings[key] = append(listings[key], r)
 	}
+	off, err := switchedOff(ctx, m.db)
+	if err != nil {
+		return nil, err
+	}
 	for _, g := range games {
 		var priced []Best
 		holds := map[NoPrice]bool{}
 		for _, s := range m.sellers {
+			if slices.Contains(off, s.facts.Name) {
+				continue
+			}
 			key := at{g.UserGameID, s.facts.Name}
 			if len(listings[key]) == 0 {
 				holds[noPriceOfOutcome(outcomes[key])] = true
@@ -113,7 +129,7 @@ func (m *Module) Summaries(ctx context.Context, userGameIDs []string) (map[strin
 					holds[noPriceOfState(l.State)] = true
 					continue
 				}
-				priced = append(priced, Best{Listing: l, Edition: edition(r.Title, g.Title), Seller: s.facts.Name, Storefront: s.facts.Storefront})
+				priced = append(priced, Best{Listing: l, Edition: edition(r.Title, g.Title), Seller: s.facts.Name, SellerName: names.Of(s.facts.Name), Storefront: s.facts.Storefront})
 			}
 		}
 		if len(priced) > 0 {
@@ -192,7 +208,7 @@ func noPriceOfOutcome(o Outcome) NoPrice {
 // keeps the two the same.
 const hasOnTarget = `EXISTS (
 	SELECT 1 FROM price_targets t JOIN price_listings l ON l.user_game_id = t.user_game_id
-	WHERE t.user_game_id = ug.id AND (l.state = 'free' OR (l.price IS NOT NULL AND (
+	WHERE t.user_game_id = ug.id AND ` + mayAsk + ` AND (l.state = 'free' OR (l.price IS NOT NULL AND (
 		(l.regular_price > 0 AND (200 * (l.regular_price - l.price) + l.regular_price) / (2 * l.regular_price) >= t.min_discount)
 		OR (l.max_price_currency = l.currency AND l.price <= l.max_price)))))`
 
@@ -200,6 +216,6 @@ const hasOnTarget = `EXISTS (
 // tracking is switched off.
 func ApplyOnTarget(fb *filter.FilterBuilder) {
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
-		return q.Where(isOn + ` AND ` + hasOnTarget)
+		return q.Where(isOn+` AND `+hasOnTarget, pgdialect.Array(optIn))
 	})
 }

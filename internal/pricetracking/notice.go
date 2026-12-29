@@ -90,6 +90,9 @@ func (m *Module) Check(ctx context.Context, userID, sellerName string, quiet boo
 	if err != nil {
 		return err
 	}
+	if off, err := switchedOff(ctx, m.db); err != nil || slices.Contains(off, sellerName) {
+		return err // switched off since the check started
+	}
 	reg, err := region(ctx, m.db, userID)
 	if err != nil {
 		return err

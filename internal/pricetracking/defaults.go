@@ -34,11 +34,14 @@ type Defaults struct {
 }
 
 // Defaults returns the user's defaults. What they have not chosen is what a new
-// user is offered: every Storefront there is a Seller for now, PC (Windows), 25%
-// and daily.
+// user is offered: every Storefront of Offered now, PC (Windows), 25% and daily.
 func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) {
+	offered, err := m.Offered(ctx)
+	if err != nil {
+		return Defaults{}, err
+	}
 	d := Defaults{
-		Storefronts: m.Storefronts(), Platforms: []string{defaultPlatform}, MinDiscount: defaultMinDiscount, Frequency: defaultFrequency,
+		Storefronts: offered, Platforms: []string{defaultPlatform}, MinDiscount: defaultMinDiscount, Frequency: defaultFrequency,
 	}
 	var row struct {
 		// Nil when the user has not chosen them.
@@ -47,7 +50,7 @@ func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) 
 		MinDiscount int                `bun:"min_discount"`
 		Frequency   enum.SyncFrequency `bun:"frequency"`
 	}
-	err := m.db.NewRaw(
+	err = m.db.NewRaw(
 		`SELECT storefronts, platforms, min_discount, frequency FROM price_tracking_defaults WHERE user_id = ?`, userID,
 	).Scan(ctx, &row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -66,11 +69,20 @@ func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) 
 	return d, nil
 }
 
-// Storefronts returns the slugs of the Storefronts there is a Seller for, each once.
-func (m *Module) Storefronts() []string {
+// Storefronts returns the slugs of the Storefronts there is a Seller for, each
+// once. A user can have chosen any of them, also one that is switched off since.
+func (m *Module) Storefronts() []string { return m.storefrontsWithout(nil) }
+
+// Offered returns those of Storefronts with a Seller that isn't switched off.
+func (m *Module) Offered(ctx context.Context) ([]string, error) {
+	off, err := switchedOff(ctx, m.db)
+	return m.storefrontsWithout(off), err
+}
+
+func (m *Module) storefrontsWithout(off []string) []string {
 	var out []string
 	for _, s := range m.sellers {
-		if !slices.Contains(out, s.facts.Storefront) {
+		if !slices.Contains(off, s.facts.Name) && !slices.Contains(out, s.facts.Storefront) {
 			out = append(out, s.facts.Storefront)
 		}
 	}

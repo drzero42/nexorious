@@ -37,6 +37,14 @@ func (m *Module) WantDefaultStorefronts(ctx context.Context, userID, userGameID 
 	return untilSettled(func() error { return m.want(ctx, userID, userGameID, storefrontsWanted, nil) })
 }
 
+// foundAt reports whether a Seller of the Storefront had the tracked game when it
+// was last looked for, by the outcomes of storedSellers.
+func (m *Module) foundAt(storefront string, outcomes map[string]Outcome) bool {
+	return slices.ContainsFunc(m.sellers, func(s registered) bool {
+		return s.facts.Storefront == storefront && outcomes[s.facts.Name] == OutcomeFound
+	})
+}
+
 // StorefrontOutcome is what looking for a game at a Storefront came to.
 type StorefrontOutcome struct {
 	Storefront string
@@ -65,10 +73,17 @@ func (m *Module) FindStorefronts(ctx context.Context, userID, userGameID string)
 	if err != nil {
 		return nil, err
 	}
+	off, err := switchedOff(ctx, m.db)
+	if err != nil {
+		return nil, err
+	}
 	outcomes := make([]Outcome, len(m.sellers))
 	lookFor := make([][]string, len(m.sellers))
 	for i, s := range m.sellers {
-		if known[s.facts.Name] == OutcomeFound {
+		if slices.Contains(off, s.facts.Name) {
+			continue
+		}
+		if m.foundAt(s.facts.Storefront, known) {
 			outcomes[i] = OutcomeFound
 		} else {
 			lookFor[i] = wanted.Platforms

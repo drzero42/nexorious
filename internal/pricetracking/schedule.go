@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/pgdialect"
 
 	"github.com/drzero42/nexorious/internal/enum"
 )
@@ -24,9 +25,9 @@ func Schedules(ctx context.Context, db bun.IDB) ([]Schedule, error) {
 		 LEFT JOIN price_tracking_defaults d ON d.user_id = u.id
 		 WHERE `+isOn+` AND u.is_active AND COALESCE(d.frequency, ?) <> ? AND EXISTS (
 		   SELECT 1 FROM price_listings l JOIN user_games ug ON ug.id = l.user_game_id
-		   WHERE ug.user_id = u.id AND l.state IS DISTINCT FROM ?)
+		   WHERE ug.user_id = u.id AND l.state IS DISTINCT FROM ? AND `+mayAsk+`)
 		 ORDER BY u.id`,
-		defaultFrequency, defaultFrequency, enum.SyncManual, enum.ListingGone,
+		defaultFrequency, defaultFrequency, enum.SyncManual, enum.ListingGone, pgdialect.Array(optIn),
 	).Scan(ctx, &out); err != nil {
 		return nil, fmt.Errorf("load price check schedules: %w", err)
 	}
@@ -39,8 +40,8 @@ func SellersToCheck(ctx context.Context, db bun.IDB, userID string) ([]string, e
 	var out []string
 	if err := db.NewRaw(
 		`SELECT DISTINCT l.seller FROM price_listings l JOIN user_games ug ON ug.id = l.user_game_id
-		 WHERE `+isOn+` AND ug.user_id = ? AND l.state IS DISTINCT FROM ? ORDER BY l.seller`,
-		userID, enum.ListingGone,
+		 WHERE `+isOn+` AND ug.user_id = ? AND l.state IS DISTINCT FROM ? AND `+mayAsk+` ORDER BY l.seller`,
+		userID, enum.ListingGone, pgdialect.Array(optIn),
 	).Scan(ctx, &out); err != nil {
 		return nil, fmt.Errorf("load sellers to check: %w", err)
 	}

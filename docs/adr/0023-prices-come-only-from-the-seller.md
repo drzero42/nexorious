@@ -36,9 +36,13 @@ It finds products through the search box of itch.io's own site, which is undocum
 
 Humble's `robots.txt` forbids reading its site by automated means without written permission from Ziff Davis, its owner, and disallows the search page. The Humble Bundle Seller asks all the same, without a sign-in: as with the others above, it discovers nothing, looks up only products a user tracks or searched for, collects nothing else, and says it is Nexorious. We accept the risk that Humble objects or blocks it, and remove the Seller if it does.
 
+On 2026-12-29 Humble's search answered some requests with a bot check, and others not. That is not worked around: a refused search is Humble not answering. By the rule above it would not be a Seller, but it is kept as one the admin has to switch on (#2232), since the risk is the server's: a block concerns its IP address, which all its users share. Until then neither of its Sellers is asked or shown. If it refuses most requests, both are removed.
+
 The store API Humble used to serve answers with a bot check, so it is not asked. Prices come from a product's page and from the search of Humble's own site. That search is an action whose ID changes when Humble deploys, so it is read from the site's scripts, as library sync does. When it can't be read, Humble Bundle isn't answering until Nexorious is updated; its products are never taken to be Gone.
 
 A mature game's page is behind an age check. It is never requested or answered: such a product is priced from the search, asked for by its name.
+
+Humble's Steam keys are a Seller of their own, the first key seller: they redeem on Steam, so they are offered to who wants a game from Steam. Humble is the seller of the key, so its price comes from Humble as any other. The two Humble Sellers ask one site, so they share one rate limit.
 
 ## Considered options
 
@@ -68,7 +72,9 @@ A mature game's page is behind an age check. It is never requested or answered: 
 - itch.io publishes no rate limit. We stay at 600 requests an hour, and a lookup takes two.
 - The search box of itch.io doesn't list every game there. One it leaves out, often a small one, can't be found.
 - Humble prices a request for the country it comes from, and nothing in a request chooses another. Its products have prices only when the user's Deal region is that country, which the store's pages name; in any other they are not sold in the region. When the country can't be read, Humble Bundle isn't answering.
-- Humble can price a product's download and its Steam key differently, and its page shows the key's price unless asked for the download. The Humble Bundle Seller sells the download, and asks for that. A few products come with a download that has no price of its own; those have one price.
+- Humble can price a product's download and its Steam key differently, and its page shows the key's price unless asked for the download. Each of the two Humble Sellers asks for what it sells. A few products come with a download that has no price of its own; those have one price.
+- Humble's search shows one price for a product. Searched for downloads it is the download's, but searched for Steam keys it can be that of the download, or of the key for another store. So the search prices only products that are a Steam key and nothing else; any other's key is priced from its page, a request for each, which a search makes only for products with all its words in their title. When that page is behind the age check, the key's price can't be known: a search leaves the product out, and Humble isn't answering for one already followed.
+- A Deal region other than the server's country has no Steam keys of Humble's to find, so that Humble isn't offered to everyone who buys from Steam. A key already followed is not sold in the region.
 - Humble's search doesn't say that a product isn't sold in the country it answers for, or is permanently out of stock. One found there, or behind the age check, shows its price all the same.
 - Humble marks some of its DLC, and only on their pages, so its DLC counts as a game, as itch.io's does.
-- Humble publishes no rate limit. We stay at 600 requests an hour. Finding the ID of its search takes up to one request for each script of the search page, so it is kept until Humble no longer knows it.
+- Humble publishes no rate limit. We stay at 600 requests an hour, for both Humble Sellers together. Finding the ID of its search takes up to one request for each script of the search page, so it is kept until Humble no longer knows it.

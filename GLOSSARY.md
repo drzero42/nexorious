@@ -159,7 +159,7 @@ _Avoid_: unignore, restore (undoes an Ignore in Library health)
 ## Price tracking
 
 **Seller**:
-Who a Listing is bought from: a Storefront itself, or a key seller whose product redeems on a Storefront.
+Who a Listing is bought from: a Storefront itself, or a key seller whose product redeems on a Storefront. A Storefront's own Seller goes by the Storefront's name. A key seller has a name of its own, the same in every language, that says where the key redeems: "Humble Bundle (Steam key)".
 _Avoid_: shop, store, vendor
 
 **Listing**:

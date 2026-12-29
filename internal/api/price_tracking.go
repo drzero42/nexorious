@@ -119,6 +119,8 @@ type priceDefaultsJSON struct {
 type priceTrackingResponse struct {
 	// Enabled is the admin's switch.
 	Enabled bool `json:"enabled"`
+	// HumbleBundle is whether the admin lets the server ask Humble Bundle.
+	HumbleBundle bool `json:"humble_bundle"`
 	// Storefronts are the slugs of the Storefronts whose prices can be tracked.
 	Storefronts []string `json:"storefronts"`
 	// TracksAny is whether the user tracks a game.
@@ -136,6 +138,14 @@ func (h *PriceTrackingHandler) HandleGet(c *echo.Context) error {
 	if err != nil {
 		return dbError(ctx, "price tracking: load switch", err)
 	}
+	humble, err := pricetracking.HumbleBundleEnabled(ctx, h.db)
+	if err != nil {
+		return dbError(ctx, "price tracking: load Humble Bundle switch", err)
+	}
+	storefronts, err := h.prices.Offered(ctx)
+	if err != nil {
+		return dbError(ctx, "price tracking: load storefronts", err)
+	}
 	userID := auth.UserIDFromContext(c)
 	d, err := h.prices.Defaults(ctx, userID)
 	if err != nil {
@@ -150,7 +160,7 @@ func (h *PriceTrackingHandler) HandleGet(c *echo.Context) error {
 		return dbError(ctx, "price tracking: look for untracked games", err)
 	}
 	return c.JSON(http.StatusOK, priceTrackingResponse{
-		Enabled: on, Storefronts: h.prices.Storefronts(), TracksAny: tracks, HasUntracked: untracked, Defaults: priceDefaultsJSON(d),
+		Enabled: on, HumbleBundle: humble, Storefronts: storefronts, TracksAny: tracks, HasUntracked: untracked, Defaults: priceDefaultsJSON(d),
 	})
 }
 
@@ -216,6 +226,8 @@ type bestPriceJSON struct {
 	Discount int        `json:"discount"`
 	OnTarget bool       `json:"on_target"`
 	Seller   string     `json:"seller"`
+	// SellerName is what the user knows the Seller by.
+	SellerName string `json:"seller_name"`
 	// Storefront is the slug of the one the Seller's products redeem on.
 	Storefront string `json:"storefront"`
 	// Edition is the product's title, empty when it is only the game's.
@@ -227,7 +239,7 @@ func toPriceSummaryJSON(s pricetracking.Summary) *priceSummaryJSON {
 	if b := s.Best; b != nil {
 		out.Best = &bestPriceJSON{
 			State: b.Listing.State, Price: toPriceJSON(b.Listing.Price), Discount: b.Listing.Discount, OnTarget: b.Listing.OnTarget,
-			Seller: b.Seller, Storefront: b.Storefront, Edition: b.Edition,
+			Seller: b.Seller, SellerName: b.SellerName, Storefront: b.Storefront, Edition: b.Edition,
 		}
 	}
 	return out
@@ -257,10 +269,15 @@ type priceListingJSON struct {
 }
 
 type priceSellerJSON struct {
-	Seller     string                `json:"seller"`
+	Seller string `json:"seller"`
+	// SellerName is what the user knows the Seller by.
+	SellerName string                `json:"seller_name"`
 	Storefront string                `json:"storefront"`
 	Outcome    pricetracking.Outcome `json:"outcome"`
-	Listings   []priceListingJSON    `json:"listings"`
+	// NeverAsked: the game is wanted from this Seller, but was never looked for
+	// there.
+	NeverAsked bool               `json:"never_asked"`
+	Listings   []priceListingJSON `json:"listings"`
 }
 
 type gamePriceTrackingResponse struct {
@@ -310,7 +327,7 @@ func (h *PriceTrackingHandler) HandleGetGame(c *echo.Context) error {
 	}
 	resp.Tracked, resp.MinDiscount = true, tr.MinDiscount
 	for _, s := range tr.Sellers {
-		out := priceSellerJSON{Seller: s.Seller, Storefront: s.Storefront, Outcome: s.Outcome, Listings: []priceListingJSON{}}
+		out := priceSellerJSON{Seller: s.Seller, SellerName: s.SellerName, Storefront: s.Storefront, Outcome: s.Outcome, NeverAsked: s.NeverAsked, Listings: []priceListingJSON{}}
 		for _, l := range s.Listings {
 			out.Listings = append(out.Listings, priceListingJSON{
 				ID: l.ID, ProductID: l.ProductID, Title: l.Title, URL: l.URL, State: l.State, Price: toPriceJSON(l.Price), Discount: l.Discount,
@@ -490,17 +507,26 @@ func (h *PriceTrackingHandler) HandleRemoveListing(c *echo.Context) error {
 }
 
 // HandleSwitch handles PUT /api/admin/price-tracking, which switches price
-// tracking on or off for the server.
+// tracking on or off for the server, and whether it asks Humble Bundle. What is
+// left out stays as it is.
 func (h *PriceTrackingHandler) HandleSwitch(c *echo.Context) error {
 	var req struct {
-		Enabled *bool `json:"enabled"`
+		Enabled      *bool `json:"enabled"`
+		HumbleBundle *bool `json:"humble_bundle"`
 	}
-	if err := c.Bind(&req); err != nil || req.Enabled == nil {
+	if err := c.Bind(&req); err != nil || req.Enabled == nil && req.HumbleBundle == nil {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
 	ctx := context.WithoutCancel(c.Request().Context())
-	if err := tasks.SwitchPriceTracking(ctx, h.db, h.lc, *req.Enabled); err != nil {
-		return dbWriteGenericError(ctx, "price tracking: switch", err)
+	if req.HumbleBundle != nil {
+		if err := pricetracking.SetHumbleBundleEnabled(ctx, h.db, *req.HumbleBundle); err != nil {
+			return dbWriteGenericError(ctx, "price tracking: switch Humble Bundle", err)
+		}
+	}
+	if req.Enabled != nil {
+		if err := tasks.SwitchPriceTracking(ctx, h.db, h.lc, *req.Enabled); err != nil {
+			return dbWriteGenericError(ctx, "price tracking: switch", err)
+		}
 	}
 	return h.HandleGet(c)
 }

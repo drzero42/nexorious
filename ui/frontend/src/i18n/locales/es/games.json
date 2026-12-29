@@ -428,6 +428,7 @@
     "failed": "No se pudo guardar el cambio.",
     "nothingSold": "Ninguna de tus tiendas vende para las plataformas en las que quieres este juego.",
     "notFound": "No se encontró en {{storefront}}",
+    "neverAsked": "Aún no se buscó en {{storefront}}",
     "unanswered": "No se pudo buscar este juego en {{storefront}}.",
     "search": "Buscar",
     "searchOn": "Buscar en {{storefront}}",

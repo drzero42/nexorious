@@ -151,6 +151,10 @@ func TestPriceTracking_Game(t *testing.T) {
 		t.Fatalf("after tracking = %v", game)
 	}
 
+	if s := game["sellers"].([]any)[0].(map[string]any); s["seller_name"] != "Steam" || s["never_asked"] != false {
+		t.Errorf("seller = %v, want it named Steam and asked", s)
+	}
+
 	products := p.ok(http.MethodGet, gamePath+"/sellers/steam/products?q=hades", "")["products"].([]any)
 	if len(products) != 2 || products[0].(map[string]any)["listed"] != true || products[1].(map[string]any)["listed"] != false {
 		t.Fatalf("products = %v, want Hades listed and Deluxe not", products)
@@ -287,6 +291,16 @@ func TestPriceTracking_Switch(t *testing.T) {
 	if got := p.ok(http.MethodGet, "/api/price-tracking", ""); got["enabled"] != false {
 		t.Errorf("enabled = %v, want false", got["enabled"])
 	}
+	if status, out := p.do("admin", http.MethodPut, "/api/admin/price-tracking", `{"humble_bundle":true}`); status != 200 ||
+		out["humble_bundle"] != true || out["enabled"] != false {
+		t.Errorf("switch Humble Bundle on: %d %v, want it on and price tracking still off", status, out)
+	}
+	if status, _ := p.do("admin", http.MethodPut, "/api/admin/price-tracking", `{}`); status != 400 {
+		t.Errorf("switch nothing: %d, want 400", status)
+	}
+	if status, _ := p.do("owner", http.MethodPut, "/api/admin/price-tracking", `{"humble_bundle":true}`); status != 403 {
+		t.Errorf("a user switches Humble Bundle on: %d, want 403", status)
+	}
 	var itemID string
 	if err := testDB.NewRaw(`SELECT id FROM job_items WHERE job_id = ?`, jobID).Scan(context.Background(), &itemID); err != nil {
 		t.Fatal(err)
@@ -336,7 +350,7 @@ func TestPriceTracking_Wishlist(t *testing.T) {
 	}
 	best, _ := got["ug"]["best"].(map[string]any)
 	price, _ := best["price"].(map[string]any)
-	if best["on_target"] != true || best["discount"] != 60.0 || best["storefront"] != "steam" || best["edition"] != "" || price["current"] != 1000.0 || price["currency"] != "EUR" {
+	if best["on_target"] != true || best["discount"] != 60.0 || best["storefront"] != "steam" || best["seller_name"] != "Steam" || best["edition"] != "" || price["current"] != 1000.0 || price["currency"] != "EUR" {
 		t.Errorf("best = %v, want 10.00 EUR, 60%% off, on target", best)
 	}
 

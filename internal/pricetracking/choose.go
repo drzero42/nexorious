@@ -35,9 +35,10 @@ func (m *Module) search(ctx context.Context, s registered, title, region string)
 // IGDB named when it was last asked, then what the Seller's search finds for
 // query, by default the game's title, those titled so first. A product that is
 // Gone, for none of the wanted Platforms or not to be offered for the game
-// (dlc.go) is left out.
+// (dlc.go) is left out. Where the game was never looked for, looking for its
+// title settles whether the Seller has it.
 func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, query string) ([]Choice, error) {
-	s, err := m.sellerNamed(sellerName)
+	s, err := m.askable(ctx, sellerName)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +53,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 	if err != nil {
 		return nil, err
 	}
-	igdbProducts, _, err := storedSellers(ctx, m.db, userGameID)
+	igdbProducts, outcomes, err := storedSellers(ctx, m.db, userGameID)
 	if err != nil {
 		return nil, err
 	}
@@ -108,17 +109,40 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 		seen[q.ID] = true
 		out = append(out, Choice{Product: q.Product, Discount: Discount(q.Price), Listed: isListed[q.ID]})
 	}
+	if outcomes[sellerName] == "" && target.asks(s) && plainTitle(query) == plainTitle(game.Title) {
+		outcome := OutcomeNotFound
+		if slices.ContainsFunc(out, func(c Choice) bool { return titleMatches(c.Product.Title, game.Title) }) {
+			outcome = OutcomeFound
+		}
+		if err := m.settle(ctx, userGameID, sellerName, outcome); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
+}
+
+// settle records what the first look for a tracked game at a Seller came to,
+// unless something else did meanwhile or the game isn't tracked any more.
+func (m *Module) settle(ctx context.Context, userGameID, sellerName string, outcome Outcome) error {
+	if _, err := m.db.NewRaw(
+		`INSERT INTO price_target_sellers AS s (user_game_id, seller, igdb_product_ids, outcome)
+		 SELECT user_game_id, ?, '{}', ? FROM price_targets WHERE user_game_id = ?
+		 ON CONFLICT (user_game_id, seller) DO UPDATE SET outcome = EXCLUDED.outcome WHERE s.outcome IS NULL`,
+		sellerName, outcome, userGameID,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("record what the first look came to: %w", err)
+	}
+	return nil
 }
 
 // AddListings adds products of a Seller to the user's tracked game, with
 // their prices. A product that is Gone, unknown to the Seller, for none of the
 // wanted Platforms or a DLC product for a game that isn't DLC is left out, and
 // one that is already listed stays as it is.
-// Adding where the game was not found, or from a Storefront it isn't wanted from,
-// chooses the Storefront for the game too.
+// Adding from a Storefront where the game was not found, or that it isn't wanted
+// from, chooses the Storefront for the game too.
 func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName string, productIDs []string) (Tracking, error) {
-	s, err := m.sellerNamed(sellerName)
+	s, err := m.askable(ctx, sellerName)
 	if err != nil {
 		return Tracking{}, err
 	}
@@ -175,7 +199,7 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		).Exec(ctx); err != nil {
 			return fmt.Errorf("record found seller: %w", err)
 		}
-		if outcomes[sellerName] == OutcomeFound {
+		if m.foundAt(s.facts.Storefront, outcomes) {
 			return nil
 		}
 		if !slices.Contains(target.Storefronts, s.facts.Storefront) {

@@ -10,6 +10,7 @@ import { PriceTrackingSection } from './price-tracking-section';
 
 const overview = (enabled: boolean, confirmed = true) => ({
   enabled,
+  humble_bundle: false,
   storefronts: ['steam', 'gog'],
   tracks_any: true,
   defaults: {
@@ -143,5 +144,24 @@ describe('the server-wide switch', () => {
     expect(control).not.toBeChecked();
     expect(screen.queryByRole('heading', { name: 'Wishlist' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sync' })).toBeInTheDocument();
+  });
+
+  it('switches Humble Bundle on, which starts off', async () => {
+    const user = userEvent.setup();
+    serve(true);
+    const sent = vi.fn();
+    server.use(
+      http.put('/api/admin/price-tracking', async ({ request }) => {
+        sent(await request.json());
+        return HttpResponse.json({ ...overview(true), humble_bundle: true });
+      }),
+    );
+    render(<PriceTrackingSwitch />);
+    const control = await screen.findByRole('switch', { name: 'Ask Humble Bundle for prices' });
+    await waitFor(() => expect(control).toBeEnabled());
+    expect(control).not.toBeChecked();
+    await user.click(control);
+    await waitFor(() => expect(control).toBeChecked());
+    expect(sent).toHaveBeenCalledWith({ humble_bundle: true });
   });
 });

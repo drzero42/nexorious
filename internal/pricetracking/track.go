@@ -51,15 +51,20 @@ func (o Outcome) Valid() bool {
 type Tracking struct {
 	UserGameID  string
 	MinDiscount int
-	// Sellers has every registered Seller, in the registry's order.
+	// Sellers has every Seller that isn't switched off, in the registry's order.
 	Sellers []SellerTracking
 }
 
 // SellerTracking is one Seller's part of a Tracking.
 type SellerTracking struct {
-	Seller     string
+	Seller string
+	// SellerName is what the user knows the Seller by.
+	SellerName string
 	Storefront string
 	Outcome    Outcome
+	// NeverAsked: the game is wanted from its Storefront and for a Platform it
+	// sells for, but was never looked for there, as the Seller was added since.
+	NeverAsked bool
 	Listings   []Listing
 }
 
@@ -244,12 +249,19 @@ func (f find) save(ctx context.Context, tx bun.Tx, userGameID, sellerName string
 // Platforms in lookFor that it sells for; one with none of them isn't asked.
 // wanted are all Platforms the game is wanted on.
 // stored are the products known by the Seller's name, for where IGDB names
-// none now.
+// none now. A Seller that is switched off isn't asked.
 func (m *Module) findAll(ctx context.Context, game wishlistedGame, wanted []string, lookFor [][]string, stored map[string][]string, region string) ([]find, error) {
 	finds := make([]find, len(m.sellers))
+	off, err := switchedOff(ctx, m.db)
+	if err != nil {
+		return nil, err
+	}
 	asking := false
 	for i, s := range m.sellers {
 		lookFor[i] = slices.DeleteFunc(slices.Clone(lookFor[i]), func(p string) bool { return !slices.Contains(s.facts.Platforms, p) })
+		if slices.Contains(off, s.facts.Name) {
+			lookFor[i] = nil
+		}
 		asking = asking || len(lookFor[i]) > 0
 	}
 	if !asking {
@@ -488,13 +500,25 @@ func (m *Module) Get(ctx context.Context, userID, userGameID string) (Tracking, 
 	).Scan(ctx, &rows); err != nil {
 		return Tracking{}, fmt.Errorf("load listings: %w", err)
 	}
+	names, err := LoadSellerNames(ctx, m.db)
+	if err != nil {
+		return Tracking{}, err
+	}
+	off, err := switchedOff(ctx, m.db)
+	if err != nil {
+		return Tracking{}, err
+	}
 	for _, s := range m.sellers {
-		st := SellerTracking{Seller: s.facts.Name, Storefront: s.facts.Storefront}
+		if slices.Contains(off, s.facts.Name) {
+			continue
+		}
+		st := SellerTracking{Seller: s.facts.Name, SellerName: names.Of(s.facts.Name), Storefront: s.facts.Storefront}
 		for _, o := range outcomes {
 			if o.Seller == st.Seller {
 				st.Outcome = o.Outcome
 			}
 		}
+		st.NeverAsked = st.Outcome == "" && target.asks(s)
 		for _, l := range rows {
 			if l.Seller == st.Seller {
 				st.Listings = append(st.Listings, l.listing(tr.MinDiscount))

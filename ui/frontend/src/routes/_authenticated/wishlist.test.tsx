@@ -213,7 +213,8 @@ const onTargetPrice: PriceSummary = {
     price: { current: 1000, regular: 2500, currency: 'EUR' },
     discount: 60,
     on_target: true,
-    seller: 'steam',
+    seller: 'humble-bundle-steam',
+    seller_name: 'Humble Bundle (Steam key)',
     storefront: 'steam',
     edition: 'Wished Game 1 Deluxe',
   },
@@ -235,6 +236,7 @@ describe('prices on the wishlist (#2199)', () => {
     expect(within(card(1)).getByText('-60%')).toBeInTheDocument();
     expect(within(card(1)).getByText('On target')).toBeInTheDocument();
     expect(within(card(1)).getByText('Wished Game 1 Deluxe')).toBeInTheDocument();
+    expect(within(card(1)).getByText('Humble Bundle (Steam key)')).toBeInTheDocument();
     expect(within(card(2)).getByText('Choose a product')).toBeInTheDocument();
     expect(within(card(2)).queryByText('On target')).not.toBeInTheDocument();
     expect(card(3)).not.toHaveTextContent(/€|target|product/i);

@@ -44,9 +44,17 @@ Each shows progress while running, lets you cancel it, and reports failures with
 
 ### Price tracking
 
-Users can [track the prices](../user/price-tracking.md) of games on their wishlist. The server asks Steam, GOG, the Microsoft Store, the Nintendo eShop, the PlayStation Store, the Epic Games Store, itch.io and Humble Bundle for them, by default once a day for each user with something to follow. The requests name Nexorious and its website, except those to the Epic Games Store, which answers only its own launcher: they name that. None names your server or its users. Humble Bundle answers with the prices of the country your server's requests come from, so only users with that deal region can follow prices there.
+Users can [track the prices](../user/price-tracking.md) of games on their wishlist. The server asks Steam, GOG, the Microsoft Store, the Nintendo eShop, the PlayStation Store, the Epic Games Store and itch.io for them, and Humble Bundle if you turn it on, by default once a day for each user with something to follow. The requests name Nexorious and its website, except those to the Epic Games Store, which answers only its own launcher: they name that. None names your server or its users.
 
 **Track prices on this server** turns this off for everyone. It disappears from the interface and running price checks and **Track all** are stopped, but what users track is kept, so turning it on again picks up where they left off.
+
+**Ask Humble Bundle for prices** is off until you turn it on. Before you do:
+
+- Humble's `robots.txt` doesn't allow automated reading of its site without permission from its owner.
+- It sometimes answers with a bot check. Nexorious doesn't work around that, so looking for a game there can fail. Humble may also block your server's IP address, which could affect library sync with Humble too.
+- It answers with the prices of the country your server's requests come from, so only users with that deal region can follow prices there.
+
+It covers both Humble's downloads and its Steam keys. Turning it off hides them, but what users follow there is kept.
 
 ## Activity feed
 

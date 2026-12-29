@@ -53,7 +53,7 @@ export function useSavePriceDefaults() {
 }
 
 export function useSwitchPriceTracking() {
-  return useOverviewMutation(priceApi.switchPriceTracking);
+  return useOverviewMutation<priceApi.PriceTrackingSwitches>(priceApi.switchPriceTracking);
 }
 
 export function useCheckPricesNow() {
@@ -120,9 +120,15 @@ export function useFindStorefronts(userGameId: string) {
 /** The products of a Seller to choose from, searched live. Not retried: a Seller
  * that doesn't answer takes half a minute to say so. */
 export function usePriceProducts(userGameId: string, seller: string, query: string) {
+  const queryClient = useQueryClient();
   return useQuery<PriceProduct[], Error>({
     queryKey: priceTrackingKeys.products(userGameId, seller, query),
-    queryFn: () => priceApi.getPriceProducts(userGameId, seller, query),
+    queryFn: async () => {
+      const products = await priceApi.getPriceProducts(userGameId, seller, query);
+      // The first look at a Seller settles whether it has the game.
+      void queryClient.invalidateQueries({ queryKey: priceTrackingKeys.game(userGameId) });
+      return products;
+    },
     retry: false,
     staleTime: 0,
   });
