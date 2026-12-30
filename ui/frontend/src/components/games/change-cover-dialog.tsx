@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Gamepad2, ImagePlus, Loader2, Upload } from 'lucide-react';
+import { Gamepad2, Loader2, Pencil, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorText } from '@/api/error-text';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useRemoveCustomCover, useSetCustomCover } from '@/hooks';
 import { getCoverUrl } from '@/lib/game-utils';
 import type { UserGame } from '@/types';
@@ -21,23 +22,28 @@ const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp';
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_LABEL = '10 MB';
 
-/** The Change cover button by a game's cover, and the dialog it opens. */
+/** The Change cover pencil on a game's cover, and the dialog it opens. */
 export function ChangeCoverDialog({ game }: { game: UserGame }) {
   const { t } = useTranslation('games');
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        className="w-full"
-        onClick={() => setOpen(true)}
-        aria-label={t('detail.cover.change')}
-      >
-        <ImagePlus className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden md:inline">{t('detail.cover.change')}</span>
-      </Button>
+      <TooltipProvider delayDuration={200}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="overlay"
+              size="icon-sm"
+              onClick={() => setOpen(true)}
+              aria-label={t('detail.cover.change')}
+            >
+              <Pencil aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent aria-hidden="true">{t('detail.cover.change')}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <CoverForm game={game} onDone={() => setOpen(false)} />

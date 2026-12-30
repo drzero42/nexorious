@@ -99,6 +99,7 @@ Reuse these before building something new:
 | `default` | the primary action |
 | `outline` | secondary actions |
 | `ghost` | toolbar and icon buttons, back links |
+| `overlay` | an icon button on top of an image, such as the pencil on a cover |
 | `link` | inline links styled as buttons |
 | `destructive` | a delete or remove action that opens a confirmation (red outline) |
 | `destructive-solid` | only the confirm button of a dialog that deletes or removes data |
@@ -108,7 +109,7 @@ data uses `variant="destructive-solid"`; one that doesn't (disconnect, cancel
 a job, reset to defaults) keeps the default. Don't style a button through
 `className` colour classes.
 
-Sizes: `sm` 32px, `default` 36px, `lg` 44px, `icon` 36×36. Icon-only buttons
+Sizes: `sm` 32px, `default` 36px, `lg` 44px, `icon` 36×36, `icon-sm` 28×28. Icon-only buttons
 need an `aria-label` from the i18n catalogs.
 
 ## Focus
@@ -117,7 +118,8 @@ One focus style for everything: the base `:focus-visible` outline in the ring
 colour with its halo. Don't add `focus-visible:ring-*` classes or
 `outline-none`. The exception is an element whose container draws the focus
 instead (a game title link inside its row or card, through
-`has-[a:focus-visible]`).
+`has-[a:focus-visible]`). The `overlay` button draws the same outline without
+the gap, against its own solid background, so it shows on a light image too.
 
 ## Layout and responsive
 

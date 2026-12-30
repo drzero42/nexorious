@@ -458,7 +458,7 @@ export function GameDetailPage() {
         <div className="flex flex-col gap-4 p-4 md:min-h-[240px] md:flex-row md:items-end md:gap-6 md:p-6">
           <div className="flex min-w-0 flex-1 items-start gap-4 md:items-end md:gap-6">
             {/* Sharp cover, with the play-status spine on its left edge */}
-            <div className="w-24 shrink-0 space-y-2 md:w-40">
+            <div className="relative w-24 shrink-0 md:w-40">
               <div className="relative aspect-[3/4] overflow-hidden rounded-md bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)]">
                 {coverUrl ? (
                   <img
@@ -481,7 +481,10 @@ export function GameDetailPage() {
                   />
                 )}
               </div>
-              <ChangeCoverDialog game={game} />
+              {/* Beside the frame, not in it: the frame would clip the focus outline. */}
+              <div className="absolute right-1.5 bottom-1.5">
+                <ChangeCoverDialog game={game} />
+              </div>
             </div>
 
             <div className="min-w-0 flex-1 space-y-2 md:space-y-3">
