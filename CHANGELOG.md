@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.121.0 (2026-12-30)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: send notifications in the browser's language under Browser default by @drzero42 in https://github.com/drzero42/nexorious/pull/2244
+### Bug fixes
+* fix: show the total number of games on the admin dashboard by @drzero42 in https://github.com/drzero42/nexorious/pull/2245
+* fix: remove the System Status card from the admin dashboard by @drzero42 in https://github.com/drzero42/nexorious/pull/2247
+* fix: a restored backup can no longer make the server read or delete files outside its storage directory by @drzero42 in https://github.com/drzero42/nexorious/pull/2250
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.120.0...v0.121.0
+
 ## 0.120.0 (2026-12-29)
 
 ### Summary
