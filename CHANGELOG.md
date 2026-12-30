@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.121.0 (2026-12-30)
+
+### Summary
+
+This is a small release with a security fix, so please upgrade. A backup that someone had tampered with could, once restored, make Nexorious read files outside its storage directory, and delete them. That is fixed, and the details are in the security advisory [GHSA-46xx-hgx4-hg96](https://github.com/drzero42/nexorious/security/advisories/GHSA-46xx-hgx4-hg96). If you only restore your own backups, from storage only you control, you were not at risk in practice.
+
+The rest is tidying up. Notifications now follow the language of your browser when you leave the language setting on Browser default, and the admin dashboard shows numbers it can stand behind.
+
+* **Security:** a restored backup can no longer make the server read or delete files outside its storage directory. Thanks to @Jorgeproduba for the report.
+* **Exports after a restore:** exports made before the backup no longer offer a download once it is restored. Their files were never part of a backup; start a new export.
+* **Notifications** are sent in your browser's language when the language setting is Browser default. They stay in English until a browser has opened Nexorious after the upgrade.
+* **Admin dashboard:** Total Games shows the real number, and the System Status card, which always said "Healthy", is gone. The banners already report those problems.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: send notifications in the browser's language under Browser default by @drzero42 in https://github.com/drzero42/nexorious/pull/2244
+### Bug fixes
+* fix: show the total number of games on the admin dashboard by @drzero42 in https://github.com/drzero42/nexorious/pull/2245
+* fix: remove the System Status card from the admin dashboard by @drzero42 in https://github.com/drzero42/nexorious/pull/2247
+* fix: a restored backup can no longer make the server read or delete files outside its storage directory by @drzero42 in https://github.com/drzero42/nexorious/pull/2250
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.120.0...v0.121.0
+
 ## 0.120.0 (2026-12-29)
 
 ### Summary
