@@ -275,6 +275,44 @@ func TestDownload_APathOutsideTheExportsDirectoryIsNeitherServedNorRemoved(t *te
 	}
 }
 
+// The export worker stores the path as STORAGE_PATH gives it, which is
+// relative by default ("storage/exports/<file>"): such a path is served when it
+// names a file in the exports directory, and refused when it climbs out of it.
+func TestDownload_ARelativeStoragePath(t *testing.T) {
+	truncateAllTables(t)
+	t.Chdir(t.TempDir())
+	cfg := testCfg()
+	cfg.StoragePath = "storage"
+	if err := os.MkdirAll(filepath.Join("storage", "exports"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	e := newTestEchoPool(t, testDB, cfg)
+	userID, token := loginNewUser(t, e, "dl-relative", false)
+
+	if err := os.WriteFile(filepath.Join("storage", "exports", "export.json"), []byte(`{"games":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("secret.json", []byte("not an export"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for id, tc := range map[string]struct {
+		path string
+		want int
+	}{
+		"dl-rel-export":  {"storage/exports/export.json", http.StatusOK},
+		"dl-rel-climb":   {"storage/exports/../../secret.json", http.StatusGone},
+		"dl-rel-outside": {"secret.json", http.StatusGone},
+		"dl-rel-bare":    {"export.json", http.StatusGone},
+	} {
+		insertCompletedExportJob(t, testDB, id, userID, "export", tc.path, &now)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/export/"+id+"/download", token)
+		if rec.Code != tc.want || strings.Contains(rec.Body.String(), "not an export") {
+			t.Errorf("download of %q = %d %q, want %d", tc.path, rec.Code, rec.Body, tc.want)
+		}
+	}
+}
+
 func TestDownload_WrongOwner(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()

@@ -312,7 +312,7 @@ func TestCustomCover_ANameFromARestoreNeverLeavesTheCoverDirectory(t *testing.T)
 		t.Fatal(err)
 	}
 
-	for _, name := range []string{"../secret.txt", outside, "sub/../../secret.txt", "sub/inside.txt", "..", ".", ""} {
+	for _, name := range []string{"../secret.txt", outside, "sub/../../secret.txt", "sub/inside.txt", "sub", "..", ".", ""} {
 		if _, err := testDB.ExecContext(t.Context(), `UPDATE user_games SET custom_cover = ? WHERE id = 'ug-cover'`, name); err != nil {
 			t.Fatal(err)
 		}

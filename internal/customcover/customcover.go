@@ -22,13 +22,26 @@ func Dir(storagePath string) string { return filepath.Join(storagePath, DirName)
 func Path(storagePath, name string) string { return filepath.Join(Dir(storagePath), name) }
 
 // Open opens the cover a Game names. The name is not trusted: a restore loads
-// it as the Backup has it. Any name but that of a file directly in the cover
-// directory finds no cover, and the error is [fs.ErrNotExist].
+// it as the Backup has it. Any name but that of a regular file directly in the
+// cover directory finds no cover, and the error is [fs.ErrNotExist].
 func Open(storagePath, name string) (*os.File, error) {
+	notACover := fmt.Errorf("custom cover %q: %w", name, fs.ErrNotExist)
 	if name == "." || name == ".." || filepath.Base(name) != name {
-		return nil, fmt.Errorf("custom cover %q: %w", name, fs.ErrNotExist)
+		return nil, notACover
 	}
-	return os.OpenInRoot(Dir(storagePath), name)
+	f, err := os.OpenInRoot(Dir(storagePath), name)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = notACover
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 // Save stores a cover Process returned and gives it a new name. The caller
