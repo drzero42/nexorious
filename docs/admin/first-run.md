@@ -27,4 +27,4 @@ You can create the first admin before the instance has a public address or a rev
 - **Docker Compose** publishes port 8000 on the host. On the host itself it is already `http://localhost:8000`; from another machine, tunnel to it with `ssh -L 8000:localhost:8000 <host>`.
 - **Kubernetes:** `kubectl port-forward svc/nexorious 8000:8000`. If your Helm release isn't called `nexorious`, `kubectl get svc` shows the service's name.
 
-Then open `http://localhost:8000` in a browser, or run `nexctl setup admin`, which uses that address unless you give it `--url`.
+Then open `http://localhost:8000` in a browser, or run `nexctl setup admin --url http://localhost:8000`.
