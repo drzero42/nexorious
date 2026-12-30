@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"os"
 
 	"github.com/labstack/echo/v5"
 
@@ -96,7 +95,7 @@ func (h *UserGamesHandler) HandleGetCustomCover(c *echo.Context) error {
 	if name == nil {
 		return apierror.New(apierror.CustomCoverNotFound)
 	}
-	f, err := os.Open(customcover.Path(h.storagePath, *name)) //nolint:gosec // the name is one customcover.Save made, read from the database
+	f, err := customcover.Open(h.storagePath, *name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return apierror.New(apierror.CustomCoverNotFound)
 	}
