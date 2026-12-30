@@ -311,12 +311,23 @@ jobs:
       - name: Verify the image binary executes
         run: docker run --rm nexorious:check version
 
+      # Without the bundle every outbound HTTPS call fails (IGDB, storefronts).
+      # The image has no shell, so the file is copied out and read here.
+      - name: Verify the image has CA certificates
+        run: |
+          set -euo pipefail
+          cid=$(docker create nexorious:check)
+          trap 'docker rm "$cid" >/dev/null' EXIT
+          docker cp "$cid:/etc/ssl/certs/ca-certificates.crt" "$RUNNER_TEMP/ca-certificates.crt"
+          grep -q 'BEGIN CERTIFICATE' "$RUNNER_TEMP/ca-certificates.crt"
+
       # The server is PID 1 in the image, so docker stop's SIGTERM reaches it
       # directly. This runs it under the image's real entrypoint (never
       # --entrypoint), with a database, --migrate and an admin so serve stays
       # up with River running, and checks that docker stop ends it through its
       # own shutdown, River drain included, before the kill timeout (above the
-      # server's 20s drain budget).
+      # server's 20s drain budget). The image holds only the server, so the
+      # requests come from the runner, through a published port.
       - name: Verify the image shuts down on docker stop
         env:
           # renovate: datasource=docker depName=postgres
@@ -339,14 +350,14 @@ jobs:
             -e POSTGRES_USER=nexorious -e POSTGRES_PASSWORD=nexorious -e POSTGRES_DB=nexorious \
             "mirror.gcr.io/library/postgres:${POSTGRES_VERSION}"
           wait_for "PostgreSQL" docker exec stop-check-db pg_isready -U nexorious -d nexorious
-          docker run -d --name stop-check-app --network stop-check \
+          docker run -d --name stop-check-app --network stop-check -p 127.0.0.1:8000:8000 \
             -e DATABASE_URL='postgres://nexorious:nexorious@stop-check-db:5432/nexorious?sslmode=disable' \
             -e DB_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
             nexorious:check serve --migrate
-          wait_for "the server" docker exec stop-check-app wget -qO /dev/null http://127.0.0.1:8000/
+          wait_for "the server" curl -fsSL -o /dev/null http://127.0.0.1:8000/
           # River starts only once the app is ready, which needs the first admin.
-          docker exec stop-check-app wget -qO /dev/null --header 'Content-Type: application/json' \
-            --post-data '{"username":"admin","password":"stop-check-password"}' \
+          curl -fsS -o /dev/null --header 'Content-Type: application/json' \
+            --data '{"username":"admin","password":"stop-check-password"}' \
             http://127.0.0.1:8000/api/auth/setup/admin
           wait_for "River to start" sh -c 'docker logs stop-check-app 2>&1 | grep -q "River client started"'
           start=$(date +%s)
@@ -433,7 +444,7 @@ jobs:
       # syft resolves the multi-arch index digest to the host-native (amd64)
       # image, so this SBOM describes the linux/amd64 variant. It is
       # representative of linux/arm64 too: the Go module graph is identical
-      # across arches and the Alpine package set/versions match — only the
+      # across arches and the distroless package set/versions match — only the
       # compiled bytes differ. Revisit per-arch SBOMs only if the arches ever
       # diverge in their dependency set.
       - name: Generate image SBOM

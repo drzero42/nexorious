@@ -14,8 +14,17 @@ sidebar:
 
    For a package install you'll have set `DATABASE_URL` and run `systemctl enable --now nexorious` (see [Native packages](native-packages.md)); from there migrations work the same as any other deployment — `nexorious migrate` on the host, or the `/migrate` page the running service serves.
 
-2. **Create the first admin.** With no users yet, opening the site prompts you to create the first account, which is automatically an admin. You can also create it with `nexctl setup admin` — handy for scripted or headless installs. `nexctl` ships inside the container image, so you can run it via `kubectl exec`/`docker exec` on a fresh instance.
+2. **Create the first admin.** With no users yet, opening the site prompts you to create the first account, which is automatically an admin. You can also create it with `nexctl setup admin` — handy for scripted or headless installs. `nexctl` is a [separate download](../user/nexctl.md#getting-nexctl) and not in the container image. If you can't open the site yet, see [below](#an-instance-that-is-not-reachable-yet).
 
 3. **Configure IGDB.** Set `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` as part of your configuration, ideally before the first start — see [Setting up IGDB credentials](igdb.md) for how to obtain them. The app shows a banner while IGDB is unconfigured or its credentials are rejected, so an instance still runs without them; you just can't search or add games until they're set. IGDB is configured through these environment variables, not in the web interface, and they're read at startup — so if you add or change them on an already-running server, restart it to pick up the change.
 
 After that, users sign in and use the app as described in the [User Guide](../user/index.md). Each user connects their own storefront sync accounts — there's nothing server-wide to set up for sync.
+
+## An instance that is not reachable yet
+
+You can create the first admin before the instance has a public address or a reverse proxy in front of it. Bring its port to your own machine:
+
+- **Docker Compose** publishes port 8000 on the host. On the host itself it is already `http://localhost:8000`; from another machine, tunnel to it with `ssh -L 8000:localhost:8000 <host>`.
+- **Kubernetes:** `kubectl port-forward svc/nexorious 8000:8000`. If your Helm release isn't called `nexorious`, `kubectl get svc` shows the service's name.
+
+Then open `http://localhost:8000` in a browser, or run `nexctl setup admin --url http://localhost:8000`.
