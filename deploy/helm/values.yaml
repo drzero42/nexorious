@@ -530,8 +530,7 @@ controllers:
           repository: ghcr.io/drzero42/nexorious
           tag: "{{ .Chart.AppVersion }}"
           pullPolicy: IfNotPresent
-        # Arguments, not a command: the image's entrypoint runs the server
-        # under an init that reaps the orphaned processes a storefront CLI leaves.
+        # Arguments, not a command: the image's entrypoint runs the server.
         args:
           - serve
         securityContext:
@@ -539,9 +538,9 @@ controllers:
           readOnlyRootFilesystem: true
           capabilities:
             drop: ["ALL"]
-        # -- Default resources for the nexorious main container. 384Mi leaves the
-        # -- Go memory limit room above one Nile run (see the admin
-        # -- guide's Memory limit). Operators should override these for production.
+        # -- Default resources for the nexorious main container. 384Mi gives the
+        # -- server a Go memory limit of 320 MiB (see the admin guide's Memory
+        # -- limit). Operators should override these for production.
         resources:
           requests:
             cpu: 100m

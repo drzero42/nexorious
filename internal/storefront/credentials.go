@@ -3,6 +3,7 @@ package storefront
 import (
 	"encoding/json"
 
+	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 )
 
@@ -75,15 +76,9 @@ func epicGamesStoreAccount(plain []byte) (string, error) {
 	return signIn.DisplayName, err
 }
 
-// amazonGamesAccount reads customer_info.given_name from nile's user data.
+// amazonGamesAccount reads the given name from Amazon's sign-in.
 func amazonGamesAccount(plain []byte) (string, error) {
-	var userData struct {
-		Extensions struct {
-			CustomerInfo struct {
-				GivenName string `json:"given_name"`
-			} `json:"customer_info"`
-		} `json:"extensions"`
-	}
-	err := json.Unmarshal(plain, &userData)
-	return userData.Extensions.CustomerInfo.GivenName, err
+	var signIn amazongamessvc.SignIn
+	err := json.Unmarshal(plain, &signIn)
+	return signIn.GivenName, err
 }

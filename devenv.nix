@@ -49,7 +49,6 @@ in
     imagemagick
     jq
     librsvg
-    (callPackage ./nix/nile-patched.nix { })
     nodejs_26
     procps
   ];

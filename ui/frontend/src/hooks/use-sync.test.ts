@@ -49,7 +49,6 @@ const mockSyncConfigApi = {
   updated_at: '2025-01-01T00:00:00Z',
   connected: true,
   credentials_error: false,
-  disabled: false,
 };
 
 const mockSyncStatusApi = {
@@ -184,7 +183,6 @@ describe('useSyncStatusRefreshingOnEnd', () => {
           connected: true,
           credentials_error: credentialsError,
           account: 'u',
-          disabled: false,
         });
       }),
     );
@@ -549,7 +547,6 @@ describe('use-sync hooks', () => {
         connected: true,
         credentialsError: false,
         account: 'EpicUser',
-        disabled: false,
       });
       const queryClient = createTestQueryClient();
       const spy = vi.spyOn(queryClient, 'invalidateQueries');

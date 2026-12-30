@@ -23,7 +23,6 @@ func syncConfigsHandler(t *testing.T) http.HandlerFunc {
 					"last_synced_at":    lastSynced,
 					"connected":         true,
 					"credentials_error": true,
-					"disabled":          false,
 					"created_at":        "2026-01-01T00:00:00Z",
 					"updated_at":        "2026-06-01T00:00:00Z",
 				},
@@ -34,7 +33,6 @@ func syncConfigsHandler(t *testing.T) http.HandlerFunc {
 					"frequency":      "weekly",
 					"last_synced_at": nil,
 					"connected":      false,
-					"disabled":       true,
 					"created_at":     "2026-01-01T00:00:00Z",
 					"updated_at":     "2026-01-01T00:00:00Z",
 				},
@@ -67,12 +65,12 @@ func TestSyncStatusTable(t *testing.T) {
 	if !strings.Contains(out, "gog") || !strings.Contains(out, "no") || !strings.Contains(out, "never") {
 		t.Errorf("gog row missing 'never': %s", out)
 	}
-	// The credentials error and disabled are the last columns, so the others
-	// keep their position; a server that does not send a flag reads as unset.
+	// The credentials error is the last column, so the others keep their
+	// position; a server that does not send the flag reads as unset.
 	wantRows := map[string][]string{
-		"STOREFRONT": {"STOREFRONT", "CONNECTED", "FREQUENCY", "LAST-SYNCED", "CREDENTIALS-ERROR", "DISABLED"},
-		"steam":      {"steam", "yes", "daily", "2026-06-01T12:00:00Z", "yes", "no"},
-		"gog":        {"gog", "no", "weekly", "never", "no", "yes"},
+		"STOREFRONT": {"STOREFRONT", "CONNECTED", "FREQUENCY", "LAST-SYNCED", "CREDENTIALS-ERROR"},
+		"steam":      {"steam", "yes", "daily", "2026-06-01T12:00:00Z", "yes"},
+		"gog":        {"gog", "no", "weekly", "never", "no"},
 	}
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		fields := strings.Fields(line)

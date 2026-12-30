@@ -25,7 +25,6 @@ describe('ConnectionToggle', () => {
     ['Connected', { status: 'connected' }],
     ['Not connected', { status: 'notConnected' }],
     ['Sign-in error', { status: 'signInError' }],
-    ['Unavailable on this server', { status: 'unavailable' }],
   ] as const)('is a keyboard-operable button reading %s', async (label, props) => {
     const onToggle = vi.fn();
     const { rerender } = render(<ConnectionToggle {...props} open={false} onToggle={onToggle} />);
@@ -43,8 +42,8 @@ describe('ConnectionToggle', () => {
 });
 
 type PageServer = {
+  connected: boolean;
   credentialsError: boolean;
-  disabled: boolean;
   status: { is_syncing: boolean; active_job_id: string | null };
   configRequests: number;
   connectionRequests: string[];
@@ -56,8 +55,8 @@ type PageServer = {
 // always say "not flagged", so a page showing the error took it from the config.
 function servePage(): PageServer {
   const state: PageServer = {
+    connected: true,
     credentialsError: true,
-    disabled: false,
     status: { is_syncing: false, active_job_id: null },
     configRequests: 0,
     connectionRequests: [],
@@ -73,9 +72,8 @@ function servePage(): PageServer {
         last_synced_at: null,
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
-        connected: true,
+        connected: state.connected,
         credentials_error: state.credentialsError,
-        disabled: state.disabled,
       });
     }),
     http.get(`${API_URL}/sync/:storefront/status`, ({ params }) =>
@@ -92,7 +90,6 @@ function servePage(): PageServer {
         connected: true,
         credentials_error: false,
         account: 'ana',
-        disabled: false,
         store_sign_in: state.storeSignIn,
       });
     }),
@@ -142,30 +139,6 @@ describe('SyncDetailPage credentials error', () => {
   });
 });
 
-// A store this server cannot sync (here Amazon Games without nile)
-// says so in the header, opens its connection section, offers no sync, and
-// still lets a stored sign-in be removed (#1488).
-describe('SyncDetailPage disabled store', () => {
-  it.each([false, true])(
-    'marks the store unavailable and offers no sync (flagged: %s)',
-    async (credentialsError) => {
-      routeParams.storefront = 'amazon-games';
-      const state = servePage();
-      state.credentialsError = credentialsError;
-      state.disabled = true;
-      render(<Page />);
-
-      const toggle = await screen.findByRole('button', { name: 'Unavailable on this server' });
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(within(toggle).getByText('Unavailable on this server')).toHaveClass('bg-muted');
-      expect(screen.getByRole('button', { name: /sync now/i })).toBeDisabled();
-      expect(await screen.findByText(/sync is disabled on this server/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
-      expect(screen.queryByRole('combobox', { name: /frequency/i })).not.toBeInTheDocument();
-    },
-  );
-});
-
 // The connection section follows the connection state, but a toggle by hand
 // wins until that state changes (#1671).
 describe('SyncDetailPage connection section', () => {
@@ -190,11 +163,12 @@ describe('SyncDetailPage connection section', () => {
 
     // A new connection state that needs attention opens it again.
     state.credentialsError = false;
-    state.disabled = true;
+    state.connected = false;
     await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
-    expect(
-      await screen.findByRole('button', { name: 'Unavailable on this server' }),
-    ).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('button', { name: 'Not connected' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   // Fixing the sign-in and having a later sync flag it again is a change too,

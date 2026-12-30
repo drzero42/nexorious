@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,6 +28,7 @@ import (
 	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/logging"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
+	"github.com/drzero42/nexorious/internal/services/amazongames/amazontest"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
@@ -89,11 +92,10 @@ type connectionBody struct {
 	Connected        bool   `json:"connected"`
 	CredentialsError bool   `json:"credentials_error"`
 	Account          string `json:"account"`
-	Disabled         bool   `json:"disabled"`
 }
 
 // readConnection decodes a 200 answer as the connection shape, and fails
-// unless it has exactly the shape's four fields.
+// unless it has exactly the shape's three fields.
 func readConnection(t *testing.T, rec *httptest.ResponseRecorder) connectionBody {
 	t.Helper()
 	if rec.Code != http.StatusOK {
@@ -103,13 +105,13 @@ func readConnection(t *testing.T, rec *httptest.ResponseRecorder) connectionBody
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
 		t.Fatalf("unmarshal %q: %v", rec.Body.String(), err)
 	}
-	for _, key := range []string{"connected", "credentials_error", "account", "disabled"} {
+	for _, key := range []string{"connected", "credentials_error", "account"} {
 		if _, ok := raw[key]; !ok {
 			t.Errorf("answer has no %q: %s", key, rec.Body.String())
 		}
 	}
-	if len(raw) != 4 {
-		t.Errorf("answer has %d fields, want the shape's 4: %s", len(raw), rec.Body.String())
+	if len(raw) != 3 {
+		t.Errorf("answer has %d fields, want the shape's 3: %s", len(raw), rec.Body.String())
 	}
 	var body connectionBody
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
@@ -149,11 +151,6 @@ func TestSyncConfig_ListDefaults(t *testing.T) {
 		}
 		if cfg["connected"] != false {
 			t.Fatalf("expected connected=false for virtual default, storefront=%v", cfg["storefront"])
-		}
-		// The test app has no Amazon client, so Amazon Games is disabled.
-		wantDisabled := cfg["storefront"] == "amazon-games"
-		if cfg["disabled"] != wantDisabled {
-			t.Errorf("%v: disabled = %v, want %v", cfg["storefront"], cfg["disabled"], wantDisabled)
 		}
 	}
 }
@@ -325,8 +322,7 @@ func TestSyncTrigger_DuplicateReturns409(t *testing.T) {
 	assertCode(t, rec, "sync_in_progress")
 }
 
-// A sync starts only for a store this server can sync and that has a stored
-// sign-in; disabled is checked first. A refused sync creates no Job. A
+// A sync starts only for a store that has a stored sign-in. A refused sync creates no Job. A
 // sign-in a sync flagged, or one that does not decrypt, still syncs: the
 // failed sync is how the user is told (#1488).
 func TestSyncTrigger_RefusesStoreThatCannotSync(t *testing.T) {
@@ -343,14 +339,12 @@ func TestSyncTrigger_RefusesStoreThatCannotSync(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, http.StatusConflict, "storefront_not_connected"},
-		{"amazon disabled, not connected", "amazon-games", func(*testing.T, string) {}, http.StatusServiceUnavailable, "amazon_not_installed"},
 		{"flagged sign-in still syncs", "humble-bundle", func(t *testing.T, userID string) {
 			seedSyncConfig(t, userID, "humble-bundle", "enc:v1:not-ciphertext", true)
 		}, http.StatusOK, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
-			// No Amazon client: Amazon Games is disabled on this server.
 			e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 			userID, token := loginNewUser(t, e, "trig-refuse", false)
 			tc.seed(t, userID)
@@ -1089,7 +1083,6 @@ func seedSyncConfig(t *testing.T, userID, sf, ciphertext string, credentialsErro
 // command.
 func TestSyncConfig_CredentialsError(t *testing.T) {
 	truncateAllTables(t)
-	// No Amazon client: Amazon Games is disabled on this server.
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userID, token := loginNewUser(t, e, "cfg-credserr", false)
 
@@ -1116,7 +1109,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		"gog":               false,
 		"humble-bundle":     true,  // flagged by a sync
 		"epic-games-store":  true,  // flagged by a sync
-		"amazon-games":      false, // disabled on the server
+		"amazon-games":      true,  // flagged by a sync
 		"itch-io":           true,  // flagged by a sync
 		"microsoft-store":   false, // the row's flag
 		"nintendo-eshop":    true,  // flagged by a sync
@@ -1145,13 +1138,8 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		if got != want[sf] {
 			t.Errorf("list %s: credentials_error = %v, want %v", sf, got, want[sf])
 		}
-		// A disabled store still reports its stored sign-in, so it can be
-		// removed.
 		if cfg["connected"] != true {
 			t.Errorf("list %s: connected = %v, want true", sf, cfg["connected"])
-		}
-		if wantDisabled := sf == "amazon-games"; cfg["disabled"] != wantDisabled {
-			t.Errorf("list %s: disabled = %v, want %v", sf, cfg["disabled"], wantDisabled)
 		}
 	}
 
@@ -2435,94 +2423,15 @@ func TestHandleGetEpicGamesStoreConnection_ConnectedReturnsDisplayName(t *testin
 
 // ─── Amazon Games connection-handler tests ───────────────────────────────────
 
-type stubAmazonGamesClient struct {
-	configured  bool
-	loginErr    error
-	logins      int
-	registerErr error
-	gotCode     string
-	gotLogin    amazongamessvc.Login
-	userData    json.RawMessage
-	during      func() // runs inside Register, as if nile were still working
+// amazonAccount is the account the fake Amazon signs in as.
+var amazonAccount = amazontest.Account{GivenName: "Ama", AccountID: "amzn1.account.X"}
 
-	logoutMu     sync.Mutex
-	logouts      []string // user data each Logout was given
-	logoutErr    error
-	logoutHold   chan struct{} // when set, Logout waits for it to close (or its ctx to end)
-	logoutCtxErr error         // ctx.Err() when a held Logout returned
-	logoutBegan  chan struct{} // when set, closed as Logout starts
-	logoutEnded  chan struct{} // when set, closed as Logout returns
-}
-
-func (s *stubAmazonGamesClient) Logout(ctx context.Context, userData json.RawMessage) error {
-	if s.logoutBegan != nil {
-		close(s.logoutBegan)
-	}
-	if s.logoutEnded != nil {
-		defer close(s.logoutEnded)
-	}
-	s.logoutMu.Lock()
-	s.logouts = append(s.logouts, string(userData))
-	hold, err := s.logoutHold, s.logoutErr
-	s.logoutMu.Unlock()
-	if hold != nil {
-		select {
-		case <-hold:
-		case <-ctx.Done():
-		}
-		s.logoutMu.Lock()
-		s.logoutCtxErr = ctx.Err()
-		s.logoutMu.Unlock()
-	}
-	return err
-}
-
-func (s *stubAmazonGamesClient) loggedOut() []string {
-	s.logoutMu.Lock()
-	defer s.logoutMu.Unlock()
-	return append([]string(nil), s.logouts...)
-}
-
-func (s *stubAmazonGamesClient) Configured() bool { return s.configured }
-
-func (s *stubAmazonGamesClient) Library(context.Context, json.RawMessage) ([]amazongamessvc.Entitlement, json.RawMessage, error) {
-	return nil, nil, errors.New("not used by the connection routes")
-}
-
-func (s *stubAmazonGamesClient) LoginURL(_ context.Context) (*amazongamessvc.Login, error) {
-	if s.loginErr != nil {
-		return nil, s.loginErr
-	}
-	s.logins++
-	n := fmt.Sprint(s.logins)
-	return &amazongamessvc.Login{
-		URL:          "https://amazon.com/ap/signin?attempt=" + n,
-		ClientID:     "client-" + n,
-		CodeVerifier: "verifier-" + n,
-		Serial:       "serial-" + n,
-	}, nil
-}
-
-func (s *stubAmazonGamesClient) Register(_ context.Context, code string, login amazongamessvc.Login) (*amazongamessvc.Account, json.RawMessage, error) {
-	s.gotCode = code
-	s.gotLogin = login
-	if s.during != nil {
-		s.during()
-	}
-	if s.registerErr != nil {
-		return nil, nil, s.registerErr
-	}
-	return &amazongamessvc.Account{UserID: "amzn1.account.X", Name: "Ama"}, s.userData, nil
-}
-
-const amazonTestUserData = `{"tokens":{"bearer":{"refresh_token":"Atnr|R"}},"extensions":{"customer_info":{"user_id":"amzn1.account.X","given_name":"Ama"}}}`
-
-func newSyncTestAppWithAmazonGames(t *testing.T, amazon *stubAmazonGamesClient) (http.Handler, *storefront.Connections) {
+func newSyncTestAppWithAmazonGames(t *testing.T, amazon *amazontest.Amazon) (http.Handler, *storefront.Connections) {
 	t.Helper()
 	e := echo.New()
 	ah := api.NewAuthHandler(testDB, testCfg(), testEncrypter)
 	e.POST("/api/auth/login", ah.HandleLogin)
-	conns := storefront.NewConnections(testDB, testEncrypter, storefront.Clients{Amazon: amazon})
+	conns := storefront.NewConnections(testDB, testEncrypter, storefront.Clients{Amazon: amazon.Client()})
 	synch := api.NewSyncHandler(api.SyncDeps{DB: testDB, River: testdb.RiverClient(t, testConnStr), Lifecycle: newTestLifecycle(t), Connections: conns})
 	g := e.Group("/api/sync", auth.AuthMiddleware(testDB))
 	synch.RegisterRoutes(g)
@@ -2540,114 +2449,102 @@ func startAmazonLogin(t *testing.T, e http.Handler, token string) string {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp["attempt_id"] == "" {
-		t.Fatalf("start: no attempt_id in %v", resp)
+	if resp["attempt_id"] == "" || !strings.HasPrefix(resp["login_url"], "https://www.amazon.com/ap/signin?") {
+		t.Fatalf("start: unexpected response %v", resp)
 	}
 	return resp["attempt_id"]
 }
 
-const amazonLanding = "https://www.amazon.com/?openid.oa2.authorization_code=ANcode1&openid.mode=id_res"
-
-func TestAmazonGamesLoginStart_ReturnsURLAndKeepsSecretsServerSide(t *testing.T) {
-	truncateAllTables(t)
-	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: true})
-	_, token := loginNewUser(t, e, "amz-start", false)
-
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/amazon-games/connection/login", token, nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var resp map[string]string
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["login_url"] != "https://amazon.com/ap/signin?attempt=1" || resp["attempt_id"] == "" {
-		t.Errorf("unexpected response: %v", resp)
-	}
-	for _, secret := range []string{"client-1", "verifier-1", "serial-1"} {
-		if strings.Contains(rec.Body.String(), secret) {
-			t.Errorf("response leaks %q: %s", secret, rec.Body.String())
-		}
-	}
+// finishAmazonLogin finishes the attempt with what the user pasted.
+func finishAmazonLogin(t *testing.T, e http.Handler, token, attempt, pasted string) *httptest.ResponseRecorder {
+	t.Helper()
+	return sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": pasted})
 }
 
-func TestAmazonGamesLoginStart_503WhenNileMissing(t *testing.T) {
-	truncateAllTables(t)
-	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: false})
-	_, token := loginNewUser(t, e, "amz-start-503", false)
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/amazon-games/connection/login", token, nil)
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("expected 503, got %d: %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestAmazonGamesConnect_FinishPersistsEncryptedUserData(t *testing.T) {
-	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
-	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := loginNewUser(t, e, "amz-finish", false)
-
-	attempt := startAmazonLogin(t, e, token)
-	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "Ama"}); got != want {
-		t.Errorf("connection = %+v, want %+v", got, want)
-	}
-	if stub.gotCode != "ANcode1" || stub.gotLogin.ClientID != "client-1" || stub.gotLogin.CodeVerifier != "verifier-1" || stub.gotLogin.Serial != "serial-1" {
-		t.Errorf("register got code=%q login=%+v", stub.gotCode, stub.gotLogin)
-	}
-
-	var credsRaw string
+// storedAmazonSignIn returns the user's stored Amazon sign-in, or nil.
+func storedAmazonSignIn(t *testing.T, userID string) *amazongamessvc.SignIn {
+	t.Helper()
+	var creds *string
 	if err := testDB.NewRaw(`SELECT storefront_credentials FROM user_sync_configs WHERE user_id = ? AND storefront = 'amazon-games'`, userID).
-		Scan(context.Background(), &credsRaw); err != nil {
-		t.Fatalf("scan: %v", err)
+		Scan(context.Background(), &creds); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal(err)
 	}
-	if strings.Contains(credsRaw, "Atnr|R") {
-		t.Fatal("credentials stored in the clear")
+	if creds == nil {
+		return nil
 	}
-	plain, err := testEncrypter.Decrypt(credsRaw)
+	plain, err := testEncrypter.Decrypt(*creds)
 	if err != nil {
-		t.Fatalf("decrypt: %v", err)
+		t.Fatalf("the stored sign-in is not encrypted: %v", err)
 	}
-	if string(plain) != amazonTestUserData {
-		t.Errorf("stored %s, want nile's user data", plain)
+	var signIn amazongamessvc.SignIn
+	if err := json.Unmarshal(plain, &signIn); err != nil {
+		t.Fatal(err)
 	}
-
+	return &signIn
 }
 
-func TestAmazonGamesConnect_BareCodeAccepted(t *testing.T) {
-	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
-	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	_, token := loginNewUser(t, e, "amz-bare", false)
-	attempt := startAmazonLogin(t, e, token)
-	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": "ANbare"})
-	if rec.Code != http.StatusOK || stub.gotCode != "ANbare" {
-		t.Errorf("expected 200 with code ANbare, got %d code=%q: %s", rec.Code, stub.gotCode, rec.Body.String())
+// Both the address Amazon lands on and the bare code finish a sign-in.
+func TestAmazonGamesConnect_StoresTheSignIn(t *testing.T) {
+	for name, pasted := range map[string]string{"landing address": amazontest.Landing, "bare code": amazontest.CodeGood} {
+		t.Run(name, func(t *testing.T) {
+			truncateAllTables(t)
+			amazon := amazontest.Serve(t, amazonAccount)
+			e, _ := newSyncTestAppWithAmazonGames(t, amazon)
+			userID, token := loginNewUser(t, e, "amz-finish", false)
+
+			rec := finishAmazonLogin(t, e, token, startAmazonLogin(t, e, token), pasted)
+			if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "Ama"}); got != want {
+				t.Errorf("connection = %+v, want %+v", got, want)
+			}
+			if stored := storedAmazonSignIn(t, userID); stored == nil || stored.RefreshToken != amazontest.RefreshGood {
+				t.Errorf("stored %v, want Amazon's sign-in", stored)
+			}
+		})
 	}
 }
 
-func TestAmazonGamesConnect_400WithoutCode(t *testing.T) {
-	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true}
-	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	_, token := loginNewUser(t, e, "amz-nocode", false)
-	attempt := startAmazonLogin(t, e, token)
-	for landing, code := range map[string]string{
-		"https://www.amazon.com/?openid.mode=cancel": "amazon_no_code_in_address",
-		"": "amazon_address_missing",
+// Each way a connect fails answers its own status and code, and stores
+// nothing. What Amazon said decides, and the attempt survives, so the user can
+// paste again.
+func TestAmazonGamesConnect_Failures(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		pasted     string
+		answer     int // the status Amazon answers with; 0: as the fake does
+		wantStatus int
+		wantCode   string
+	}{
+		{"address without a code", "https://www.amazon.com/?openid.mode=cancel", 0, http.StatusBadRequest, "amazon_no_code_in_address"},
+		{"nothing pasted", "", 0, http.StatusBadRequest, "amazon_address_missing"},
+		{"Amazon refuses the code", "ANusedbefore", 0, http.StatusBadRequest, "amazon_sign_in_rejected"},
+		{"Amazon limits the rate", amazontest.Landing, http.StatusTooManyRequests, http.StatusBadGateway, "amazon_unreachable"},
+		{"Amazon is down", amazontest.Landing, http.StatusServiceUnavailable, http.StatusBadGateway, "amazon_unreachable"},
 	} {
-		rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": landing})
-		if rec.Code != http.StatusBadRequest {
-			t.Errorf("landing %q: expected 400, got %d: %s", landing, rec.Code, rec.Body.String())
-		}
-		// The reason storefront words for the user carries its code.
-		if want := `"code":"` + code + `"`; !strings.Contains(rec.Body.String(), want) {
-			t.Errorf("landing %q: body %s, want %s", landing, rec.Body.String(), want)
-		}
-	}
-	if stub.gotCode != "" {
-		t.Error("register ran without a code")
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			amazon := amazontest.Serve(t, amazonAccount)
+			e, _ := newSyncTestAppWithAmazonGames(t, amazon)
+			userID, token := loginNewUser(t, e, "amz-fail", false)
+			attempt := startAmazonLogin(t, e, token)
+			if tc.answer != 0 {
+				amazon.Intercept(func(w http.ResponseWriter, _ *http.Request) bool {
+					w.WriteHeader(tc.answer)
+					return true
+				})
+			}
+			rec := finishAmazonLogin(t, e, token, attempt, tc.pasted)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("expected %d, got %d: %s", tc.wantStatus, rec.Code, rec.Body.String())
+			}
+			assertCode(t, rec, tc.wantCode)
+			if storedAmazonSignIn(t, userID) != nil {
+				t.Error("a failed connect stored a sign-in")
+			}
+			amazon.Intercept(nil)
+			if rec := finishAmazonLogin(t, e, token, attempt, amazontest.Landing); rec.Code != http.StatusOK {
+				t.Errorf("retry on the same attempt: expected 200, got %d: %s", rec.Code, rec.Body.String())
+			}
+		})
 	}
 }
 
@@ -2668,21 +2565,19 @@ func amazonAttemptPayload(t *testing.T, fields map[string]any) string {
 
 func validAmazonAttemptFields(userID string) map[string]any {
 	return map[string]any{
-		"kind":          "amazon-games-login",
-		"client_id":     "client-x",
-		"code_verifier": "verifier-x",
-		"serial":        "serial-x",
-		"user_id":       userID,
-		"expires_at":    time.Now().Add(10 * time.Minute),
+		"kind":       "amazon-games-login",
+		"pending":    map[string]string{"client_id": "client-x", "code_verifier": "verifier-x", "device_serial": "serial-x"},
+		"user_id":    userID,
+		"expires_at": time.Now().Add(10 * time.Minute),
 	}
 }
 
-// Every attempt_id the finish cannot trust is a 409, nile never runs, and
+// Every attempt_id the finish cannot trust is a 409, Amazon is not asked, and
 // nothing is stored.
 func TestAmazonGamesConnect_409ForUnusableAttempt(t *testing.T) {
 	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
-	e, _ := newSyncTestAppWithAmazonGames(t, stub)
+	amazon := amazontest.Serve(t, amazonAccount)
+	e, _ := newSyncTestAppWithAmazonGames(t, amazon)
 	userID, token := loginNewUser(t, e, "amz-409", false)
 	otherID, _ := loginNewUser(t, e, "amz-409-other", false)
 
@@ -2694,7 +2589,7 @@ func TestAmazonGamesConnect_409ForUnusableAttempt(t *testing.T) {
 		flip = 'B'
 	}
 	tampered := real[:mid] + string(flip) + real[mid+1:]
-	storedCredential, err := testEncrypter.Encrypt([]byte(amazonTestUserData))
+	storedCredential, err := testEncrypter.Encrypt([]byte(`{"refresh_token":"r"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2711,40 +2606,30 @@ func TestAmazonGamesConnect_409ForUnusableAttempt(t *testing.T) {
 
 	for _, tc := range []struct{ name, attempt string }{
 		{"garbage", "no-such-attempt"},
-		{"over the length cap, otherwise valid", with("client_id", strings.Repeat("c", 2100))},
+		{"over the length cap, otherwise valid", with("padding", strings.Repeat("c", 2100))},
 		{"tampered", tampered},
 		{"another ciphertext from the same key (a stored credential)", storedCredential},
 		{"wrong kind", with("kind", "gog-login")},
 		{"another user's", with("user_id", otherID)},
 		{"expired", with("expires_at", time.Now().Add(-time.Second))},
-		{"no client id", with("client_id", "")},
-		{"no code verifier", without("code_verifier")},
-		{"no serial", with("serial", "")},
+		{"no client id", with("pending", map[string]string{"code_verifier": "v", "device_serial": "s"})},
+		{"no code verifier", with("pending", map[string]string{"client_id": "c", "device_serial": "s"})},
+		{"no serial", with("pending", map[string]string{"client_id": "c", "code_verifier": "v"})},
 		{"no expiry", without("expires_at")},
 	} {
-		rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": tc.attempt, "redirect_url": amazonLanding})
-		if rec.Code != http.StatusConflict {
+		if rec := finishAmazonLogin(t, e, token, tc.attempt, amazontest.Landing); rec.Code != http.StatusConflict {
 			t.Errorf("%s: expected 409, got %d: %s", tc.name, rec.Code, rec.Body.String())
 		}
 	}
-	if stub.gotCode != "" {
-		t.Error("register ran for an unusable attempt")
+	if got := amazon.Registrations(); len(got) != 0 {
+		t.Errorf("Amazon was asked to finish %d unusable attempts", len(got))
 	}
-	var n int
-	if err := testDB.NewRaw(`SELECT count(*) FROM user_sync_configs WHERE storefront = 'amazon-games' AND storefront_credentials IS NOT NULL`).
-		Scan(context.Background(), &n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 0 {
-		t.Errorf("%d sign-ins stored from unusable attempts", n)
+	if storedAmazonSignIn(t, userID) != nil {
+		t.Error("a sign-in was stored from an unusable attempt")
 	}
 
-	// The control: the same fields, unaltered, finish, and a real attempt_id
-	// fits well inside the length cap.
-	if len(real) > 1024 {
-		t.Errorf("a real attempt_id is %d characters; the cap assumes about 450", len(real))
-	}
-	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": amazonAttemptPayload(t, validAmazonAttemptFields(userID)), "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
+	// The control: the same fields, unaltered, finish.
+	if rec := finishAmazonLogin(t, e, token, amazonAttemptPayload(t, validAmazonAttemptFields(userID)), amazontest.Landing); rec.Code != http.StatusOK {
 		t.Errorf("a well-formed attempt: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
@@ -2752,17 +2637,16 @@ func TestAmazonGamesConnect_409ForUnusableAttempt(t *testing.T) {
 // An attempt expires on the server's clock: fifteen minutes after it started.
 func TestAmazonGamesConnect_AttemptExpiresAfterFifteenMinutes(t *testing.T) {
 	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
-	e, h := newSyncTestAppWithAmazonGames(t, stub)
+	e, h := newSyncTestAppWithAmazonGames(t, amazontest.Serve(t, amazonAccount))
 	_, token := loginNewUser(t, e, "amz-expiry", false)
 	attempt := startAmazonLogin(t, e, token)
 
 	h.SetAmazonLoginClockForTest(func() time.Time { return time.Now().Add(16 * time.Minute) })
-	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}); rec.Code != http.StatusConflict {
+	if rec := finishAmazonLogin(t, e, token, attempt, amazontest.Landing); rec.Code != http.StatusConflict {
 		t.Errorf("after 16 minutes: expected 409, got %d", rec.Code)
 	}
 	h.SetAmazonLoginClockForTest(func() time.Time { return time.Now().Add(14 * time.Minute) })
-	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
+	if rec := finishAmazonLogin(t, e, token, attempt, amazontest.Landing); rec.Code != http.StatusOK {
 		t.Errorf("after 14 minutes: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
@@ -2771,108 +2655,51 @@ func TestAmazonGamesConnect_AttemptExpiresAfterFifteenMinutes(t *testing.T) {
 // everything the finish needs travels in the attempt_id.
 func TestAmazonGamesConnect_SurvivesRestart(t *testing.T) {
 	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
-	first, _ := newSyncTestAppWithAmazonGames(t, stub)
+	amazon := amazontest.Serve(t, amazonAccount)
+	first, _ := newSyncTestAppWithAmazonGames(t, amazon)
 	userID, token := loginNewUser(t, first, "amz-restart", false)
 	attempt := startAmazonLogin(t, first, token)
 
-	restarted, _ := newSyncTestAppWithAmazonGames(t, stub)
-	rec := sessionRequest(t, restarted, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding})
-	if rec.Code != http.StatusOK {
+	restarted, _ := newSyncTestAppWithAmazonGames(t, amazon)
+	if rec := finishAmazonLogin(t, restarted, token, attempt, amazontest.Landing); rec.Code != http.StatusOK {
 		t.Fatalf("finishing on a new handler: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if stub.gotLogin.ClientID != "client-1" || stub.gotLogin.CodeVerifier != "verifier-1" || stub.gotLogin.Serial != "serial-1" {
-		t.Errorf("register got login=%+v, want the started attempt's values", stub.gotLogin)
-	}
-	var n int
-	if err := testDB.NewRaw(`SELECT count(*) FROM user_sync_configs WHERE user_id = ? AND storefront = 'amazon-games' AND storefront_credentials IS NOT NULL`, userID).
-		Scan(context.Background(), &n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Errorf("stored sign-ins = %d, want 1", n)
+	if storedAmazonSignIn(t, userID) == nil {
+		t.Error("no sign-in was stored")
 	}
 }
 
 // Two attempts started by one user can both finish; the last one stored wins.
 func TestAmazonGamesConnect_LastFinishWins(t *testing.T) {
 	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true}
-	e, _ := newSyncTestAppWithAmazonGames(t, stub)
+	amazon := amazontest.Serve(t, amazonAccount)
+	e, _ := newSyncTestAppWithAmazonGames(t, amazon)
 	userID, token := loginNewUser(t, e, "amz-last", false)
 	firstAttempt := startAmazonLogin(t, e, token)
 	secondAttempt := startAmazonLogin(t, e, token)
 
-	second := strings.Replace(amazonTestUserData, "Atnr|R", "Atnr|second", 1)
-	stub.userData = json.RawMessage(second)
-	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": secondAttempt, "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
+	if rec := finishAmazonLogin(t, e, token, secondAttempt, amazontest.Landing); rec.Code != http.StatusOK {
 		t.Fatalf("second attempt: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	firstData := strings.Replace(amazonTestUserData, "Atnr|R", "Atnr|first", 1)
-	stub.userData = json.RawMessage(firstData)
-	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": firstAttempt, "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
+	if rec := finishAmazonLogin(t, e, token, firstAttempt, amazontest.Landing); rec.Code != http.StatusOK {
 		t.Fatalf("first attempt, finished last: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if stub.gotLogin.ClientID != "client-1" {
-		t.Errorf("the last finish registered %q, want client-1", stub.gotLogin.ClientID)
+	got := amazon.Registrations()
+	if len(got) != 2 || got[0].DeviceSerial == got[1].DeviceSerial {
+		t.Fatalf("registered %+v, want a device for each attempt", got)
 	}
-	var credsRaw string
-	if err := testDB.NewRaw(`SELECT storefront_credentials FROM user_sync_configs WHERE user_id = ? AND storefront = 'amazon-games'`, userID).
-		Scan(context.Background(), &credsRaw); err != nil {
-		t.Fatal(err)
+	if stored := storedAmazonSignIn(t, userID); stored == nil || stored.DeviceSerial != got[1].DeviceSerial {
+		t.Error("stored the earlier finish; want the last one")
 	}
-	plain, err := testEncrypter.Decrypt(credsRaw)
+}
+
+func seedAmazonConnection(t *testing.T, userID string, signIn amazongamessvc.SignIn, credentialsError bool) {
+	t.Helper()
+	plain, err := json.Marshal(signIn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(plain) != firstData {
-		t.Errorf("stored the earlier finish; want the last one")
-	}
-}
-
-func TestAmazonGamesConnect_AttemptsAreUserScoped(t *testing.T) {
-	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
-	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	_, tokenA := loginNewUser(t, e, "amz-user-a", false)
-	_, tokenB := loginNewUser(t, e, "amz-user-b", false)
-	attemptA := startAmazonLogin(t, e, tokenA)
-	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", tokenB, map[string]any{"attempt_id": attemptA, "redirect_url": amazonLanding})
-	if rec.Code != http.StatusConflict {
-		t.Errorf("another user's attempt: expected 409, got %d", rec.Code)
-	}
-}
-
-func TestAmazonGamesConnect_RegisterFailure(t *testing.T) {
-	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true, registerErr: fmt.Errorf("amazon: device registration failed: [redacted]")}
-	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := loginNewUser(t, e, "amz-regfail", false)
-	attempt := startAmazonLogin(t, e, token)
-	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding})
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var n int
-	if err := testDB.NewRaw(`SELECT count(*) FROM user_sync_configs WHERE user_id = ? AND storefront = 'amazon-games' AND storefront_credentials IS NOT NULL`, userID).
-		Scan(context.Background(), &n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 0 {
-		t.Error("a failed registration stored credentials")
-	}
-	// The attempt survives a failed paste, so the user can paste again.
-	stub.registerErr = nil
-	stub.userData = json.RawMessage(amazonTestUserData)
-	rec = sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding})
-	if rec.Code != http.StatusOK {
-		t.Errorf("retry on the same attempt: expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-}
-
-func seedAmazonConnection(t *testing.T, userID string, credentialsError bool) {
-	t.Helper()
-	ct, err := testEncrypter.Encrypt([]byte(amazonTestUserData))
+	ct, err := testEncrypter.Encrypt(plain)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2881,7 +2708,8 @@ func seedAmazonConnection(t *testing.T, userID string, credentialsError bool) {
 
 func TestGetAmazonGamesConnection(t *testing.T) {
 	truncateAllTables(t)
-	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: true})
+	amazon := amazontest.Serve(t, amazonAccount)
+	e, _ := newSyncTestAppWithAmazonGames(t, amazon)
 	userID, token := loginNewUser(t, e, "amz-status", false)
 	get := func() connectionBody {
 		return readConnection(t, sessionRequest(t, e, http.MethodGet, "/api/sync/amazon-games/connection", token))
@@ -2889,131 +2717,57 @@ func TestGetAmazonGamesConnection(t *testing.T) {
 	if got := get(); got != (connectionBody{}) {
 		t.Errorf("not connected: connection = %+v", got)
 	}
-	seedAmazonConnection(t, userID, true)
+	seedAmazonConnection(t, userID, amazon.SignIn(), true)
 	if got, want := get(), (connectionBody{Connected: true, CredentialsError: true, Account: "Ama"}); got != want {
 		t.Errorf("connected with credentials error: connection = %+v, want %+v", got, want)
 	}
 }
 
-func TestGetAmazonGamesConnection_DisabledWhenNileMissing(t *testing.T) {
-	truncateAllTables(t)
-	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: false})
-	_, token := loginNewUser(t, e, "amz-status-disabled", false)
-	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/amazon-games/connection", token)
-	if got, want := readConnection(t, rec), (connectionBody{Disabled: true}); got != want {
-		t.Errorf("connection = %+v, want %+v", got, want)
-	}
-}
-
-// Without nile a stored sign-in is still reported, so the page can offer to
-// remove it.
-func TestGetAmazonGamesConnection_DisabledStillReportsStoredSignIn(t *testing.T) {
-	truncateAllTables(t)
-	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: false})
-	userID, token := loginNewUser(t, e, "amz-status-disabled-stored", false)
-	seedAmazonConnection(t, userID, true)
-	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/amazon-games/connection", token)
-	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Disabled: true}); got != want {
-		t.Errorf("connection = %+v, want %+v", got, want)
-	}
-}
-
-func storedAmazonUserData(t *testing.T, userID string) *string {
-	t.Helper()
-	var creds *string
-	if err := testDB.NewRaw(`SELECT storefront_credentials FROM user_sync_configs WHERE user_id = ? AND storefront = 'amazon-games'`, userID).
-		Scan(context.Background(), &creds); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		t.Fatal(err)
-	}
-	if creds == nil {
-		return nil
-	}
-	plain, err := testEncrypter.Decrypt(*creds)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := string(plain)
-	return &out
-}
-
-// Disconnecting removes the stored sign-in and answers 204 as before, then
-// signs that device out of Amazon with the sign-in it removed. Whether the
-// sign-out works, fails or hangs past its limit, the disconnect has succeeded.
+// Disconnecting removes the stored sign-in and answers 204, then signs that
+// device out of Amazon with the sign-in it removed. Whether the sign-out
+// works, fails or hangs past its limit, the disconnect has succeeded.
 func TestAmazonGamesDisconnect_SignsTheDeviceOutBestEffort(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		logoutErr error
-		hang      bool
+		name    string
+		answer  func(w http.ResponseWriter, r *http.Request) // nil: as the fake does
+		wantOut int
 	}{
-		{"sign-out works", nil, false},
-		{"sign-out fails", fmt.Errorf("amazon: nile could not deregister the device: [redacted]"), false},
-		{"sign-out hangs past its limit", nil, true},
+		{"sign-out works", nil, 1},
+		{"sign-out fails", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) }, 0},
+		{"sign-out hangs past its limit", func(_ http.ResponseWriter, r *http.Request) {
+			_, _ = io.Copy(io.Discard, r.Body)
+			<-r.Context().Done()
+		}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
-			stub := &stubAmazonGamesClient{configured: true, logoutErr: tc.logoutErr}
-			if tc.hang {
-				stub.logoutHold = make(chan struct{}) // never closed
-				stub.logoutEnded = make(chan struct{})
+			amazon := amazontest.Serve(t, amazonAccount)
+			var asked atomic.Int32
+			if tc.answer != nil {
+				amazon.Intercept(func(w http.ResponseWriter, r *http.Request) bool {
+					asked.Add(1)
+					tc.answer(w, r)
+					return true
+				})
 			}
-			e, h := newSyncTestAppWithAmazonGames(t, stub)
-			h.SetAmazonSignOutTimeoutForTest(100 * time.Millisecond)
+			e, h := newSyncTestAppWithAmazonGames(t, amazon)
+			h.SetAmazonSignOutTimeoutForTest(200 * time.Millisecond)
 			userID, token := loginNewUser(t, e, "amz-disc", false)
-			seedAmazonConnection(t, userID, false)
+			seedAmazonConnection(t, userID, amazon.SignIn(), false)
 
 			rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/amazon-games/connection", token)
 			if rec.Code != http.StatusNoContent {
 				t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 			}
-			if tc.hang {
-				select {
-				case <-stub.logoutEnded:
-					t.Error("the disconnect waited for the hung sign-out before answering")
-				default:
-				}
-			}
-			if storedAmazonUserData(t, userID) != nil {
+			if storedAmazonSignIn(t, userID) != nil {
 				t.Error("credentials not cleared")
 			}
-			h.WaitForAmazonSignOutsForTest()
-			if got := stub.loggedOut(); len(got) != 1 || got[0] != amazonTestUserData {
-				t.Errorf("sign-outs = %v, want one with the removed sign-in", got)
+			h.WaitForAmazonSignOutsForTest() // a hung sign-out ends at its limit
+			if got := amazon.SignedOut(); len(got) != tc.wantOut {
+				t.Errorf("sign-outs = %v, want %d", got, tc.wantOut)
 			}
-			if tc.hang && !errors.Is(stub.logoutCtxErr, context.DeadlineExceeded) {
-				t.Errorf("hung sign-out ended with %v, want the time limit", stub.logoutCtxErr)
-			}
-		})
-	}
-}
-
-// A store with nothing stored, or a server without nile, disconnects without
-// a sign-out.
-func TestAmazonGamesDisconnect_NoSignOutWithoutSignInOrNile(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		configured bool
-		seed       bool
-	}{
-		{"nothing stored", true, false},
-		{"nile not installed", false, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			truncateAllTables(t)
-			stub := &stubAmazonGamesClient{configured: tc.configured}
-			e, h := newSyncTestAppWithAmazonGames(t, stub)
-			userID, token := loginNewUser(t, e, "amz-disc-none", false)
-			if tc.seed {
-				seedAmazonConnection(t, userID, false)
-			}
-			if rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/amazon-games/connection", token); rec.Code != http.StatusNoContent {
-				t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
-			}
-			h.WaitForAmazonSignOutsForTest()
-			if storedAmazonUserData(t, userID) != nil {
-				t.Error("credentials not cleared")
-			}
-			if got := stub.loggedOut(); len(got) != 0 {
-				t.Errorf("signed out %d times, want none", len(got))
+			if tc.answer != nil && asked.Load() == 0 {
+				t.Error("the sign-out never ran")
 			}
 		})
 	}
@@ -3023,10 +2777,10 @@ func TestAmazonGamesDisconnect_NoSignOutWithoutSignInOrNile(t *testing.T) {
 // stored and must stay usable, not revoked while the page shows it connected.
 func TestAmazonGamesDisconnect_FailedRemovalSignsNothingOut(t *testing.T) {
 	truncateAllTables(t)
-	stub := &stubAmazonGamesClient{configured: true}
-	e, h := newSyncTestAppWithAmazonGames(t, stub)
+	amazon := amazontest.Serve(t, amazonAccount)
+	e, h := newSyncTestAppWithAmazonGames(t, amazon)
 	userID, token := loginNewUser(t, e, "amz-disc-fail", false)
-	seedAmazonConnection(t, userID, false)
+	seedAmazonConnection(t, userID, amazon.SignIn(), false)
 	ctx := context.Background()
 	if _, err := testDB.ExecContext(ctx, `CREATE FUNCTION r25_refuse_update() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''forced failure''; END'`); err != nil {
 		t.Fatal(err)
@@ -3044,56 +2798,55 @@ func TestAmazonGamesDisconnect_FailedRemovalSignsNothingOut(t *testing.T) {
 		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
 	h.WaitForAmazonSignOutsForTest()
-	if got := stub.loggedOut(); len(got) != 0 {
+	if got := amazon.SignedOut(); len(got) != 0 {
 		t.Errorf("signed out %d times after a failed removal, want none", len(got))
 	}
-	if storedAmazonUserData(t, userID) == nil {
+	if storedAmazonSignIn(t, userID) == nil {
 		t.Error("the connection is gone after a failed removal")
 	}
 }
 
-// A reconnect stored while the sign-out still runs is untouched: the sign-out
-// uses only the sign-in the disconnect removed.
+// A disconnect answers while the sign-out still runs, and a reconnect stored
+// meanwhile is untouched: the sign-out uses only the sign-in the disconnect
+// removed.
 func TestAmazonGamesDisconnect_ReconnectDuringSignOutIsKept(t *testing.T) {
 	truncateAllTables(t)
-	newer := strings.Replace(amazonTestUserData, "Atnr|R", "Atnr|newer", 1)
-	stub := &stubAmazonGamesClient{
-		configured: true, userData: json.RawMessage(newer),
-		logoutHold: make(chan struct{}), logoutBegan: make(chan struct{}), logoutEnded: make(chan struct{}),
-	}
-	e, h := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := loginNewUser(t, e, "amz-disc-reconnect", false)
-	seedAmazonConnection(t, userID, false)
-	stillRunning := func(when string) {
-		t.Helper()
-		select {
-		case <-stub.logoutEnded:
-			t.Fatalf("%s: the sign-out had already finished", when)
-		default:
+	amazon := amazontest.Serve(t, amazonAccount)
+	began, hold := make(chan struct{}), make(chan struct{})
+	amazon.Intercept(func(_ http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path == amazontest.PathDeregister {
+			close(began)
+			<-hold
 		}
-	}
+		return false
+	})
+	e, h := newSyncTestAppWithAmazonGames(t, amazon)
+	userID, token := loginNewUser(t, e, "amz-disc-reconnect", false)
+	older := amazon.SignIn()
+	older.AccessToken = "Atna|older"
+	seedAmazonConnection(t, userID, older, false)
 
 	if rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/amazon-games/connection", token); rec.Code != http.StatusNoContent {
 		t.Fatalf("disconnect: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
 	select {
-	case <-stub.logoutBegan:
+	case <-began:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the sign-out never started")
 	}
-	stillRunning("after the disconnect answered")
-	attempt := startAmazonLogin(t, e, token)
-	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
+	if rec := finishAmazonLogin(t, e, token, startAmazonLogin(t, e, token), amazontest.Landing); rec.Code != http.StatusOK {
 		t.Fatalf("reconnect: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	stillRunning("after the reconnect committed")
-	close(stub.logoutHold)
+	if got := amazon.SignedOut(); len(got) != 0 {
+		t.Fatal("the sign-out had already finished")
+	}
+	close(hold)
 	h.WaitForAmazonSignOutsForTest()
 
-	if got := stub.loggedOut(); len(got) != 1 || got[0] != amazonTestUserData {
+	if got := amazon.SignedOut(); len(got) != 1 || got[0] != older.AccessToken {
 		t.Errorf("sign-outs = %v, want one with the removed (older) sign-in", got)
 	}
-	if got := storedAmazonUserData(t, userID); got == nil || *got != newer {
+	if got := storedAmazonSignIn(t, userID); got == nil || got.AccessToken != amazontest.AccessGood {
 		t.Error("the reconnected sign-in was not kept")
 	}
 }
@@ -3421,7 +3174,7 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 			)
 
 			rec := sessionRequest(t, e, http.MethodGet, tt.path, token)
-			if got := readConnection(t, rec); !got.Connected || !got.CredentialsError || got.Disabled {
+			if got := readConnection(t, rec); !got.Connected || !got.CredentialsError {
 				t.Errorf("connection = %+v, want connected with credentials error", got)
 			}
 		})

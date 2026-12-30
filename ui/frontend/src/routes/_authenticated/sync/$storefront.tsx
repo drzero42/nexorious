@@ -148,7 +148,6 @@ interface AttentionInputs {
   configLoaded: boolean;
   connected: boolean;
   credentialsError: boolean;
-  disabled: boolean;
 }
 
 function sameAttentionInputs(a: AttentionInputs, b: AttentionInputs): boolean {
@@ -171,7 +170,7 @@ function SyncDetailPage() {
   const { data: config, isLoading: configLoading, error: configError } = useSyncConfig(storefront);
   const { data: status, isLoading: statusLoading } = useSyncStatusRefreshingOnEnd(storefront);
   // The account name every connection card shows. Whether the store is
-  // connected, flagged or disabled comes from the config.
+  // connected or flagged comes from the config.
   const { data: connection } = useConnection(storefront, { enabled: isValidPlatform });
   const account = connection?.account ?? '';
 
@@ -210,9 +209,8 @@ function SyncDetailPage() {
   // and connectionState the one reading of them, so the header, the
   // connection section and the cards cannot disagree.
   const credentialsError = config?.credentialsError ?? false;
-  const disabled = config?.disabled ?? false;
   const connected = config?.connected ?? false;
-  const storeConnection = connectionState({ connected, credentialsError, disabled });
+  const storeConnection = connectionState({ connected, credentialsError });
 
   // The connection section is open while the store needs the user's attention.
   // A choice the user makes by hand wins until the connection state changes;
@@ -223,7 +221,6 @@ function SyncDetailPage() {
     configLoaded,
     connected,
     credentialsError,
-    disabled,
   };
   const [choiceMadeIn, setChoiceMadeIn] = useState(attentionInputs);
   const [chosenConnectionOpen, setChosenConnectionOpen] = useState<boolean | null>(null);

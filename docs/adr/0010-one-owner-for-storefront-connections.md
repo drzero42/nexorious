@@ -4,7 +4,7 @@ A user's Connection to a storefront is the sign-in stored, encrypted, in `user_s
 
 We decided that `internal/storefront` owns the Connection (#1411, #1483):
 
-- **The stored shape**, defined once per storefront. Steam, PlayStation Store, GOG and Humble Bundle have exported typed credentials that the connect handlers store and every reader decodes. Epic's legendary snapshot and Amazon's nile user data stay opaque: their service packages own those shapes, and the module stores and loads them unchanged.
+- **The stored shape**, defined once per storefront. Steam, PlayStation Store, GOG and Humble Bundle have exported typed credentials that the connect handlers store and every reader decodes. Epic's legendary snapshot and Amazon's nile user data stay opaque: their service packages own those shapes, and the module stores and loads them unchanged (both since typed, see the last two updates).
 - **Persistence**: `Connections` stores (clearing `credentials_error`), clears, takes and loads a Connection.
 - **Building the library adapter** from a stored Connection, through a registry with one definition per storefront. The shared load path (no sign-in, a failed decrypt, an undecodable value: `ErrCredentials`) is written once.
 - **Saving a refreshed sign-in**, only while the stored ciphertext is still the one the sync last read or wrote, in one `UPDATE`, and binding a credentials failure to that ciphertext (`storefrontadapter.CredentialsErrorFor`).
@@ -14,7 +14,7 @@ The module imports the storefront service packages, `storefrontadapter`, `intern
 ## Considered options
 
 - **Typed credentials in the service packages.** Rejected: the stored shape is the module's concern, not the storefront API's. The service adapters take plain strings and stay unaware of how the sign-in is stored.
-- **Typing Epic and Amazon too.** Rejected: their stored value is whatever legendary and nile produce, and a typed copy would drop fields those tools add.
+- **Typing Epic and Amazon too.** Rejected: their stored value is whatever legendary and nile produce, and a typed copy would drop fields those tools add. (Both are typed since Nexorious runs neither tool, see the last two updates.)
 
 ## Consequences
 
@@ -64,4 +64,15 @@ This amends the stored shape for Epic and withdraws the update above. Epic sync 
 - **A sign-in stored before the switch is not converted.** It decodes to a sign-in without a refresh token, which a sync reports as an ordinary credentials failure: the user connects Epic again, once.
 - **Epic has no disconnect of its own.** With no legendary files to remove, it uses the common one (`DisconnectEpicGamesStore` is gone), and Epic can no longer be disabled on a server: it needs nothing installed.
 
-A rollback to a version that ran legendary cannot read the new sign-in, so Epic sync fails there until the user connects again. Only Amazon's nile user data is still opaque.
+A rollback to a version that ran legendary cannot read the new sign-in, so Epic sync fails there until the user connects again.
+
+## Update: Amazon's sign-in is typed (#2083)
+
+This amends the stored shape for Amazon, as the update above did for Epic. Amazon Games sync no longer runs nile: it asks Amazon through the Go library `go-amazongames` ([ADR 0025](0025-storefront-clients-live-in-their-own-repositories.md)). No storefront's stored sign-in is opaque any more.
+
+- **The stored sign-in is the library's sign-in**, stored as the Amazon package's `SignIn` type. A sync that had to renew it stores the new one before it goes on.
+- **A sign-in stored before the switch is not converted.** It decodes to a sign-in without a refresh token, which a sync reports as an ordinary credentials failure: the user connects Amazon again, once. Disconnecting one cannot deregister the device nile registered.
+- **No storefront can be disabled on a server.** Amazon was the last that needed something installed, so a Connection's status has no `disabled`, and a sync may start whenever a sign-in is stored.
+- **Amazon keeps its own disconnect** (`DisconnectAmazonGames`), which deregisters the device in the background.
+
+A rollback to a version that ran nile cannot read the new sign-in, so Amazon sync fails there until the user connects again.

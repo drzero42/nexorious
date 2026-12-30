@@ -29,7 +29,6 @@ interface SyncConfigApiResponse {
   updated_at: string;
   connected: boolean;
   credentials_error: boolean;
-  disabled: boolean;
 }
 
 interface SyncConfigListApiResponse {
@@ -76,7 +75,6 @@ function transformSyncConfig(apiConfig: SyncConfigApiResponse): SyncConfig {
     updatedAt: apiConfig.updated_at,
     connected: apiConfig.connected,
     credentialsError: apiConfig.credentials_error,
-    disabled: apiConfig.disabled,
   };
 }
 
@@ -164,7 +162,6 @@ interface ConnectionApiResponse {
   connected: boolean;
   credentials_error: boolean;
   account: string;
-  disabled: boolean;
   store_sign_in?: StoreSignIn;
 }
 
@@ -173,7 +170,6 @@ function transformConnection(response: ConnectionApiResponse): StorefrontConnect
     connected: response.connected,
     credentialsError: response.credentials_error,
     account: response.account,
-    disabled: response.disabled,
     ...(response.store_sign_in ? { storeSignIn: response.store_sign_in } : {}),
   };
 }
@@ -188,10 +184,7 @@ async function connect(
   );
 }
 
-/**
- * Get a storefront's connection status. A disabled storefront still reports a
- * stored sign-in, so it can be removed.
- */
+/** Get a storefront's connection status. */
 export async function getConnection(storefront: SyncStorefront): Promise<StorefrontConnection> {
   return transformConnection(
     await api.get<ConnectionApiResponse>(`/sync/${storefront}/connection`),
@@ -250,9 +243,8 @@ interface AmazonGamesLoginApiResponse {
 }
 
 /**
- * Start an Amazon sign-in. The backend runs `nile auth --login` and keeps the
- * device registration values; the browser only gets the sign-in URL and an
- * attempt id to finish with.
+ * Start an Amazon sign-in. The browser gets the sign-in URL and an attempt id
+ * to finish with, which carries what finishing needs encrypted.
  */
 export async function startAmazonGamesLogin(): Promise<AmazonGamesLoginResponse> {
   const response = await api.post<AmazonGamesLoginApiResponse>(
@@ -263,7 +255,7 @@ export async function startAmazonGamesLogin(): Promise<AmazonGamesLoginResponse>
 
 /**
  * Finish an Amazon sign-in with the address Amazon landed on (or the bare
- * code). The backend registers the device through nile.
+ * code). The backend registers the device at Amazon.
  */
 export function connectAmazonGames(
   attemptId: string,

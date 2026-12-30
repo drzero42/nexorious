@@ -140,25 +140,6 @@ describe('AmazonGamesConnectionCard', () => {
     // The rejected sign-in is still stored, so it can still be removed.
     expect(screen.getByRole('button', { name: /Disconnect/ })).toBeInTheDocument();
   });
-
-  // Without nile nothing can sign in, but a sign-in stored earlier must still
-  // be removable from the page.
-  it('keeps Disconnect for a stored sign-in when the server has no nile', async () => {
-    render(<AmazonGamesConnectionCard {...cardProps({ connected: true, disabled: true })} />);
-    expect(
-      await screen.findByText(/Amazon Games sync is disabled on this server/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Disconnect/ })).toBeInTheDocument();
-  });
-
-  it('explains when the server has no nile', async () => {
-    render(<AmazonGamesConnectionCard {...cardProps({ disabled: true })} />);
-    expect(
-      await screen.findByText(/Amazon Games sync is disabled on this server/),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sign in with Amazon' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Disconnect/ })).not.toBeInTheDocument();
-  });
 });
 
 describe('AmazonGamesConnectionCard with the Browser helper', () => {

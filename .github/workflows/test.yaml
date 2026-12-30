@@ -116,10 +116,10 @@ jobs:
             esac
             # Inputs that can break the Nix build while every other suite
             # passes: the Go vendor hash and toolchain pin, the frontend's npm
-            # deps and build script (run under nixpkgs' Node), the nile patch
-            # nix/package.nix applies, and the flake itself.
+            # deps and build script (run under nixpkgs' Node), and the flake
+            # itself.
             case "$f" in
-              go.mod|go.sum|ui/frontend/package.json|ui/frontend/package-lock.json|site/package.json|site/package-lock.json|deploy/docker/nile/*|nix/*|flake.nix|flake.lock)
+              go.mod|go.sum|ui/frontend/package.json|ui/frontend/package-lock.json|site/package.json|site/package-lock.json|nix/*|flake.nix|flake.lock)
                 nix=true ;;
             esac
             # What the public site and the help builds read: its own tree,

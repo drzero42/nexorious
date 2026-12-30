@@ -33,7 +33,6 @@ describe('store page connection toggle', () => {
           updated_at: '2025-01-01T00:00:00Z',
           connected: false,
           credentials_error: false,
-          disabled: false,
         }),
       ),
       http.get(`${API_URL}/sync/:storefront/status`, ({ params }) =>
@@ -50,7 +49,6 @@ describe('store page connection toggle', () => {
           connected: false,
           credentials_error: false,
           account: '',
-          disabled: false,
         }),
       ),
       http.get(`${API_URL}/settings`, () => HttpResponse.json({})),

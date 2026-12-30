@@ -72,8 +72,8 @@ func newTestLC(t *testing.T) *joblifecycle.Module {
 }
 
 // newCheckPendingSyncsWorker is the scheduled-sync worker over testDB. Its
-// Connections has no storefront clients, so Epic Games Store and Amazon
-// Games are disabled; it never decrypts, so it needs no encrypter.
+// Connections has no storefront clients and no encrypter: it only creates Jobs,
+// and never calls a storefront or decrypts a sign-in.
 func newCheckPendingSyncsWorker(t *testing.T) *scheduler.CheckPendingSyncsWorker {
 	t.Helper()
 	return &scheduler.CheckPendingSyncsWorker{

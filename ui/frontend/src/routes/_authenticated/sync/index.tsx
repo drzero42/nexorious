@@ -129,7 +129,6 @@ export function SyncPage() {
         updatedAt: '',
         connected: false,
         credentialsError: false,
-        disabled: false,
       }
     );
   });

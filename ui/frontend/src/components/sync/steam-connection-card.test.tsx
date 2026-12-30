@@ -103,7 +103,6 @@ describe('SteamConnectionCard', () => {
         connected: true,
         credentialsError: false,
         account: 'TestUser',
-        disabled: false,
       });
 
       render(<SteamConnectionCard {...cardProps()} />);
@@ -170,7 +169,6 @@ describe('SteamConnectionCard', () => {
         connected: true,
         credentialsError: false,
         account: 'TestUser',
-        disabled: false,
       });
 
       render(<SteamConnectionCard {...cardProps()} />);
@@ -200,7 +198,6 @@ describe('SteamConnectionCard', () => {
         connected: true,
         credentialsError: false,
         account: 'TestUser',
-        disabled: false,
       });
 
       render(<SteamConnectionCard {...cardProps()} />);

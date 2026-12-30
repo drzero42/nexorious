@@ -78,7 +78,7 @@ func TestSyncConnectPSN(t *testing.T) {
 // connection is a successful connect's answer, the one shape every
 // storefront answers with.
 func connection(account string) map[string]any {
-	return map[string]any{"connected": true, "credentials_error": false, "account": account, "disabled": false}
+	return map[string]any{"connected": true, "credentials_error": false, "account": account}
 }
 
 // A refused sign-in is an error, whether the server answers it with an error

@@ -339,13 +339,13 @@ func newSyncStatusCmd() *cobra.Command {
 					return nil
 				}
 				tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
-				fmt.Fprintln(tw, "STOREFRONT\tCONNECTED\tFREQUENCY\tLAST-SYNCED\tCREDENTIALS-ERROR\tDISABLED")
+				fmt.Fprintln(tw, "STOREFRONT\tCONNECTED\tFREQUENCY\tLAST-SYNCED\tCREDENTIALS-ERROR")
 				for _, cfg := range configs {
 					lastSynced := "never"
 					if cfg.LastSyncedAt != nil {
 						lastSynced = *cfg.LastSyncedAt
 					}
-					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", cfg.Storefront, yesNo(cfg.Connected), cfg.Frequency, lastSynced, yesNo(cfg.CredentialsError), yesNo(cfg.Disabled))
+					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", cfg.Storefront, yesNo(cfg.Connected), cfg.Frequency, lastSynced, yesNo(cfg.CredentialsError))
 				}
 				return tw.Flush()
 			}
@@ -432,7 +432,6 @@ func newSyncConfigCmd() *cobra.Command {
 			fmt.Fprintf(out, "connected:          %s\n", yesNo(cfg.Connected))
 			fmt.Fprintf(out, "last synced:        %s\n", lastSynced)
 			fmt.Fprintf(out, "credentials error:  %s\n", yesNo(cfg.CredentialsError))
-			fmt.Fprintf(out, "disabled:           %s\n", yesNo(cfg.Disabled))
 			return nil
 		},
 	}

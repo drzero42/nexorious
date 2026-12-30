@@ -6,8 +6,8 @@ them. Gathered 2026-12-25 from IGDB's API with real credentials, the Nexorious c
 issues of the projects named below. Nothing was tried against a real Amazon Games library:
 there is none to test with.
 
-This note covers matching to IGDB only. How the library is read (the `nile` CLI, the sign-in,
-the token refresh) is described in [docs/sync.md](../sync.md#amazon-games) and the package doc
+This note covers matching to IGDB only. How the library is read (the `go-amazongames`
+library, the sign-in, the token refresh) is described in [docs/sync.md](../sync.md#amazon-games) and the package doc
 of `internal/services/amazongames`; it was built without a research note.
 
 Markers used below:

@@ -14,8 +14,7 @@ running the Go binary in two phases:
    React SPA and runs the API, workers, and scheduler in one process.
 
 Each container passes only the subcommand (`args`) to the image's
-entrypoint, which runs `/app/nexorious` under `tini`, an init that reaps the
-processes the storefront CLIs leave behind.
+entrypoint, which runs `/app/nexorious`.
 
 Image: `ghcr.io/drzero42/nexorious:<appVersion>`.
 
