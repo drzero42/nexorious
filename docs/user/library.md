@@ -38,9 +38,9 @@ Total hours played is shown as the sum across all your copies, so you don't add 
 
 ### Custom covers
 
-When IGDB has no cover for a game, or a poor one, use your own image instead: press **Change cover** under the cover on the game's page, choose a JPEG, PNG or WebP image of up to 10 MB, and press **Save**. The preview shows how it will look: covers are shown in a 3:4 frame, and an image of another shape is centred and trimmed to fit. Animated images aren't accepted.
+When IGDB has no cover for a game, or a poor one, use your own image instead: press the pencil (**Change cover**) in the lower right corner of the cover on the game's page, choose a JPEG, PNG or WebP image of up to 10 MB, and press **Save**. The preview shows how it will look: covers are shown in a 3:4 frame, and an image of another shape is centred and trimmed to fit. Animated images aren't accepted.
 
-Any game in your library or on your wishlist can have one, DLC included. Only you see it, wherever the game appears; other users keep IGDB's cover. It stays when the game's metadata is refreshed or a storefront is synced, and when you move the game from your wishlist to your library. If you match a storefront game to another IGDB game, the cover doesn't follow it there. To go back to IGDB's cover, press **Change cover** and then **Remove custom cover**.
+Any game in your library or on your wishlist can have one, DLC included. Only you see it, wherever the game appears; other users keep IGDB's cover. It stays when the game's metadata is refreshed or a storefront is synced, and when you move the game from your wishlist to your library. If you match a storefront game to another IGDB game, the cover doesn't follow it there. To go back to IGDB's cover, press the pencil again and then **Remove custom cover**.
 
 You can also set one with [nexctl](nexctl.md#the-everyday-commands), or have an [AI agent](ai-chats.md#custom-covers) do it.
 
