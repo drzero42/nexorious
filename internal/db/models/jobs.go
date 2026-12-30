@@ -34,6 +34,7 @@ const (
 	JobSourceSteam          = "steam"
 	JobSourceEpicGamesStore = "epic-games-store"
 	JobSourceHumbleBundle   = "humble-bundle"
+	JobSourceAmazonGames    = "amazon-games"
 	JobSourceNintendoEShop  = "nintendo-eshop"
 	JobSourceNexorious      = "nexorious"
 	JobSourceVglist         = "vglist"

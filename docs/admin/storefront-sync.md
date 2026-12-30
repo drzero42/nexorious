@@ -7,7 +7,7 @@ sidebar:
 
 Storefront syncs need nothing from you as the operator: nothing to install and nothing to set. Each user supplies their own sign-in from the sync pages, and Nexorious talks to the store's own services directly, so the server only needs outbound HTTPS.
 
-For Amazon Games, itch.io and the Microsoft Store, a sign-in in progress is carried by the user's browser, encrypted with `DB_ENCRYPTION_KEY`, so it finishes on any replica and survives a restart. Changing that key during a sign-in means starting it again.
+For Amazon Games, itch.io, the Microsoft Store and the Nintendo eShop, a sign-in in progress is carried by the user's browser, encrypted with `DB_ENCRYPTION_KEY`, so it finishes on any replica and survives a restart. Changing that key during a sign-in means starting it again.
 
 ## Why sync and import take a while
 

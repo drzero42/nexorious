@@ -171,8 +171,7 @@ export function useTriggerSync() {
 
 /**
  * A storefront's connection status, the same for every storefront: whether a
- * sign-in is stored, its credentials error, the account's name, and whether
- * this server cannot sync the storefront.
+ * sign-in is stored, its credentials error, and the account's name.
  */
 export function useConnection(storefront: SyncStorefront, options?: { enabled?: boolean }) {
   return useQuery<StorefrontConnection, Error>({

@@ -556,8 +556,8 @@ func (w *DispatchSyncWorker) fail(ctx context.Context, rj *river.Job[DispatchSyn
 
 // fetchFailure is the failure a library fetch fails with, its message the
 // error's text: Steam's incomplete-library hint, Humble Bundle's changed site,
-// Nintendo's changed API key, and Epic's rate limiting and failed name lookups
-// have a code, any other fetch error has none.
+// Nintendo's changed API key, and Epic's and Amazon's rate limiting and failed
+// name lookups have a code, any other fetch error has none.
 // Another storefront's incomplete library is not shown with Steam's text.
 func fetchFailure(storefront string, err error) jobfailure.Reason {
 	switch {
@@ -571,6 +571,10 @@ func fetchFailure(storefront string, err error) jobfailure.Reason {
 		return jobfailure.EpicRateLimited.Of(err.Error())
 	case storefront == models.JobSourceEpicGamesStore && errors.Is(err, storefrontadapter.ErrNameLookup):
 		return jobfailure.EpicNameLookup.Of(err.Error())
+	case storefront == models.JobSourceAmazonGames && errors.Is(err, storefrontadapter.ErrRateLimited):
+		return jobfailure.AmazonRateLimited.Of(err.Error())
+	case storefront == models.JobSourceAmazonGames && errors.Is(err, storefrontadapter.ErrNameLookup):
+		return jobfailure.AmazonNameLookup.Of(err.Error())
 	}
 	return jobfailure.Raw(err.Error())
 }

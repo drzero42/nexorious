@@ -21,7 +21,8 @@ const STATUS_CLASSES: Record<ConnectionStatus, string> = {
 
 /**
  * A storefront Connection's state (see connectionState) as a badge: grey when
- * not connected, destructive on a sign-in error, green when connected. A span, so a button can wrap it; `children` follow the label.
+ * not connected, destructive on a sign-in error, green when connected.
+ * A span, so a button can wrap it; `children` follow the label.
  */
 export function ConnectionBadge({
   status,

@@ -1000,6 +1000,8 @@ func TestDispatchSync_FetchFailureCodes(t *testing.T) {
 		{"epic-games-store", rateLimited, jobfailure.EpicRateLimited.ID()},
 		{"gog", rateLimited, ""},
 		{"epic-games-store", nameLookup, jobfailure.EpicNameLookup.ID()},
+		{"amazon-games", rateLimited, jobfailure.AmazonRateLimited.ID()},
+		{"amazon-games", nameLookup, jobfailure.AmazonNameLookup.ID()},
 		{"gog", nameLookup, ""},
 	} {
 		t.Run(tc.storefront+" "+tc.err.Error(), func(t *testing.T) {

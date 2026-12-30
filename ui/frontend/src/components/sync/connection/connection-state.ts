@@ -17,8 +17,8 @@ export interface StorefrontConnectionState {
 
 /**
  * The one place the frontend combines a store's `connected` and
- * `credentialsError` flags. Every badge, sync button, the store page's connection
- * section and every connection card read their state from it.
+ * `credentialsError` flags. Every badge, the sync pages' sync buttons, the store
+ * page's connection section and every connection card read their state from it.
  *
  * A sync is still offered while a sign-in error shows.
  */

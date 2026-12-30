@@ -27,9 +27,9 @@ func signInHash(ciphertext string) string {
 }
 
 // storedCredentialsWriter saves a sign-in a sync refreshed (GOG's new refresh
-// token, Epic's renewed sign-in, or Amazon's updated user data) while the stored
-// sign-in still matches the one the sync last read or wrote. A reconnect's
-// newer sign-in wins and the old refresh is dropped.
+// token, or Epic's or Amazon's renewed sign-in) while the stored sign-in still
+// matches the one the sync last read or wrote. A reconnect's newer sign-in wins
+// and the old refresh is dropped.
 type storedCredentialsWriter struct {
 	conns      *Connections
 	userID     string

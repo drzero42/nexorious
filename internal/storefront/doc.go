@@ -60,11 +60,10 @@
 // records that the error is about it, so Status can say which one to replace.
 //
 // Amazon's sign-in takes two requests, and starting calls nothing at Amazon.
-// The values that finish it
-// never reach the browser in the clear: they travel in the attempt id,
-// encrypted with the server's key, marked as an Amazon sign-in attempt, bound
-// to the user who started it and valid for 15 minutes, so a start and a
-// finish may reach different servers.
+// The values that finish it never reach the browser in the clear: they travel
+// in the attempt id, encrypted with the server's key, marked as an Amazon
+// sign-in attempt, bound to the user who started it and valid for 15 minutes,
+// so a start and a finish may reach different servers.
 //
 // itch.io's sign-in takes two requests too: the PKCE verifier travels in the
 // attempt id the same way, bound to the user and valid for 15 minutes, and
@@ -112,11 +111,10 @@
 // storefrontadapter.ErrCredentials. A sign-in the sync refreshed (GOG's and
 // the Microsoft Store's refresh token, Epic's and Amazon's sign-ins) is saved
 // only while the stored ciphertext is still the one the sync last read or
-// wrote, in one UPDATE, so a reconnect or disconnect during the sync wins. That UPDATE, and
-// the one that flags a credentials failure, compare a SHA-256 hash of the
-// ciphertext that the database computes, so no query sends a stored
-// ciphertext back. A credentials
-// failure from the adapter is returned as a
+// wrote, in one UPDATE, so a reconnect or disconnect during the sync wins. That
+// UPDATE, and the one that flags a credentials failure, compare a SHA-256 hash
+// of the ciphertext that the database computes, so no query sends a stored
+// ciphertext back. A credentials failure from the adapter is returned as a
 // storefrontadapter.CredentialsErrorFor bound to that same ciphertext.
 //
 // A definition may also give the storefront store links: how to build a
