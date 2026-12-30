@@ -39,24 +39,23 @@ RUN CGO_ENABLED=0 GOOS=linux \
       -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" \
       -o /out/nexorious \
       ./cmd/nexorious
-RUN CGO_ENABLED=0 GOOS=linux \
-    go build \
-      -trimpath \
-      -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" \
-      -o /out/nexctl \
-      ./cmd/nexctl
+
+# ─── Storage directories for the runtime image, which has no shell to make them ─
+FROM --platform=$BUILDPLATFORM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS app-dir
+RUN mkdir -p /app/storage/backups
 
 # ─── Shared runtime layer (defined exactly once) ─────────────────────────────
-FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime-base
+# Distroless has CA certificates, time zone data and a writable /tmp, and no
+# shell or package manager: nothing below can use RUN.
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS runtime-base
 LABEL org.opencontainers.image.source="https://github.com/drzero42/nexorious" \
       org.opencontainers.image.licenses="MIT"
 COPY LICENSE THIRD-PARTY.md /usr/share/doc/nexorious/
-RUN apk add --no-cache ca-certificates \
- && addgroup -g 10001 -S nexorious \
- && adduser -u 10001 -S -G nexorious -h /app -s /sbin/nologin nexorious
+# By number, since the image has no passwd entry for it. Existing volumes
+# belong to 10001, so never change it.
+COPY --from=app-dir --chown=10001:10001 /app /app
 WORKDIR /app
-RUN mkdir -p /app/storage/backups && chown -R nexorious:nexorious /app
-USER nexorious
+USER 10001:10001
 EXPOSE 8000
 # The server runs as PID 1: it starts no other program, so there is nothing to
 # reap, and it drains River jobs itself on SIGTERM.
@@ -70,12 +69,10 @@ ARG TARGETARCH
 # artifact round-trip, which does NOT preserve the executable bit (it lands as
 # 0644). --chown sets owner only, not mode, so without --chmod the binary ships
 # non-executable and the container fails with "exec: ... permission denied".
-COPY --from=binaries --chown=nexorious:nexorious --chmod=0755 nexorious-linux-${TARGETARCH} /app/nexorious
-COPY --from=binaries --chown=nexorious:nexorious --chmod=0755 nexctl-linux-${TARGETARCH} /usr/local/bin/nexctl
+COPY --from=binaries --chown=10001:10001 --chmod=0755 nexorious-linux-${TARGETARCH} /app/nexorious
 
 # ─── Target: full source build (LAST stage = default target) ─────────────────
 FROM runtime-base AS runtime
 # --chmod=0755 here is a no-op safety net (the go-build binary is already 0755),
 # kept so both targets guarantee an executable binary unconditionally.
-COPY --from=go-build --chown=nexorious:nexorious --chmod=0755 /out/nexorious /app/nexorious
-COPY --from=go-build --chown=nexorious:nexorious --chmod=0755 /out/nexctl /usr/local/bin/nexctl
+COPY --from=go-build --chown=10001:10001 --chmod=0755 /out/nexorious /app/nexorious

@@ -9,7 +9,7 @@ Everything in this guide is reachable from a browser, but Nexorious also ships a
 
 ## Getting nexctl
 
-`nexctl` is published with each release as its own download — a raw binary and `.deb` / `.rpm` packages for Linux. It also ships inside the server container image at `/usr/local/bin/nexctl`. To install it on a separate machine, see the [Admin Guide](../admin/index.md) for packaging details, or grab it from the project's releases.
+`nexctl` is published with each release as its own download — a raw binary and `.deb` / `.rpm` packages for Linux. It is not in the server container image, so install it on the machine you work from: see the [Admin Guide](../admin/index.md) for packaging details, or grab it from the project's releases.
 
 ## Signing in
 
@@ -55,5 +55,6 @@ current profile's stored URL, then the default (`http://localhost:8000`).
 - `nexctl migrate` — apply pending migrations on a running server (the web
   migration UI's "Run migrations" button); `nexctl migrate status` shows state.
 
-`nexctl` ships inside the container image, so on a containerized deployment you
-can run these via `kubectl exec`/`docker exec` into a fresh instance.
+The container image has only the server in it, so run these from another machine
+with `--url`. If the instance isn't reachable from there yet, see
+[First run](../admin/first-run.md#an-instance-that-is-not-reachable-yet).

@@ -212,7 +212,7 @@ The packages, and the rule that guards each, are listed in the [Project Structur
 
 ## Container Image (Docker)
 
-The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal Alpine runtime image containing the `nexorious` and `nexctl` binaries and `ca-certificates`. No Go or Node toolchain, source, or git is shipped in the final image.
+The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a runtime image on distroless (`gcr.io/distroless/static-debian13`) containing only the `nexorious` server binary. The final image has no shell, so `docker exec` can only run `/app/nexorious`; `nexctl` is not in it.
 
 **Build** (full source build — the default `runtime` target):
 

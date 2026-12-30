@@ -25,7 +25,7 @@ func newSetupCmd() *cobra.Command {
 		Long: "Bootstrap a fresh, user-less Nexorious instance by driving the\n" +
 			"unauthenticated setup-zone endpoints over HTTP: create the first admin\n" +
 			"user, or restore from a backup (disaster recovery). Intended to run from\n" +
-			"a workstation or via `kubectl exec` into a fresh instance.",
+			"a workstation, against the published port or a `kubectl port-forward`.",
 	}
 	cmd.AddCommand(newSetupAdminCmd(), newSetupBackupsCmd(), newSetupRestoreCmd())
 	return cmd
