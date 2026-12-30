@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { PageHeader } from '@/components/layout/page-header';
-import { Users, UserPlus, Shield, Gamepad2, CheckCircle, AlertCircle } from 'lucide-react';
+import { Users, UserPlus, Shield, Gamepad2, AlertCircle } from 'lucide-react';
 import { useAdminStatistics, useDateFormat } from '@/hooks';
 import { errorText } from '@/api/error-text';
 import { useTranslation } from 'react-i18next';
@@ -24,8 +24,8 @@ function AdminDashboardSkeleton() {
         <Skeleton className="mb-2 h-8 w-48" />
         <Skeleton className="h-4 w-64" />
       </div>
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {[1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-32" />
         ))}
       </div>
@@ -66,7 +66,7 @@ export function AdminDashboardPage() {
       {statistics && (
         <>
           {/* Statistics Cards */}
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-4">
@@ -104,20 +104,6 @@ export function AdminDashboardPage() {
                   <div>
                     <p className="text-sm text-muted-foreground">{t('dashboard.totalGames')}</p>
                     <p className="text-display tabular-nums">{statistics.totalGames}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4">
-                  <div className="rounded-md bg-success-muted p-3">
-                    <CheckCircle className="h-6 w-6 text-success" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t('dashboard.systemStatus')}</p>
-                    <p className="text-heading-lg text-success">{t('dashboard.healthy')}</p>
                   </div>
                 </div>
               </CardContent>
