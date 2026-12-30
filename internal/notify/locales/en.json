@@ -94,8 +94,8 @@
   "failure_steam_library_incomplete": "Steam returned an incomplete library. Check that Game details on your Steam profile are set to Public, then try again.",
   "failure_humble_site_changed": "Humble Bundle changed its website, and Nexorious can no longer read your library. Syncing works again once Nexorious is updated.",
   "failure_nintendo_api_key_changed": "Nintendo changed how its game card list is reached, and Nexorious can no longer read your library. Syncing works again once Nexorious is updated.",
-  "failure_epic_rate_limited": "Epic Games Store kept rate-limiting Nexorious while it read your library, so this sync stopped. Its progress is kept, so the next sync goes on from where this one stopped.",
-  "failure_epic_name_lookup_failed": "Nexorious could not look up the address of an Epic Games Store server, so this sync stopped. Your DNS server may be down or limiting how many lookups it answers. The sync's progress is kept, so the next sync goes on from where this one stopped.",
+  "failure_epic_rate_limited": "Epic Games Store kept rate-limiting Nexorious while it read your library, so this sync stopped.",
+  "failure_epic_name_lookup_failed": "Nexorious could not look up the address of an Epic Games Store server, so this sync stopped. Your DNS server may be down or limiting how many lookups it answers.",
   "failure_amazon_rate_limited": "Amazon kept rate-limiting Nexorious while it read your library, so this sync stopped.",
   "failure_amazon_name_lookup_failed": "Nexorious could not look up the address of an Amazon server, so this sync stopped. Your DNS server may be down or limiting how many lookups it answers.",
   "failure_empty_library_fetch": {

@@ -98,8 +98,8 @@
   "failure_steam_library_incomplete": "Steam devolvió una biblioteca incompleta. Comprueba que los detalles de los juegos de tu perfil de Steam sean públicos y vuelve a intentarlo.",
   "failure_humble_site_changed": "Humble Bundle cambió su sitio web y Nexorious ya no puede leer tu biblioteca. La sincronización volverá a funcionar cuando se actualice Nexorious.",
   "failure_nintendo_api_key_changed": "Nintendo cambió la forma de acceder a su lista de tarjetas de juego y Nexorious ya no puede leer tu biblioteca. La sincronización volverá a funcionar cuando se actualice Nexorious.",
-  "failure_epic_rate_limited": "Epic Games Store siguió limitando las solicitudes de Nexorious mientras leía tu biblioteca, así que esta sincronización se detuvo. Su progreso se conserva: la próxima sincronización continúa donde se detuvo esta.",
-  "failure_epic_name_lookup_failed": "Nexorious no pudo resolver la dirección de un servidor de Epic Games Store, así que esta sincronización se detuvo. Es posible que tu servidor DNS no funcione o limite el número de consultas que responde. El progreso se conserva: la próxima sincronización continúa donde se detuvo esta.",
+  "failure_epic_rate_limited": "Epic Games Store siguió limitando las solicitudes de Nexorious mientras leía tu biblioteca, así que esta sincronización se detuvo.",
+  "failure_epic_name_lookup_failed": "Nexorious no pudo resolver la dirección de un servidor de Epic Games Store, así que esta sincronización se detuvo. Es posible que tu servidor DNS no funcione o limite el número de consultas que responde.",
   "failure_amazon_rate_limited": "Amazon siguió limitando las solicitudes de Nexorious mientras leía tu biblioteca, así que esta sincronización se detuvo.",
   "failure_amazon_name_lookup_failed": "Nexorious no pudo resolver la dirección de un servidor de Amazon, así que esta sincronización se detuvo. Es posible que tu servidor DNS no funcione o limite el número de consultas que responde.",
   "failure_empty_library_fetch": {
