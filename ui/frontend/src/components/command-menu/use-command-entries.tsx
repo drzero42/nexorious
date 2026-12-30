@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import { errorText } from '@/api/error-text';
 import { OVERLAY_SHORTCUT, pageShortcut } from '@/components/keyboard-shortcuts/shortcuts';
 import { useNavItems } from '@/components/navigation/nav-items';
-import { connectionState } from '@/components/sync/connection/connection-state';
 import { useExportCollection } from '@/hooks/use-import-export';
 import { jobTypeStatusQueryOptions } from '@/hooks/use-jobs';
 import { useAllStorefronts } from '@/hooks/use-platforms';
@@ -133,7 +132,7 @@ export function useCommandEntries(openShortcuts: () => void): {
       id: `do:sync:${config.storefront}`,
       label: t('commandMenu.syncStorefront', { storefront: displayName(config.storefront) }),
       icon: <RefreshCw />,
-      disabled: !!syncStatuses[i]?.data?.isSyncing || !connectionState(config).canSync,
+      disabled: !!syncStatuses[i]?.data?.isSyncing,
       run: () => void startSync(config.storefront, displayName(config.storefront)),
     })),
     ...[ExportFormat.JSON, ExportFormat.CSV].map((format) => ({

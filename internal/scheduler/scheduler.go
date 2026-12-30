@@ -130,9 +130,8 @@ type CheckPendingSyncsArgs struct{}
 func (CheckPendingSyncsArgs) Kind() string { return "check_pending_syncs" }
 
 // CheckPendingSyncsWorker starts the due syncs of the stores whose frequency
-// is not manual. A store that cannot be synced (disabled on this server, or
-// with no stored sign-in) is skipped and keeps its frequency, so its scheduled
-// syncs resume once it can.
+// is not manual. A store with no stored sign-in is skipped and keeps its
+// frequency, so its scheduled syncs resume once it has one.
 type CheckPendingSyncsWorker struct {
 	river.WorkerDefaults[CheckPendingSyncsArgs]
 	DB *bun.DB

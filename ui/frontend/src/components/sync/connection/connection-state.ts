@@ -1,7 +1,7 @@
 import type { SyncConfig } from '@/types';
 
 /** What a storefront Connection shows the user, in its badge and its card. */
-export type ConnectionStatus = 'unavailable' | 'signInError' | 'connected' | 'notConnected';
+export type ConnectionStatus = 'signInError' | 'connected' | 'notConnected';
 
 export interface StorefrontConnectionState {
   status: ConnectionStatus;
@@ -16,28 +16,16 @@ export interface StorefrontConnectionState {
 }
 
 /**
- * The one place the frontend combines a store's `connected`, `credentialsError`
- * and `disabled` flags. Every badge, sync button, the store page's connection
+ * The one place the frontend combines a store's `connected` and
+ * `credentialsError` flags. Every badge, sync button, the store page's connection
  * section and every connection card read their state from it.
  *
- * A store this server cannot sync wins over everything: it is unavailable, is
- * offered no sync and no form, and still needs attention, because its
- * connection section is where the user reads why and can disconnect. A sync is
- * still offered while a sign-in error shows.
+ * A sync is still offered while a sign-in error shows.
  */
 export function connectionState(
-  config: Pick<SyncConfig, 'connected' | 'credentialsError' | 'disabled'>,
+  config: Pick<SyncConfig, 'connected' | 'credentialsError'>,
 ): StorefrontConnectionState {
-  const { connected, credentialsError, disabled } = config;
-  if (disabled) {
-    return {
-      status: 'unavailable',
-      canSync: false,
-      needsAttention: true,
-      showForm: false,
-      signInError: false,
-    };
-  }
+  const { connected, credentialsError } = config;
   if (credentialsError) {
     return {
       status: 'signInError',

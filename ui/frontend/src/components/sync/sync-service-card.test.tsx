@@ -41,7 +41,6 @@ const createMockConfig = (overrides: Partial<SyncConfig> = {}): SyncConfig => ({
   updatedAt: '2024-01-01T00:00:00Z',
   connected: true,
   credentialsError: false,
-  disabled: false,
   ...overrides,
 });
 
@@ -102,20 +101,6 @@ describe('SyncServiceCard', () => {
 
       expect(screen.getByText('Not connected')).toBeInTheDocument();
     });
-
-    // A store this server cannot sync says so in grey, even with a sign-in
-    // stored or flagged, and is not offered a sync (#1488).
-    it.each([false, true])(
-      'shows a grey Unavailable on this server and no sync for a disabled store (flagged: %s)',
-      (credentialsError) => {
-        const config = createMockConfig({ connected: true, disabled: true, credentialsError });
-        render(<SyncServiceCard config={config} onTriggerSync={mockOnTriggerSync} />);
-
-        expect(screen.getByText('Unavailable on this server')).toHaveClass('bg-muted');
-        expect(screen.queryByText('Connected')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /sync now/i })).toBeDisabled();
-      },
-    );
 
     it('shows Sign-in error badge, and still offers a sync, when the sign-in is flagged', () => {
       const config = createMockConfig({ connected: true, credentialsError: true });

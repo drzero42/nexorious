@@ -2,16 +2,6 @@
 
 Nexorious is MIT-licensed (see [LICENSE](LICENSE)). It builds on the work below, which keeps its own license.
 
-## Bundled software
-
-The official container image ships one storefront command-line tool. Nexorious runs it as a separate program; it is not linked into Nexorious.
-
-| Tool | Used for | License | Version | Source |
-|------|----------|---------|---------|--------|
-| [nile](https://github.com/imLinguin/nile) | Amazon Games sync | GPL-3.0-only | 1.2.0, modified | [imLinguin/nile](https://github.com/imLinguin/nile) and [our patch](deploy/docker/nile/library-status.patch) |
-
-The image carries one change to nile: `deploy/docker/nile/library-status.patch`, which makes nile stop on a library page that failed to load instead of accepting the library read so far as complete. The patch is licensed under GPL-3.0, like nile, not under Nexorious's MIT license. The complete source of the nile in the image is the upstream release tag named above with that patch applied, as the [Dockerfile](Dockerfile) does. The version above is the one the image pins in the Dockerfile. In the image, this file, Nexorious's license and the nile patch are in `/usr/share/doc/nexorious/`, and nile's license text is in its package's `dist-info/licenses/` directory under `/usr/lib/python3*/site-packages/`.
-
 ## Game data
 
 Game metadata (titles, covers, release dates, genres and more) comes from [IGDB](https://www.igdb.com/).

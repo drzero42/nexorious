@@ -11,17 +11,17 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
-// childProcessGap is the memory serve leaves outside the Go memory limit under
-// a cgroup limit: one nile run, which shares the container's limit, plus the
-// Go runtime's memory outside the heap. It is a fixed amount, not a ratio,
-// because the child process needs about the same memory whatever the
-// container limit is.
+// nonGoMemoryGap is the memory serve leaves outside the Go memory limit under a
+// cgroup limit. The server starts no other program, so it covers what the
+// container is charged for beside Go's own memory: the binary's pages, kernel
+// memory and socket buffers. It is a fixed amount, not a ratio, because none of
+// these grow with the container limit.
 //
-// 160 MiB was measured in the container image (#1729) when the Epic Games
-// Store sync ran a child process too, which peaked at 131 MiB; nile without a
-// library peaked at 37 MiB. The gap stays as it is until Amazon Games no
-// longer runs nile (#2083).
-const childProcessGap = 160 << 20
+// 64 MiB was measured in the container image at a 384 MiB limit (#2083), with
+// a library of 5,000 games listed, exported and given covers at the same time:
+// those three came to at most 37 MiB, and the container's peak was 6 MiB over
+// the Go limit, which is a soft one.
+const nonGoMemoryGap = 64 << 20
 
 // memLimitSource is where the Go memory limit serve runs with came from.
 type memLimitSource string
@@ -42,7 +42,7 @@ type memLimitDecision struct {
 
 // decideMemLimit decides the Go memory limit serve sets from the GOMEMLIMIT
 // environment variable, the result of reading the cgroup memory limit, and the
-// gap to leave for the child processes. A non-empty GOMEMLIMIT, "off"
+// gap to leave for memory outside Go's. A non-empty GOMEMLIMIT, "off"
 // included, always wins: the runtime has already applied it. Under a cgroup
 // limit the Go limit is that limit minus gap, unless that is below half the
 // cgroup limit, where the gap would leave the Go heap too little to be worth
@@ -61,13 +61,13 @@ func decideMemLimit(gomemlimit string, cgroupLimit uint64, cgroupErr error, gap 
 	if cgroupLimit <= gap || cgroupLimit-gap < cgroupLimit/2 {
 		return memLimitDecision{
 			source: memLimitFromNone,
-			reason: "the gap for nile leaves the server less than half the cgroup memory limit",
+			reason: "the gap for memory outside Go leaves the server less than half the cgroup memory limit",
 		}
 	}
 	return memLimitDecision{
 		limit:  int64(min(cgroupLimit-gap, uint64(1<<63-1))), //nolint:gosec // clamped to MaxInt64 first
 		source: memLimitFromCgroup,
-		reason: "the cgroup memory limit minus the gap for nile",
+		reason: "the cgroup memory limit minus the gap for memory outside Go",
 	}
 }
 
@@ -77,7 +77,7 @@ func decideMemLimit(gomemlimit string, cgroupLimit uint64, cgroupErr error, gap 
 func setMemLimit() {
 	gomemlimit := os.Getenv("GOMEMLIMIT")
 	cgroupLimit, cgroupErr := memlimit.FromCgroup()
-	d := decideMemLimit(gomemlimit, cgroupLimit, cgroupErr, childProcessGap)
+	d := decideMemLimit(gomemlimit, cgroupLimit, cgroupErr, nonGoMemoryGap)
 	if d.limit > 0 {
 		debug.SetMemoryLimit(d.limit)
 	}
@@ -89,7 +89,7 @@ func setMemLimit() {
 		attrs = append(attrs, "limit_bytes", d.limit)
 	}
 	if cgroupErr == nil {
-		attrs = append(attrs, "cgroup_limit_bytes", cgroupLimit, "gap_bytes", childProcessGap)
+		attrs = append(attrs, "cgroup_limit_bytes", cgroupLimit, "gap_bytes", nonGoMemoryGap)
 	}
 	if d.err != nil {
 		slog.Warn("go memory limit not set", append(attrs, logging.KeyErr, d.err, logging.Cat(logging.CategoryConfig))...)

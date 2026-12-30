@@ -23,7 +23,6 @@ import {
   DisconnectDialog,
   HandoffControls,
   helpMarkup,
-  UnavailableNotice,
   UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -52,7 +51,6 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.AMAZON_GAMES);
-  // A store this server cannot sync (no nile) shows a notice instead.
   const { status, showForm, signInError } = state;
   const [login, setLogin] = useState<AmazonGamesLoginResponse | null>(null);
 
@@ -125,8 +123,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
     </Alert>
   );
 
-  // Offered wherever a sign-in is stored: connected, rejected, or with nile
-  // missing from the server.
+  // Offered wherever a sign-in is stored: connected or rejected.
   const disconnectButton = (
     <DisconnectDialog
       serviceLabel={service}
@@ -148,10 +145,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
         </div>
       </CardHeader>
       <CardContent>
-        {status === 'unavailable' ? (
-          // A sign-in stored before the store became unavailable can still be removed.
-          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
-        ) : !showForm ? (
+        {!showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {playtimeNote}

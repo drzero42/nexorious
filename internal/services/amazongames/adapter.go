@@ -2,40 +2,38 @@ package amazongames
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"reflect"
+	"net"
+	"slices"
 	"strings"
+
+	goamazon "github.com/drzero42/go-amazongames"
 
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
-// LibraryClient is the subset of *Client that Adapter depends on. Tests inject
-// a fake without invoking the real nile subprocess.
-type LibraryClient interface {
-	Configured() bool
-	Library(ctx context.Context, userData json.RawMessage) ([]Entitlement, json.RawMessage, error)
-}
+// amazonSource is the storefront name the adapter's log lines carry.
+const amazonSource = "amazon-games"
 
-// Adapter implements storefrontadapter.Adapter for Amazon Games via nile.
+// Adapter implements storefrontadapter.Adapter for Amazon Games.
 type Adapter struct {
-	client     LibraryClient
-	userData   json.RawMessage
-	onUserData func(json.RawMessage) error
+	client   *Client
+	userID   string
+	signIn   SignIn
+	onSignIn func(SignIn) error
 }
 
-// NewAdapter returns a storefrontadapter.Adapter for Amazon Games. userData is
-// the decrypted nile user data loaded from user_sync_configs. onUserData is
-// called with nile's user data as it was after the run (a refreshed access
-// token), before any batch is delivered and even when the fetch fails; the
-// factory wires the DB write here; it is skipped when nile changed nothing.
-// onUserData may be nil.
-func NewAdapter(client LibraryClient, userData json.RawMessage, onUserData func(json.RawMessage) error) storefrontadapter.Adapter {
-	return &Adapter{client: client, userData: userData, onUserData: onUserData}
+var _ storefrontadapter.Adapter = (*Adapter)(nil)
+
+// NewAdapter returns the Amazon Games adapter. signIn is the decrypted stored
+// sign-in. onSignIn is called with a renewed sign-in before the sync goes on
+// with it; the factory wires the DB write here. onSignIn may be nil.
+func NewAdapter(client *Client, userID string, signIn SignIn, onSignIn func(SignIn) error) *Adapter {
+	return &Adapter{client: client, userID: userID, signIn: signIn, onSignIn: onSignIn}
 }
 
 // GetLibrary implements storefrontadapter.Adapter. The whole library is read
@@ -43,74 +41,121 @@ func NewAdapter(client LibraryClient, userData json.RawMessage, onUserData func(
 // before onBatch runs and the worker's removal sweep never sees a partial
 // library.
 func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
-	if !a.client.Configured() {
-		return errors.New("amazon: nile not installed")
-	}
-
-	entitlements, refreshed, err := a.client.Library(ctx, a.userData)
-	if refreshed != nil && a.onUserData != nil && !equalJSON(refreshed, a.userData) {
-		if perr := a.onUserData(refreshed); perr != nil {
-			slog.ErrorContext(ctx, "amazon: persist refreshed sign-in failed",
-				logging.KeyErr, perr, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryDB))
-		}
-	}
-	if errors.Is(err, ErrAuthFailed) {
-		return fmt.Errorf("%w: amazon sign-in rejected", storefrontadapter.ErrCredentials)
-	}
+	ctx = logging.WithUserID(ctx, a.userID)
+	entitlements, err := a.readLibrary(ctx)
 	if err != nil {
 		return err
 	}
-
 	entries, err := toEntries(entitlements)
 	if err != nil {
 		return err
 	}
-	slog.InfoContext(ctx, "amazon: library read", logging.KeySource, "amazon-games", "entitlements", len(entitlements), "games", len(entries))
+	slog.InfoContext(ctx, "amazon: library read", logging.KeySource, amazonSource, "entitlements", len(entitlements), "games", len(entries))
 
 	if batchSize <= 0 {
-		batchSize = len(entries)
+		batchSize = max(len(entries), 1)
 	}
-	for start := 0; start < len(entries); start += batchSize {
-		end := min(start+batchSize, len(entries))
-		if err := onBatch(entries[start:end]); err != nil {
+	for batch := range slices.Chunk(entries, batchSize) {
+		if err := onBatch(batch); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// equalJSON reports whether a and b decode to the same value; nile rewrites its
-// files with its own formatting, so bytes differ even when nothing changed.
-func equalJSON(a, b json.RawMessage) bool {
-	var va, vb any
-	if json.Unmarshal(a, &va) != nil || json.Unmarshal(b, &vb) != nil {
-		return false
+// readLibrary returns every entitlement of the account, renewing the sign-in
+// when it has to.
+func (a *Adapter) readLibrary(ctx context.Context) ([]goamazon.Entitlement, error) {
+	// A sign-in stored by a version that synced through nile decodes with no
+	// refresh token, as does any other value that is not a sign-in. The store
+	// fails here on every sync until the user reconnects, already flagged as a
+	// credentials error, so the line is a warn.
+	if a.signIn.RefreshToken == "" {
+		slog.WarnContext(ctx, "amazon: stored sign-in has no refresh token; Amazon not asked",
+			logging.KeySource, amazonSource, logging.Cat(logging.CategoryAuth))
+		return nil, fmt.Errorf("%w: amazon stored sign-in has no refresh token", storefrontadapter.ErrCredentials)
 	}
-	return reflect.DeepEqual(va, vb)
+	fresh, renewed, err := a.client.api.Fresh(ctx, a.signIn)
+	if err != nil {
+		return nil, syncFailure("renew the sign-in", err)
+	}
+	if renewed {
+		a.keep(ctx, fresh)
+	}
+	entitlements, err := a.client.api.Library(ctx, a.signIn)
+	if errors.Is(err, goamazon.ErrUnauthorized) {
+		// Amazon ended the access token before its time. Only a renewal says
+		// whether the sign-in still works.
+		fresh, renewErr := a.client.api.Renew(ctx, a.signIn)
+		if renewErr != nil {
+			return nil, syncFailure("renew the sign-in", renewErr)
+		}
+		a.keep(ctx, fresh)
+		entitlements, err = a.client.api.Library(ctx, a.signIn)
+	}
+	if err != nil {
+		return nil, syncFailure("read the library", err)
+	}
+	return entitlements, nil
+}
+
+// keep makes signIn the sync's sign-in and hands it to onSignIn. A failed
+// store is logged and the sync goes on with the sign-in: the stored one's
+// refresh token still works.
+func (a *Adapter) keep(ctx context.Context, signIn SignIn) {
+	a.signIn = signIn
+	if a.onSignIn == nil {
+		return
+	}
+	if err := a.onSignIn(signIn); err != nil {
+		slog.ErrorContext(ctx, "amazon: persist renewed sign-in failed",
+			logging.KeySource, amazonSource, logging.KeyErr, err,
+			logging.Cat(logging.CategoryDB))
+	}
+}
+
+// syncFailure is the error of a sync that could not do what: a credentials
+// failure when Amazon no longer renews the sign-in, a rate limit or a failed
+// name lookup as the sync worker knows them, and err otherwise. A cancelled
+// sync fails with the context's error alone.
+func syncFailure(what string, err error) error {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return err
+	case errors.Is(err, goamazon.ErrSignInAgain):
+		return fmt.Errorf("%w: amazon: %s: %w", storefrontadapter.ErrCredentials, what, err)
+	case errors.Is(err, goamazon.ErrRateLimited):
+		return fmt.Errorf("%w: amazon: %s: %w", storefrontadapter.ErrRateLimited, what, err)
+	}
+	if _, ok := errors.AsType[*net.DNSError](err); ok {
+		return fmt.Errorf("%w: amazon: %s: %w", storefrontadapter.ErrNameLookup, what, err)
+	}
+	return fmt.Errorf("amazon: %s: %w", what, err)
 }
 
 // toEntries maps entitlements to external games: one per Amazon product id,
-// in nile's order. A product with no title is still sent, under a title that
+// in Amazon's order. A product with no title is still sent, under a title that
 // names its id, so it stays Unmatched rather than being swept as removed. An
-// entitlement with no product id fails the whole read for the same reason: a
-// game dropped here would be swept as removed.
-func toEntries(entitlements []Entitlement) ([]storefrontadapter.ExternalGameEntry, error) {
+// entitlement with a padded product id fails the whole read for the same
+// reason: a game dropped here would be swept as removed.
+func toEntries(entitlements []goamazon.Entitlement) ([]storefrontadapter.ExternalGameEntry, error) {
 	seen := make(map[string]bool, len(entitlements))
 	out := make([]storefrontadapter.ExternalGameEntry, 0, len(entitlements))
 	for _, e := range entitlements {
-		if e.ProductID == "" || strings.TrimSpace(e.ProductID) != e.ProductID {
-			return nil, fmt.Errorf("amazon: entitlement product id %q is empty or padded", e.ProductID)
+		id := e.Product.ID
+		if id == "" || strings.TrimSpace(id) != id {
+			return nil, fmt.Errorf("amazon: entitlement product id %q is empty or padded", id)
 		}
-		if seen[e.ProductID] {
+		if seen[id] {
 			continue
 		}
-		seen[e.ProductID] = true
-		title := strings.TrimSpace(e.Title)
+		seen[id] = true
+		title := strings.TrimSpace(e.Product.Title)
 		if title == "" {
-			title = "Amazon product " + e.ProductID
+			title = "Amazon product " + id
 		}
 		out = append(out, storefrontadapter.ExternalGameEntry{
-			ExternalID:      e.ProductID,
+			ExternalID:      id,
 			Title:           title,
 			Platforms:       []string{"pc-windows"},
 			OwnershipStatus: enum.OwnershipOwned,

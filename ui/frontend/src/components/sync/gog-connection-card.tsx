@@ -20,7 +20,6 @@ import {
   DisconnectDialog,
   HandoffControls,
   helpMarkup,
-  UnavailableNotice,
   UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -108,10 +107,7 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
         </div>
       </CardHeader>
       <CardContent>
-        {status === 'unavailable' ? (
-          // A sign-in stored before the store became unavailable can still be removed.
-          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
-        ) : !showForm ? (
+        {!showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {playtimeNote}

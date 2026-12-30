@@ -22,7 +22,6 @@ func TestSyncConfigShow(t *testing.T) {
 			"frequency":      "weekly",
 			"last_synced_at": lastSynced,
 			"connected":      true,
-			"disabled":       true,
 			"created_at":     "2026-01-01T00:00:00Z",
 			"updated_at":     "2026-06-01T00:00:00Z",
 		})
@@ -39,7 +38,7 @@ func TestSyncConfigShow(t *testing.T) {
 	if !strings.Contains(out, "gog") {
 		t.Errorf("output missing storefront 'gog': %s", out)
 	}
-	for _, want := range []string{"connected:          yes", "disabled:           yes"} {
+	for _, want := range []string{"connected:          yes", "credentials error:  no"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q: %s", want, out)
 		}

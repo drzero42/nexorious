@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
+	"github.com/drzero42/nexorious/internal/services/amazongames/amazontest"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
@@ -304,129 +306,81 @@ func TestConnectEpicGamesStore(t *testing.T) {
 	})
 }
 
-// fakeAmazonGames stands in for nile's sign-in, registration and sign-out.
-type fakeAmazonGames struct {
-	notInstalled bool
-	loginErr     error
-	registerErr  error
-	noAccount    bool // Register succeeds without an account
-	gotCode      string
-	gotLogin     amazongamessvc.Login
-	signedOut    chan string // receives the user data each Logout was given
-}
-
-func (f *fakeAmazonGames) Configured() bool { return !f.notInstalled }
-
-func (f *fakeAmazonGames) Library(context.Context, json.RawMessage) ([]amazongamessvc.Entitlement, json.RawMessage, error) {
-	return nil, nil, errors.New("not used by connecting")
-}
-
-func (f *fakeAmazonGames) LoginURL(context.Context) (*amazongamessvc.Login, error) {
-	if f.loginErr != nil {
-		return nil, f.loginErr
-	}
-	return &amazongamessvc.Login{URL: "https://amazon.com/ap/signin", ClientID: "client", CodeVerifier: "verifier", Serial: "serial"}, nil
-}
-
-func (f *fakeAmazonGames) Register(_ context.Context, code string, login amazongamessvc.Login) (*amazongamessvc.Account, json.RawMessage, error) {
-	f.gotCode, f.gotLogin = code, login
-	if f.registerErr != nil {
-		return nil, nil, f.registerErr
-	}
-	if f.noAccount {
-		return nil, json.RawMessage(amazonOldUserData), nil
-	}
-	return &amazongamessvc.Account{UserID: "amzn1.account.X", Name: "Ama"}, json.RawMessage(amazonOldUserData), nil
-}
-
-func (f *fakeAmazonGames) Logout(_ context.Context, userData json.RawMessage) error {
-	if f.signedOut != nil {
-		f.signedOut <- string(userData)
-	}
-	return nil
-}
-
-const amazonLanding = "https://www.amazon.com/?openid.oa2.authorization_code=ANcode&openid.mode=id_res"
-
 func TestStartAmazonGamesSignIn(t *testing.T) {
-	ctx := context.Background()
-	for _, tc := range []struct {
-		name   string
-		client fakeAmazonGames
-		want   error
-	}{
-		{name: "nile not installed", client: fakeAmazonGames{notInstalled: true}, want: ErrAmazonGamesNotInstalled},
-		{name: "nile cannot start a sign-in", client: fakeAmazonGames{loginErr: errors.New("nile: exit 1")}, want: ErrAmazonGamesStartFailed},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			client := tc.client
-			conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: &client})
-			if _, err := conns.StartAmazonGamesSignIn(ctx, "u1"); !errors.Is(err, tc.want) {
-				t.Fatalf("err = %v, want %v", err, tc.want)
-			}
-		})
+	conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: amazongamessvc.NewClient()})
+	signIn, err := conns.StartAmazonGamesSignIn("u1")
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	t.Run("keeps nile's values out of the response", func(t *testing.T) {
-		conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: &fakeAmazonGames{}})
-		signIn, err := conns.StartAmazonGamesSignIn(ctx, "u1")
-		if err != nil {
-			t.Fatal(err)
+	if !strings.HasPrefix(signIn.LoginURL, "https://www.amazon.com/ap/signin?") || signIn.AttemptID == "" {
+		t.Errorf("sign-in = %+v", signIn)
+	}
+	// The client id is in the address the player opens; the verifier is the
+	// secret that finishes the sign-in.
+	pending, ok := conns.openAmazonLogin("u1", signIn.AttemptID)
+	if !ok {
+		t.Fatal("the attempt does not open for the user who started it")
+	}
+	for _, sent := range []string{signIn.LoginURL, signIn.AttemptID} {
+		if strings.Contains(sent, pending.CodeVerifier) {
+			t.Error("the code verifier reaches the browser in the clear")
 		}
-		if signIn.LoginURL != "https://amazon.com/ap/signin" || signIn.AttemptID == "" {
-			t.Errorf("sign-in = %+v", signIn)
-		}
-		for _, secret := range []string{"client", "verifier", "serial"} {
-			if strings.Contains(signIn.AttemptID, secret) {
-				t.Errorf("attempt id carries %q in the clear", secret)
-			}
-		}
-	})
+	}
+	if len(signIn.AttemptID) > maxAmazonAttemptIDLen/2 {
+		t.Errorf("an attempt id is %d characters; the cap assumes about 550", len(signIn.AttemptID))
+	}
 }
 
 func TestConnectAmazonGames(t *testing.T) {
 	ctx := context.Background()
 	start := func(t *testing.T, conns *Connections, userID string) string {
 		t.Helper()
-		signIn, err := conns.StartAmazonGamesSignIn(ctx, userID)
+		signIn, err := conns.StartAmazonGamesSignIn(userID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return signIn.AttemptID
 	}
+	const refusedLanding = "https://www.amazon.com/?openid.oa2.authorization_code=ANusedbefore"
 
 	for _, tc := range []struct {
 		name       string
-		client     fakeAmazonGames
+		answer     int // the status Amazon answers with; 0: as the fake does
 		attempt    func(t *testing.T, conns *Connections, userID string) string
 		redirect   string
 		later      time.Duration // how long after the start the finish runs
 		want       error
 		wantReason string // the start of the message
 	}{
-		{name: "nile not installed", client: fakeAmazonGames{notInstalled: true}, attempt: func(*testing.T, *Connections, string) string { return "x" }, redirect: amazonLanding, want: ErrAmazonGamesNotInstalled},
-		{name: "no attempt id", attempt: func(*testing.T, *Connections, string) string { return "" }, redirect: amazonLanding, want: ErrAmazonGamesAttemptIDMissing},
+		{name: "no attempt id", attempt: func(*testing.T, *Connections, string) string { return "" }, redirect: amazontest.Landing, want: ErrAmazonGamesAttemptIDMissing},
 		{name: "landing address without a code", attempt: start, redirect: "https://www.amazon.com/?openid.mode=cancel", want: ErrInvalidAmazonGamesRedirect, wantReason: "that address has no sign-in code"},
-		{name: "no landing address", attempt: start, redirect: "", want: ErrInvalidAmazonGamesRedirect, wantReason: "paste the address Amazon took you to"},
-		{name: "attempt id is not ours", attempt: func(*testing.T, *Connections, string) string { return "enc:v1:garbage" }, redirect: amazonLanding, want: ErrAmazonGamesAttemptUnusable},
+		{name: "no landing address", attempt: start, redirect: " ", want: ErrInvalidAmazonGamesRedirect, wantReason: "paste the address Amazon took you to"},
+		{name: "attempt id is not ours", attempt: func(*testing.T, *Connections, string) string { return "enc:v1:garbage" }, redirect: amazontest.Landing, want: ErrAmazonGamesAttemptUnusable},
 		{name: "a stored sign-in pasted as the attempt id", attempt: func(t *testing.T, _ *Connections, _ string) string {
-			ct, err := testEncrypter(t).Encrypt([]byte(amazonOldUserData))
+			ct, err := testEncrypter(t).Encrypt([]byte(nileUserData))
 			if err != nil {
 				t.Fatal(err)
 			}
 			return ct
-		}, redirect: amazonLanding, want: ErrAmazonGamesAttemptUnusable},
-		{name: "attempt id is too long", attempt: func(*testing.T, *Connections, string) string { return strings.Repeat("a", maxAmazonAttemptIDLen+1) }, redirect: amazonLanding, want: ErrAmazonGamesAttemptUnusable},
-		{name: "another user's attempt", attempt: func(t *testing.T, conns *Connections, _ string) string { return start(t, conns, "someone-else") }, redirect: amazonLanding, want: ErrAmazonGamesAttemptUnusable},
-		{name: "attempt older than fifteen minutes", attempt: start, redirect: amazonLanding, later: 16 * time.Minute, want: ErrAmazonGamesAttemptUnusable},
-		{name: "amazon rejects the sign-in", client: fakeAmazonGames{registerErr: errors.New("nile: register failed")}, attempt: start, redirect: amazonLanding, want: ErrAmazonGamesSignInRejected},
-		{name: "nile registers without an account", client: fakeAmazonGames{noAccount: true}, attempt: start, redirect: amazonLanding, want: ErrAmazonGamesNoAccount},
+		}, redirect: amazontest.Landing, want: ErrAmazonGamesAttemptUnusable},
+		{name: "attempt id is too long", attempt: func(*testing.T, *Connections, string) string { return strings.Repeat("a", maxAmazonAttemptIDLen+1) }, redirect: amazontest.Landing, want: ErrAmazonGamesAttemptUnusable},
+		{name: "another user's attempt", attempt: func(t *testing.T, conns *Connections, _ string) string { return start(t, conns, "someone-else") }, redirect: amazontest.Landing, want: ErrAmazonGamesAttemptUnusable},
+		{name: "attempt older than fifteen minutes", attempt: start, redirect: amazontest.Landing, later: 16 * time.Minute, want: ErrAmazonGamesAttemptUnusable},
+		{name: "Amazon refuses the code", attempt: start, redirect: refusedLanding, want: ErrAmazonGamesSignInRejected},
+		{name: "Amazon limits the rate", answer: http.StatusTooManyRequests, attempt: start, redirect: amazontest.Landing, want: ErrAmazonGamesSignInFailed},
+		{name: "Amazon answers with something else", answer: http.StatusBadGateway, attempt: start, redirect: amazontest.Landing, want: ErrAmazonGamesSignInFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			userID := seedUser(t)
-			client := tc.client
-			conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: &client})
+			amazon := amazontest.Serve(t, amazonAccount)
+			if tc.answer != 0 {
+				amazon.Intercept(func(w http.ResponseWriter, _ *http.Request) bool {
+					w.WriteHeader(tc.answer)
+					return true
+				})
+			}
+			conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: amazon.Client()})
 			attempt := tc.attempt(t, conns, userID)
 			conns.SetAmazonLoginClockForTest(func() time.Time { return time.Now().Add(tc.later) })
 			_, err := conns.ConnectAmazonGames(ctx, userID, attempt, tc.redirect)
@@ -442,75 +396,52 @@ func TestConnectAmazonGames(t *testing.T) {
 		})
 	}
 
-	t.Run("registers with the started sign-in and stores nile's user data", func(t *testing.T) {
+	t.Run("finishes the started sign-in and stores Amazon's", func(t *testing.T) {
 		truncateAllTables(t)
 		userID := seedUser(t)
-		client := &fakeAmazonGames{}
-		conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: client})
+		amazon := amazontest.Serve(t, amazonAccount)
+		conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: amazon.Client()})
 		attempt := start(t, conns, userID)
+		pending, _ := conns.openAmazonLogin(userID, attempt)
 		conns.SetAmazonLoginClockForTest(func() time.Time { return time.Now().Add(14 * time.Minute) })
-		name, err := conns.ConnectAmazonGames(ctx, userID, attempt, amazonLanding)
+		name, err := conns.ConnectAmazonGames(ctx, userID, attempt, amazontest.Landing)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if name != "Ama" {
-			t.Errorf("name = %q, want Ama", name)
+		if name != amazonAccount.GivenName {
+			t.Errorf("name = %q, want %q", name, amazonAccount.GivenName)
 		}
-		if want := (amazongamessvc.Login{ClientID: "client", CodeVerifier: "verifier", Serial: "serial"}); client.gotCode != "ANcode" || client.gotLogin != want {
-			t.Errorf("registered code %q with %+v; want ANcode with %+v", client.gotCode, client.gotLogin, want)
+		got := amazon.Registrations()
+		if len(got) != 1 || got[0].Code != amazontest.CodeGood || got[0].DeviceSerial != pending.DeviceSerial ||
+			got[0].ClientID != pending.ClientID || got[0].CodeVerifier != pending.CodeVerifier {
+			t.Errorf("registered %+v; want the started sign-in with the landing address's code", got)
 		}
-		loaded, err := conns.Load(ctx, userID, "amazon-games")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(loaded.Plaintext) != amazonOldUserData {
-			t.Errorf("stored %s, want nile's user data", loaded.Plaintext)
+		stored := loadedAs[amazongamessvc.SignIn](t, conns, userID, "amazon-games")
+		if stored.RefreshToken != amazontest.RefreshGood || stored.GivenName != amazonAccount.GivenName || stored.DeviceSerial != pending.DeviceSerial {
+			t.Errorf("stored %v, want Amazon's sign-in for the account", stored)
 		}
 	})
 }
 
 func TestDisconnectAmazonGames(t *testing.T) {
 	ctx := context.Background()
-
-	t.Run("signs out the device the removed sign-in belongs to", func(t *testing.T) {
-		truncateAllTables(t)
-		userID := seedUser(t)
-		client := &fakeAmazonGames{signedOut: make(chan string, 1)}
-		conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: client})
-		if err := conns.Store(ctx, userID, "amazon-games", json.RawMessage(amazonOldUserData)); err != nil {
-			t.Fatal(err)
-		}
-		if err := conns.DisconnectAmazonGames(ctx, userID); err != nil {
-			t.Fatal(err)
-		}
-		conns.WaitForAmazonSignOutsForTest()
-		if connected(t, conns, userID, "amazon-games") {
-			t.Error("the sign-in is still stored")
-		}
-		select {
-		case got := <-client.signedOut:
-			if got != amazonOldUserData {
-				t.Errorf("signed out %s, want the removed sign-in", got)
-			}
-		default:
-			t.Error("the device was not signed out")
-		}
-	})
-
 	for _, tc := range []struct {
 		name   string
-		client *fakeAmazonGames
-		stored bool
+		stored func(*amazontest.Amazon) any // nil: nothing stored
+		want   []string                     // the access tokens signed out with
 	}{
-		{name: "nothing stored", client: &fakeAmazonGames{signedOut: make(chan string, 1)}},
-		{name: "nile not installed", client: &fakeAmazonGames{notInstalled: true, signedOut: make(chan string, 1)}, stored: true},
+		{"signs out the device the removed sign-in belongs to", func(a *amazontest.Amazon) any { return a.SignIn() }, []string{amazontest.AccessGood}},
+		{"renews a sign-in whose access token has run out first", func(a *amazontest.Amazon) any { return a.ExpiredSignIn() }, []string{amazontest.AccessRenewed}},
+		{"a sign-in stored by a version that ran nile", func(*amazontest.Amazon) any { return json.RawMessage(nileUserData) }, nil},
+		{"nothing stored", nil, nil},
 	} {
-		t.Run(tc.name+": no sign-out", func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			userID := seedUser(t)
-			conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: tc.client})
-			if tc.stored {
-				if err := conns.Store(ctx, userID, "amazon-games", json.RawMessage(amazonOldUserData)); err != nil {
+			amazon := amazontest.Serve(t, amazonAccount)
+			conns := NewConnections(testDB, testEncrypter(t), Clients{Amazon: amazon.Client()})
+			if tc.stored != nil {
+				if err := conns.Store(ctx, userID, "amazon-games", tc.stored(amazon)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -521,8 +452,8 @@ func TestDisconnectAmazonGames(t *testing.T) {
 			if connected(t, conns, userID, "amazon-games") {
 				t.Error("the sign-in is still stored")
 			}
-			if len(tc.client.signedOut) != 0 {
-				t.Error("a device was signed out")
+			if got := amazon.SignedOut(); !slices.Equal(got, tc.want) {
+				t.Errorf("signed out with %v, want %v", got, tc.want)
 			}
 		})
 	}

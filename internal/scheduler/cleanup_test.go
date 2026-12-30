@@ -693,28 +693,17 @@ func TestCheckPendingSyncs_ManualFrequency_Skipped(t *testing.T) {
 	}
 }
 
-// TestCheckPendingSyncs_SkipsStoresThatCannotSync checks that a due store
-// with no stored sign-in, or one this server cannot reach (Amazon Games with
-// no nile), gets no Job and keeps its frequency (#1488).
-func TestCheckPendingSyncs_SkipsStoresThatCannotSync(t *testing.T) {
+// TestCheckPendingSyncs_SkipsStoreWithoutSignIn checks that a due store with
+// no stored sign-in gets no Job and keeps its frequency (#1488).
+func TestCheckPendingSyncs_SkipsStoreWithoutSignIn(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	userID := insertUser(t, ctx, nil)
-
-	for _, row := range []struct {
-		storefront string
-		creds      *string
-	}{
-		{"steam", nil},
-		{"amazon-games", new("stored")},
-	} {
-		if _, err := testDB.NewRaw(
-			`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency)
-			 VALUES (?, ?, ?, ?, 'daily')`,
-			uuid.NewString(), userID, row.storefront, row.creds,
-		).Exec(ctx); err != nil {
-			t.Fatalf("insert sync config: %v", err)
-		}
+	if _, err := testDB.NewRaw(
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (?, ?, 'steam', 'daily')`,
+		uuid.NewString(), userID,
+	).Exec(ctx); err != nil {
+		t.Fatalf("insert sync config: %v", err)
 	}
 
 	w := newCheckPendingSyncsWorker(t)
@@ -731,8 +720,8 @@ func TestCheckPendingSyncs_SkipsStoresThatCannotSync(t *testing.T) {
 	if err := testDB.NewRaw(`SELECT COUNT(*) FROM user_sync_configs WHERE user_id = ? AND frequency = 'daily'`, userID).Scan(ctx, &daily); err != nil {
 		t.Fatalf("count configs: %v", err)
 	}
-	if daily != 2 {
-		t.Errorf("configs still daily = %d, want 2", daily)
+	if daily != 1 {
+		t.Errorf("configs still daily = %d, want 1", daily)
 	}
 }
 

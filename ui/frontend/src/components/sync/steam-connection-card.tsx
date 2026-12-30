@@ -17,7 +17,6 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
-  UnavailableNotice,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -73,7 +72,7 @@ export function SteamConnectionCard({
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.STEAM);
-  const { status, signInError } = state;
+  const { signInError } = state;
   // A refused store sign-in is asked for in its own section: the key still works.
   const showForm = state.showForm && storeSignIn !== 'refused';
 
@@ -119,10 +118,7 @@ export function SteamConnectionCard({
         </div>
       </CardHeader>
       <CardContent>
-        {status === 'unavailable' ? (
-          // A sign-in stored before the store became unavailable can still be removed.
-          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
-        ) : !showForm ? (
+        {!showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {disconnectButton}

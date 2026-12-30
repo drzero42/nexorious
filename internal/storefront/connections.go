@@ -46,7 +46,7 @@ func NewConnections(db *bun.DB, encrypter *crypto.Encrypter, clients Clients) *C
 
 // Store saves creds as the user's Connection to the storefront, replacing any
 // stored one, and clears credentials_error. creds is the storefront's typed
-// credentials (SteamCredentials, ...), or for Epic and Amazon the value their
+// credentials (SteamCredentials, ...), or for Epic and Amazon the sign-in their
 // service package returned.
 func (c *Connections) Store(ctx context.Context, userID, storefront string, creds any) error {
 	return c.storeIn(ctx, c.db, userID, storefront, creds)
@@ -180,10 +180,6 @@ type Status struct {
 	// StoreSignIn is Steam's optional store sign-in; empty when none is
 	// stored, and for every other storefront.
 	StoreSignIn StoreSignIn
-	// Disabled: this server cannot sign in to or sync the storefront.
-	// Connected still reports a stored sign-in, so it can be removed;
-	// nothing else is set.
-	Disabled bool
 }
 
 // ErrUndecodable is a stored sign-in that decrypts but is not the
@@ -192,20 +188,11 @@ var ErrUndecodable = errors.New("stored sign-in does not decode")
 
 // Status loads the user's Connection to the storefront. It returns an error
 // wrapping ErrUndecodable for a stored sign-in that decrypts but does not
-// decode; any other error is a database failure. For a storefront this server
-// cannot reach it reports only whether a sign-in is stored, without decrypting
-// or decoding it.
+// decode; any other error is a database failure.
 func (c *Connections) Status(ctx context.Context, userID, storefront string) (Status, error) {
 	def, ok := lookup(storefront)
 	if !ok {
 		return Status{}, fmt.Errorf("status: unknown storefront: %s", storefront)
-	}
-	if !def.reachableBy(c) {
-		connected, err := c.stored(ctx, userID, storefront)
-		if err != nil {
-			return Status{}, err
-		}
-		return Status{Connected: connected, Disabled: true}, nil
 	}
 	loaded, err := c.Load(ctx, userID, storefront)
 	if err != nil {
@@ -233,44 +220,25 @@ func (c *Connections) Status(ctx context.Context, userID, storefront string) (St
 
 // CredentialsFlagged reports, for a sync config row the caller already read,
 // whether the storefront's credentials error shows: a stored sign-in a sync
-// flagged, or one that does not decrypt. It is false with no sign-in stored,
-// and for a storefront this server cannot reach (Amazon Games without nile),
-// as its status route reports then.
+// flagged, or one that does not decrypt. It is false with no sign-in stored.
 // It reads nothing, never decodes the sign-in (an undecodable one gives the
 // row's flag), and does not log, so the sync config list can call it for
 // every row.
 func (c *Connections) CredentialsFlagged(row models.UserSyncConfig) bool {
-	if c.Disabled(row.Storefront) {
-		return false
-	}
 	return c.open(row).CredentialsError
-}
-
-// Disabled reports whether this server cannot sign in to or sync the
-// storefront: Amazon Games without nile.
-// It reads nothing.
-func (c *Connections) Disabled(storefront string) bool {
-	def, ok := lookup(storefront)
-	return ok && !def.reachableBy(c)
 }
 
 // ErrNotConnected is a sync of a storefront the user has no stored sign-in
 // for.
 var ErrNotConnected = errors.New("storefront: not connected")
 
-// CanSync reports whether a sync of the user's storefront may start. For a
-// storefront this server cannot reach, checked first, it returns that
-// storefront's error (ErrAmazonGamesNotInstalled); with no sign-in stored,
-// ErrNotConnected. A
-// stored sign-in a sync flagged, or one that does not decrypt, may sync: the
-// failed sync is how the user is told. Any other error is a database failure.
+// CanSync reports whether a sync of the user's storefront may start. With no
+// sign-in stored it returns ErrNotConnected. A stored sign-in a sync flagged,
+// or one that does not decrypt, may sync: the failed sync is how the user is
+// told. Any other error is a database failure.
 func (c *Connections) CanSync(ctx context.Context, userID, storefront string) error {
-	def, ok := lookup(storefront)
-	if !ok {
+	if !Known(storefront) {
 		return fmt.Errorf("can sync: unknown storefront: %s", storefront)
-	}
-	if !def.reachableBy(c) {
-		return def.unreachable
 	}
 	connected, err := c.stored(ctx, userID, storefront)
 	if err != nil {
@@ -294,13 +262,7 @@ func (c *Connections) Schedulable(ctx context.Context, filter func(*bun.SelectQu
 		Scan(ctx); err != nil {
 		return nil, fmt.Errorf("load schedulable sync configs: %w", err)
 	}
-	schedulable := rows[:0]
-	for _, row := range rows {
-		if !c.Disabled(row.Storefront) {
-			schedulable = append(schedulable, row)
-		}
-	}
-	return schedulable, nil
+	return rows, nil
 }
 
 // stored reports whether the user has a sign-in stored for the storefront,

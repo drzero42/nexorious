@@ -41,12 +41,10 @@ export interface SyncConfig {
   lastSyncedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  /** A sign-in is stored, also when the storefront is disabled. */
+  /** A sign-in is stored. */
   connected: boolean;
   /** A sync flagged the stored sign-in, or it does not decrypt. */
   credentialsError: boolean;
-  /** This server cannot sign in to or sync the storefront. */
-  disabled: boolean;
 }
 
 /**
@@ -54,14 +52,12 @@ export interface SyncConfig {
  * answer it: the same shape for every storefront.
  */
 export interface StorefrontConnection {
-  /** A sign-in is stored, also when the storefront is disabled. */
+  /** A sign-in is stored. */
   connected: boolean;
-  /** The stored sign-in does not decrypt, or a sync flagged it; false when disabled. */
+  /** The stored sign-in does not decrypt, or a sync flagged it. */
   credentialsError: boolean;
-  /** The account's display name; empty where the storefront stores none, and when disabled. */
+  /** The account's display name; empty where the storefront stores none. */
   account: string;
-  /** This server cannot sign in to or sync the storefront. */
-  disabled: boolean;
   /** Steam's optional store sign-in; undefined when none is stored, and for every other storefront. */
   storeSignIn?: StoreSignIn;
 }

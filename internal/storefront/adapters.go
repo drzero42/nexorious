@@ -27,7 +27,7 @@ type Clients struct {
 	Epic             *epicgamesstoresvc.Client
 	GOG              *gogsvc.Client
 	HumbleBundle     HumbleBundleClient
-	Amazon           AmazonGamesClient
+	Amazon           *amazongamessvc.Client
 	ItchIO           ItchIOClient
 	MicrosoftStore   MicrosoftStoreClient
 	NintendoEShop    NintendoEShopClient
@@ -49,12 +49,6 @@ type definition struct {
 	// storeLinks builds product-page URLs from store links and resolves
 	// them; nil for a storefront without store links (store_links.go).
 	storeLinks *storeLinks
-	// reachable reports whether this server can sign in to and sync the
-	// storefront; nil for one it always can.
-	reachable func(c *Connections) bool
-	// unreachable is the error a sign-in or a sync of the storefront meets
-	// when reachable reports false.
-	unreachable error
 	// igdbSource is the IGDB external game source of the storefront's IGDB
 	// store IDs (ExternalGameEntry.IGDBStoreID); 0 for a storefront IGDB
 	// keeps no store records of.
@@ -67,11 +61,6 @@ type definition struct {
 	looseStoreIDs bool
 }
 
-// reachableBy reports whether c can sign in to and sync the storefront.
-func (d definition) reachableBy(c *Connections) bool {
-	return d.reachable == nil || d.reachable(c)
-}
-
 // definitions is the registry: one definition per storefront, in the order
 // the sync API lists them (GET /sync/config).
 var definitions = []definition{
@@ -80,7 +69,7 @@ var definitions = []definition{
 	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, igdbSource: igdb.SourceEpicGamesStore},
 	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}, igdbSource: igdb.SourceGOG},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
-	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},
+	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount},
 	{slug: "itch-io", adapter: itchIOAdapter, account: itchIOAccount, storeLinks: &storeLinks{url: itchIOStoreURL}, igdbSource: igdb.SourceItchIO},
 	{slug: "microsoft-store", adapter: microsoftStoreAdapter, account: microsoftStoreAccount, storeLinks: &storeLinks{url: microsoftStoreURL}, igdbSource: igdb.SourceMicrosoftStore},
 	{slug: "nintendo-eshop", adapter: nintendoEShopAdapter},
@@ -244,10 +233,16 @@ func epicGamesStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 }
 
 func amazonGamesAdapter(s *signIn) (storefrontadapter.Adapter, error) {
-	if !json.Valid(s.plaintext) {
-		return nil, storefrontadapter.ErrCredentials
+	stored, err := decode[amazongamessvc.SignIn](s.plaintext)
+	if err != nil {
+		return nil, err
 	}
-	return amazongamessvc.NewAdapter(s.clients.Amazon, s.plaintext, func(userData json.RawMessage) error {
-		return s.save(userData)
-	}), nil
+	onSignIn := func(renewed amazongamessvc.SignIn) error {
+		plain, err := json.Marshal(renewed) //nolint:gosec // marshaled only to be encrypted before storage; never logged or returned
+		if err != nil {
+			return err
+		}
+		return s.save(plain)
+	}
+	return amazongamessvc.NewAdapter(s.clients.Amazon, s.userID, stored, onSignIn), nil
 }

@@ -27,6 +27,7 @@ import (
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/amazongames"
+	"github.com/drzero42/nexorious/internal/services/amazongames/amazontest"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 	"github.com/drzero42/nexorious/internal/testdb"
@@ -1603,28 +1604,36 @@ func TestDispatchSync_CredentialsError_SetsFlag(t *testing.T) {
 	}
 }
 
-// amazonLibraryStub stands in for nile behind the real Amazon Games adapter.
-type amazonLibraryStub struct{ err error }
-
-func (s amazonLibraryStub) Configured() bool { return true }
-
-func (s amazonLibraryStub) Library(context.Context, json.RawMessage) ([]amazongames.Entitlement, json.RawMessage, error) {
-	return nil, nil, s.err
-}
-
 // TestDispatchSync_AmazonGames_FailureChangesNoGames runs the real Amazon
 // Games adapter through the worker: a rejected sign-in takes the shared
 // credentials path (credentials_error set) and any failure leaves the library
 // as it was — nothing is marked removed.
 func TestDispatchSync_AmazonGames_FailureChangesNoGames(t *testing.T) {
 	tests := []struct {
-		name      string
-		err       error
-		wantFlag  bool
-		wantState string
+		name     string
+		signIn   func(*amazontest.Amazon) amazongames.SignIn
+		wantFlag bool
 	}{
-		{"sign-in rejected", amazongames.ErrAuthFailed, true, "failed"},
-		{"library read failed", errors.New("amazon: nile library sync failed: KeyError"), false, "failed"},
+		{"sign-in rejected", func(a *amazontest.Amazon) amazongames.SignIn {
+			signIn := a.ExpiredSignIn()
+			signIn.RefreshToken = "ended"
+			return signIn
+		}, true},
+		{"a later page of the library fails", func(a *amazontest.Amazon) amazongames.SignIn {
+			a.SetPages([]amazontest.Product{{ID: "amzn1.adg.product.2", Title: "Other Game"}}, nil)
+			pages := 0
+			a.Intercept(func(w http.ResponseWriter, r *http.Request) bool {
+				if r.URL.Path != amazontest.PathLibrary {
+					return false
+				}
+				if pages++; pages < 2 {
+					return false
+				}
+				http.Error(w, "down", http.StatusInternalServerError)
+				return true
+			})
+			return a.SignIn()
+		}, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1643,7 +1652,8 @@ func TestDispatchSync_AmazonGames_FailureChangesNoGames(t *testing.T) {
 			).Exec(ctx)
 			egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "amazon-games", ExternalID: "amzn1.adg.product.1", Title: "Owned Game", Platforms: []string{"pc-windows"}})
 
-			adapter := amazongames.NewAdapter(amazonLibraryStub{err: tc.err}, json.RawMessage(`{}`), nil)
+			amazon := amazontest.Serve(t, amazontest.Account{GivenName: "Ama", AccountID: "amzn1.account.X"})
+			adapter := amazongames.NewAdapter(amazon.Client(), userID, tc.signIn(amazon), nil)
 			w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(adapter), LC: newTestLC(t)}
 			if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "amazon-games"})); err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -1656,8 +1666,8 @@ func TestDispatchSync_AmazonGames_FailureChangesNoGames(t *testing.T) {
 			}
 			var status string
 			_ = testDB.NewRaw(`SELECT status FROM jobs WHERE id = ?`, jobID).Scan(ctx, &status)
-			if status != tc.wantState {
-				t.Errorf("job status = %q, want %q", status, tc.wantState)
+			if status != "failed" {
+				t.Errorf("job status = %q, want failed", status)
 			}
 			var available bool
 			_ = testDB.NewRaw(`SELECT is_available FROM external_games WHERE user_id = ? AND external_id = 'amzn1.adg.product.1'`, userID).Scan(ctx, &available)

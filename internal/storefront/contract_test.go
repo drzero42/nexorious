@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"testing"
 
+	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
@@ -28,7 +29,7 @@ func TestConnectionContract(t *testing.T) {
 		{"gog", GOGCredentials{RefreshToken: "r", Username: "ana"}, &GOGCredentials{}},
 		{"humble-bundle", HumbleBundleCredentials{SessionCookie: "ory_session_x=c"}, &HumbleBundleCredentials{}},
 		{"epic-games-store", map[string]string{"user.json": `{"displayName":"Ana"}`}, &map[string]string{}},
-		{"amazon-games", json.RawMessage(amazonOldUserData), &json.RawMessage{}},
+		{"amazon-games", amazongamessvc.SignIn{RefreshToken: "r", GivenName: "Ana"}, &amazongamessvc.SignIn{}},
 	} {
 		t.Run(tc.storefront, func(t *testing.T) {
 			truncateAllTables(t)
@@ -94,7 +95,7 @@ func TestTake(t *testing.T) {
 	if removed, err := conns.take(ctx, userID, "amazon-games"); err != nil || removed != nil {
 		t.Fatalf("take with nothing stored = %v, %v; want nil, nil", removed, err)
 	}
-	if err := conns.Store(ctx, userID, "amazon-games", json.RawMessage(amazonOldUserData)); err != nil {
+	if err := conns.Store(ctx, userID, "amazon-games", amazongamessvc.SignIn{RefreshToken: "r"}); err != nil {
 		t.Fatal(err)
 	}
 	stored := storedSignIn(t, userID, "amazon-games")

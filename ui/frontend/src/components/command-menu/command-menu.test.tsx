@@ -59,7 +59,6 @@ function syncConfig(storefront: string, overrides: object = {}) {
     updated_at: '2026-01-01T00:00:00Z',
     connected: true,
     credentials_error: false,
-    disabled: false,
     ...overrides,
   };
 }
@@ -430,13 +429,9 @@ describe('doing', () => {
     expect(started).toEqual(['sync steam']);
   });
 
-  it('offers no sync that runs already or that this server cannot run', async () => {
+  it('offers no sync that runs already', async () => {
     serve({
-      configs: [
-        syncConfig('steam'),
-        syncConfig('gog'),
-        syncConfig('humble-bundle', { disabled: true }),
-      ],
+      configs: [syncConfig('steam'), syncConfig('gog')],
       syncing: ['gog'],
     });
     renderApp();
@@ -444,7 +439,6 @@ describe('doing', () => {
     await waitFor(async () =>
       expect(await option('Sync GOG')).toHaveAttribute('aria-disabled', 'true'),
     );
-    expect(await option('Sync Humble Bundle')).toHaveAttribute('aria-disabled', 'true');
     expect(await option('Sync Steam')).toHaveAttribute('aria-disabled', 'false');
   });
 

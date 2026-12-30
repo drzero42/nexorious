@@ -18,7 +18,6 @@ import {
   DisconnectDialog,
   HandoffControls,
   helpMarkup,
-  UnavailableNotice,
   UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -94,10 +93,7 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
         </div>
       </CardHeader>
       <CardContent>
-        {status === 'unavailable' ? (
-          // A sign-in stored before the store became unavailable can still be removed.
-          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
-        ) : showForm ? (
+        {showForm ? (
           <div className="space-y-4">
             {signInError && (
               <CredentialsErrorBanner

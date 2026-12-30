@@ -36,15 +36,13 @@ type syncConfigItem struct {
 	Storefront   string             `json:"storefront"`
 	Frequency    enum.SyncFrequency `json:"frequency"`
 	LastSyncedAt *time.Time         `json:"last_synced_at"`
-	// Connected: a sign-in is stored, also when the storefront is disabled.
+	// Connected: a sign-in is stored.
 	Connected bool `json:"connected"`
 	// CredentialsError: a sync flagged the stored sign-in, or it does not
 	// decrypt (storefront.Connections.CredentialsFlagged).
-	CredentialsError bool `json:"credentials_error"`
-	// Disabled: this server cannot sign in to or sync the storefront.
-	Disabled  bool      `json:"disabled"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	CredentialsError bool      `json:"credentials_error"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 // syncConfigResponse is a config as the single-config routes return it: the
@@ -112,16 +110,14 @@ type externalGameEditionResult struct {
 // /sync/<sf>/connection, and a successful PUT, answer it for every
 // storefront.
 type connectionResponse struct {
-	// Connected: a sign-in is stored, also when the storefront is disabled.
+	// Connected: a sign-in is stored.
 	Connected bool `json:"connected"`
 	// CredentialsError: the stored sign-in does not decrypt, or a sync
-	// flagged it; false when disabled.
+	// flagged it.
 	CredentialsError bool `json:"credentials_error"`
 	// Account is the account's display name; empty where the storefront
-	// stores none (Humble Bundle), and when disabled.
+	// stores none (Humble Bundle).
 	Account string `json:"account"`
-	// Disabled: this server cannot sign in to or sync the storefront.
-	Disabled bool `json:"disabled"`
 	// StoreSignIn is Steam's optional store sign-in: "stored", or "refused"
 	// when CredentialsError is about it and not the Web API key. Absent when
 	// none is stored, and for every other storefront.
@@ -248,8 +244,7 @@ func storefrontParam(c *echo.Context) (string, error) {
 }
 
 // getConnection is GET /sync/<sf>/connection, the same for every
-// storefront. A stored sign-in that decrypts but does not decode answers 500;
-// a disabled storefront answers without decoding it.
+// storefront. A stored sign-in that decrypts but does not decode answers 500.
 func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		userID := auth.UserIDFromContext(c)
@@ -267,7 +262,6 @@ func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
 			Connected:        st.Connected,
 			CredentialsError: st.CredentialsError,
 			Account:          st.Account,
-			Disabled:         st.Disabled,
 			StoreSignIn:      st.StoreSignIn,
 		})
 	}
@@ -381,7 +375,6 @@ func (h *SyncHandler) syncConfigItem(row models.UserSyncConfig) syncConfigItem {
 		LastSyncedAt:     row.LastSyncedAt,
 		Connected:        row.StorefrontCredentials != nil,
 		CredentialsError: h.connections.CredentialsFlagged(row),
-		Disabled:         h.connections.Disabled(row.Storefront),
 		CreatedAt:        row.CreatedAt,
 		UpdatedAt:        row.UpdatedAt,
 	}
@@ -400,8 +393,6 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	// A disconnect between this check and the Job fails the sync as a
 	// credentials failure, as before the check.
 	switch err := h.connections.CanSync(c.Request().Context(), userID, sf); {
-	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
-		return apierror.New(apierror.AmazonNotInstalled)
 	case errors.Is(err, storefront.ErrNotConnected):
 		return apierror.New(apierror.StorefrontNotConnected)
 	case err != nil:
@@ -658,17 +649,11 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 
 // HandleAmazonGamesLoginStart is POST /sync/amazon-games/connection/login: it
 // starts an Amazon sign-in and returns the URL to open and the attempt id to
-// finish it with.
+// finish it with. It calls nothing at Amazon.
 func (h *SyncHandler) HandleAmazonGamesLoginStart(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	signIn, err := h.connections.StartAmazonGamesSignIn(c.Request().Context(), userID)
-	switch {
-	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
-		return apierror.New(apierror.AmazonNotInstalled)
-	case errors.Is(err, storefront.ErrAmazonGamesStartFailed):
-		slog.ErrorContext(c.Request().Context(), "amazon: start sign-in failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryExternalAPI))
-		return apierror.New(apierror.AmazonStartFailed)
-	case err != nil:
+	signIn, err := h.connections.StartAmazonGamesSignIn(userID)
+	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "amazon: seal sign-in attempt failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryAuth))
 		return apierror.New(apierror.AmazonStartBroken)
 	}
@@ -679,15 +664,10 @@ func (h *SyncHandler) HandleAmazonGamesLoginStart(c *echo.Context) error {
 }
 
 // HandleAmazonGamesConnect is PUT /sync/amazon-games/connection: it finishes
-// the sign-in with the landing address (or bare code), registers the device
-// through nile, and stores nile's user data encrypted.
+// the sign-in with the landing address (or bare code), which registers the
+// device at Amazon, and stores Amazon's sign-in encrypted.
 func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	// Checked before the body, so a server without nile answers 503 to any
-	// request.
-	if !h.connections.AmazonGamesConfigured() {
-		return apierror.New(apierror.AmazonNotInstalled)
-	}
 	var body struct {
 		AttemptID   string `json:"attempt_id"`
 		RedirectURL string `json:"redirect_url"`
@@ -697,8 +677,6 @@ func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 	}
 	username, err := h.connections.ConnectAmazonGames(c.Request().Context(), userID, body.AttemptID, body.RedirectURL)
 	switch {
-	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
-		return apierror.New(apierror.AmazonNotInstalled)
 	case errors.Is(err, storefront.ErrAmazonGamesAttemptIDMissing):
 		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
 	case errors.Is(err, storefront.ErrInvalidAmazonGamesRedirect):
@@ -706,11 +684,11 @@ func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 	case errors.Is(err, storefront.ErrAmazonGamesAttemptUnusable):
 		return apierror.New(apierror.AmazonAttemptUnusable)
 	case errors.Is(err, storefront.ErrAmazonGamesSignInRejected):
-		slog.WarnContext(c.Request().Context(), "amazon: device registration failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryExternalAPI))
+		slog.WarnContext(c.Request().Context(), "amazon: authorization code refused", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryExternalAPI))
 		return apierror.New(apierror.AmazonSignInRejected)
-	case errors.Is(err, storefront.ErrAmazonGamesNoAccount):
-		slog.ErrorContext(c.Request().Context(), "amazon: no account after registration", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryExternalAPI))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Amazon Games connection")
+	case errors.Is(err, storefront.ErrAmazonGamesSignInFailed):
+		slog.WarnContext(c.Request().Context(), "amazon: sign-in failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.AmazonUnreachable)
 	case err != nil:
 		slog.ErrorContext(c.Request().Context(), "amazon: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Amazon Games connection")

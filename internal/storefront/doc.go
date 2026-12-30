@@ -19,8 +19,10 @@
 //     stored by a version that synced through legendary decodes to a sign-in
 //     without a refresh token, which a sync fails as a credentials error, so
 //     the user is asked to reconnect.
-//   - Amazon Games stores an opaque value the service package owns: nile's
-//     user data. This package stores and loads it unchanged.
+//   - Amazon Games stores Amazon's own sign-in as go-amazongames gives it
+//     (the Amazon package's SignIn), decoded through that one type. A value
+//     stored by a version that synced through nile decodes to a sign-in
+//     without a refresh token, with the same outcome as Epic's.
 //
 // The admin reset deletes every user's sync config row, and every Connection
 // stored on it with it (DeleteAllSyncConfigs).
@@ -43,15 +45,11 @@
 // decode or a log line, so the sync config routes report it for every
 // storefront at the cost of their one query.
 //
-// The registry knows which storefronts this server cannot reach: Amazon Games
-// without nile. Disabled reports it;
-// Status then reports only whether a sign-in is stored, so it can be
-// removed. A sync may start only for a storefront that is reachable and has a
-// sign-in stored: CanSync checks that for the sync route, and Schedulable
-// returns the scheduler's rows that pass it, read without their sign-ins. One
-// storefront tears down more on disconnect, best effort:
-// DisconnectAmazonGames signs the removed sign-in's device out of Amazon in
-// the background.
+// A sync may start only for a storefront with a sign-in stored: CanSync checks
+// that for the sync route, and Schedulable returns the scheduler's rows that
+// pass it, read without their sign-ins. One storefront tears down more on
+// disconnect, best effort: DisconnectAmazonGames signs the removed sign-in's
+// device out of Amazon in the background.
 //
 // Steam's Connection may hold a second, optional sign-in, the store sign-in
 // (steam_store.go, #2081): the refresh token its Owned extras are read with.
@@ -61,7 +59,8 @@
 // any refused sign-in, though its games were read, and SteamCredentials
 // records that the error is about it, so Status can say which one to replace.
 //
-// Amazon's sign-in takes two requests. The values nile needs to finish it
+// Amazon's sign-in takes two requests, and starting calls nothing at Amazon.
+// The values that finish it
 // never reach the browser in the clear: they travel in the attempt id,
 // encrypted with the server's key, marked as an Amazon sign-in attempt, bound
 // to the user who started it and valid for 15 minutes, so a start and a
@@ -111,10 +110,9 @@
 // storefront's library adapter from a stored Connection.
 // A missing, undecryptable or undecodable sign-in gives
 // storefrontadapter.ErrCredentials. A sign-in the sync refreshed (GOG's and
-// the Microsoft Store's refresh token, Epic's user.json, Amazon's user data)
-// is saved only while the
-// stored ciphertext is still the one the sync last read or wrote, in one
-// UPDATE, so a reconnect or disconnect during the sync wins. That UPDATE, and
+// the Microsoft Store's refresh token, Epic's and Amazon's sign-ins) is saved
+// only while the stored ciphertext is still the one the sync last read or
+// wrote, in one UPDATE, so a reconnect or disconnect during the sync wins. That UPDATE, and
 // the one that flags a credentials failure, compare a SHA-256 hash of the
 // ciphertext that the database computes, so no query sends a stored
 // ciphertext back. A credentials

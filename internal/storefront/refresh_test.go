@@ -96,7 +96,7 @@ func TestAdapterFactory_BindsStoresToLoadedSignIn(t *testing.T) {
 		{"gog", `{"refresh_token":"r","username":"u"}`},
 		{"humble-bundle", `{"session_cookie":"ory_session_x=c"}`},
 		{"epic-games-store", `{"k":"v"}`},
-		{"amazon-games", amazonOldUserData},
+		{"amazon-games", `{"k":"v"}`},
 	} {
 		t.Run(tc.storefront, func(t *testing.T) {
 			ct, err := enc.Encrypt([]byte(tc.creds))

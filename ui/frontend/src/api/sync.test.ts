@@ -31,7 +31,6 @@ describe('syncApi', () => {
             updated_at: '2025-01-01T00:00:00Z',
             connected: true,
             credentials_error: false,
-            disabled: true,
           },
         ],
         total: 1,
@@ -46,7 +45,6 @@ describe('syncApi', () => {
       expect(result.configs[0].frequency).toBe(SyncFrequency.DAILY);
       expect(result.configs[0].userId).toBe('user-1');
       expect(result.configs[0].connected).toBe(true);
-      expect(result.configs[0].disabled).toBe(true);
     });
   });
 
@@ -62,7 +60,6 @@ describe('syncApi', () => {
         updated_at: '2025-01-01T00:00:00Z',
         connected: true,
         credentials_error: false,
-        disabled: false,
       };
 
       vi.mocked(api.get).mockResolvedValueOnce(mockResponse);
@@ -88,7 +85,6 @@ describe('syncApi', () => {
         updated_at: '2025-01-01T00:00:00Z',
         connected: true,
         credentials_error: false,
-        disabled: false,
       };
 
       vi.mocked(api.put).mockResolvedValueOnce(mockResponse);
@@ -147,18 +143,17 @@ describe('syncApi', () => {
     connected: true,
     credentials_error: false,
     account: 'Ana',
-    disabled: false,
   };
-  const connection = { connected: true, credentialsError: false, account: 'Ana', disabled: false };
+  const connection = { connected: true, credentialsError: false, account: 'Ana' };
 
   describe('storefront connections', () => {
     it.each(Object.values(SyncStorefront))('reads the %s connection', async (storefront) => {
-      vi.mocked(api.get).mockResolvedValueOnce({ ...apiConnection, disabled: true });
+      vi.mocked(api.get).mockResolvedValueOnce(apiConnection);
 
       const result = await syncApi.getConnection(storefront);
 
       expect(api.get).toHaveBeenCalledWith(`/sync/${storefront}/connection`);
-      expect(result).toEqual({ ...connection, disabled: true });
+      expect(result).toEqual(connection);
     });
 
     it.each([

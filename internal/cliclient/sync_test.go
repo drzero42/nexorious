@@ -82,7 +82,7 @@ func TestGetSyncConfig(t *testing.T) {
 		}
 		synced := "2026-06-01T00:00:00Z"
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"id": "sc-2", "storefront": "gog", "frequency": "weekly", "connected": true, "disabled": true,
+			"id": "sc-2", "storefront": "gog", "frequency": "weekly", "connected": true,
 			"last_synced_at": synced,
 			"created_at":     "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
 		})
@@ -95,7 +95,7 @@ func TestGetSyncConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSyncConfig: %v", err)
 	}
-	if cfg.Storefront != "gog" || cfg.Frequency != "weekly" || !cfg.Connected || !cfg.Disabled {
+	if cfg.Storefront != "gog" || cfg.Frequency != "weekly" || !cfg.Connected {
 		t.Errorf("cfg = %+v", cfg)
 	}
 	if cfg.LastSyncedAt == nil || *cfg.LastSyncedAt != "2026-06-01T00:00:00Z" {
@@ -177,7 +177,7 @@ func TestConnectStorefront(t *testing.T) {
 			t.Errorf("steam_id = %v", body["steam_id"])
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"connected": true, "credentials_error": false, "account": "testuser", "disabled": false,
+			"connected": true, "credentials_error": false, "account": "testuser",
 		})
 	})
 	srv := httptest.NewServer(mux)

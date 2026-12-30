@@ -40,7 +40,6 @@ const connection = (account: string) => ({
   connected: true,
   credentialsError: false,
   account,
-  disabled: false,
 });
 
 describe('useStorefrontConnection', () => {
@@ -107,7 +106,6 @@ describe('useStorefrontConnection', () => {
           connected: true,
           credentials_error: false,
           account: 'psnuser',
-          disabled: false,
         }),
       ),
     );
