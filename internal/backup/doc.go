@@ -18,6 +18,12 @@
 // one transaction. Backups of version 1 hold a pg_dump instead, whose rows and
 // sequence values are read out of it and nothing else (sqldump.go).
 //
+// The manifest's checksums detect damage to an archive, and nothing more.
+// They cover the contents of the files, not the names of the covers, and the
+// cover counts and sizes are information only. Nothing signs a backup, so
+// whoever edits an archive can rewrite its manifest: a restore is safe because
+// it does not trust what it loads, not because the checksums match.
+//
 // Service runs every backup, deletion, retention run and restore under one
 // lock, and a second operation started meanwhile gets ErrOperationInProgress;
 // other callers that must not overlap them take the same lock with Exclusive.
