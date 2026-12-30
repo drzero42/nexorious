@@ -629,6 +629,10 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		ahh := NewAdminHealthHandler(db)
 		adminGroup.GET("/api/admin/health-warnings", ahh.HandleList)
 
+		// Admin dashboard statistics (auth + admin required)
+		ash := NewAdminStatisticsHandler(db)
+		adminGroup.GET("/api/admin/statistics", ash.HandleGet)
+
 		// Notifications routes (all auth-protected)
 		nh := NewNotificationsHandler(db, encrypter, notifySender)
 		notificationsGroup := e.Group("/api/notifications", auth.AuthMiddleware(db))

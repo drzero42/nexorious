@@ -87,11 +87,14 @@ export async function deleteUser(userId: string): Promise<void> {
 }
 
 /**
- * Get admin statistics (computed from users list)
- * Note: This computes stats from user data as there's no dedicated stats endpoint
+ * Get admin statistics: the user numbers are computed from the user list, the
+ * number of games comes from the server.
  */
 export async function getAdminStatistics(): Promise<AdminStatistics> {
-  const users = await getUsers();
+  const [users, statistics] = await Promise.all([
+    getUsers(),
+    api.get<{ total_games: number }>('/admin/statistics'),
+  ]);
 
   const totalUsers = users.length;
   const totalAdmins = users.filter((u) => u.isAdmin).length;
@@ -104,7 +107,7 @@ export async function getAdminStatistics(): Promise<AdminStatistics> {
   return {
     totalUsers,
     totalAdmins,
-    totalGames: 0, // Would need a separate endpoint
+    totalGames: statistics.total_games,
     recentUsers,
   };
 }
