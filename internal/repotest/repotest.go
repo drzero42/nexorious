@@ -2,8 +2,9 @@
 // the repository: finding the go toolchain and the module root, checking that
 // only tests import a package (OnlyTestsImport) and that a package does not
 // link others (DoesNotLink), scanning Go source for writes to a table
-// (WriteScanner) and for string literals (StringLiterals), and reading the
-// SPA's English translation catalogs. Only tests import it.
+// (WriteScanner), for string literals (StringLiterals) and for calls that take
+// a file by its path (FileCallsNaming), and reading the SPA's English
+// translation catalogs. Only tests import it.
 package repotest
 
 import (
