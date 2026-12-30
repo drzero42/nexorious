@@ -313,6 +313,7 @@ type UserSettings struct {
 	DateFormat               string             `bun:"date_format,notnull"            json:"date_format"`
 	Theme                    string             `bun:"theme,notnull"                  json:"theme"`
 	Language                 string             `bun:"language,notnull"               json:"language"`
+	BrowserLanguage          string             `bun:"browser_language,notnull"       json:"browser_language"` // last reported by the SPA; empty until one is
 	DashboardSections        []DashboardSection `bun:"dashboard_sections,type:jsonb,notnull" json:"dashboard_sections"`
 	KeyboardShortcuts        bool               `bun:"keyboard_shortcuts,notnull"     json:"keyboard_shortcuts"`
 	LastSeenChangelogVersion *string            `bun:"last_seen_changelog_version"    json:"last_seen_changelog_version,omitempty"`

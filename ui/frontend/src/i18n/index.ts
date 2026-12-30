@@ -15,6 +15,10 @@
  * value; the cached value is removed when the session ends
  * (`followBrowserLanguage`). The `<html lang>` attribute follows the language.
  *
+ * While the setting follows the browser, `LanguageSync` also reports the
+ * language shown to the server (`user_settings.browser_language`), which sends
+ * notifications in it.
+ *
  * Converting a file
  *
  * - Text in a component: `const { t } = useTranslation('<namespace>')`, then
@@ -135,12 +139,13 @@ if (typeof document !== 'undefined') {
 
 /**
  * Shows the signed-in user's saved language (resolved; "auto" follows the
- * browser) and caches it for the next load.
+ * browser), caches it for the next load and returns it.
  */
-export function applySavedLanguage(saved: string): void {
+export function applySavedLanguage(saved: string): LanguageCode {
   const code = resolveLanguage(saved, browserLanguages());
   writeCachedLanguage(code);
   show(code);
+  return code;
 }
 
 /** Ends the signed-in user's language: drops the cached value and follows the browser. */

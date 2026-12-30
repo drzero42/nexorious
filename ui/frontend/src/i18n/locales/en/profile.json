@@ -4,7 +4,7 @@
     "description": "Personalise how Nexorious works for you",
     "language": {
       "label": "Language",
-      "help": "The language of the interface. Browser default follows your browser's language.",
+      "help": "The language of the interface and your notifications. Browser default follows the browser you last used.",
       "auto": "Browser default"
     },
     "dealRegion": {

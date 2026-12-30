@@ -39,6 +39,7 @@ vi.mock('@/components/command-menu', () => ({
 vi.mock('@/hooks', () => ({
   useJobEndedWatch: () => {},
   useSettings: () => ({ data: undefined }),
+  useUpdateSettings: () => ({ mutate: vi.fn() }),
   useThemePreference: () => ({ pref: 'system', setPref: () => {} }),
 }));
 

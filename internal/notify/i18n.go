@@ -50,17 +50,20 @@ func init() {
 	}
 }
 
-// ResolveLanguage maps a language tag (a lang query parameter, or the language
-// saved in a user's settings) to a language notifications are translated into.
-// It looks at the language part of the tag only, as the SPA does: "es-MX"
-// gives "es". "auto", a language without translations, a related language
-// (golang.org/x/text matching would map "gl" to Spanish; this does not) and a
-// malformed value all give DefaultLanguage.
-func ResolveLanguage(tag string) string {
-	base, _, _ := strings.Cut(strings.TrimSpace(tag), "-")
-	base = strings.ToLower(base)
-	if _, ok := localizers[base]; ok {
-		return base
+// ResolveLanguage maps language tags, the most wanted first (a lang query
+// parameter, or the languages in a user's settings), to a language
+// notifications are translated into: the first tag that names one, otherwise
+// DefaultLanguage. It looks at the language part of a tag only, as the SPA
+// does: "es-MX" gives "es". "auto", a language without translations, a related
+// language (golang.org/x/text matching would map "gl" to Spanish; this does
+// not) and a malformed value name none.
+func ResolveLanguage(tags ...string) string {
+	for _, tag := range tags {
+		base, _, _ := strings.Cut(strings.TrimSpace(tag), "-")
+		base = strings.ToLower(base)
+		if _, ok := localizers[base]; ok {
+			return base
+		}
 	}
 	return DefaultLanguage
 }

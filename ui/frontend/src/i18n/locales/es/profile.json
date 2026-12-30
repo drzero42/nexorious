@@ -4,7 +4,7 @@
     "description": "Personaliza cómo funciona Nexorious para ti",
     "language": {
       "label": "Idioma",
-      "help": "El idioma de la interfaz. Predeterminado del navegador usa el idioma de tu navegador.",
+      "help": "El idioma de la interfaz y de tus notificaciones. Predeterminado del navegador usa el idioma del último navegador que usaste.",
       "auto": "Predeterminado del navegador"
     },
     "dealRegion": {

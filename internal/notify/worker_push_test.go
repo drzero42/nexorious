@@ -58,7 +58,8 @@ func TestNotifyWorkerDeliversToPushChannels(t *testing.T) {
 	push := &recorderPushSender{}
 
 	uid := insertWorkerUser(t, "alice", false)
-	setWorkerLanguage(t, uid, "es")
+	setWorkerLanguage(t, uid, "auto")
+	setWorkerBrowserLanguage(t, uid, "es")
 	insertWorkerChannel(t, uid, "phone", "noop://alice", enc)
 	subscribeWorkerPush(t, uid, "https://push.example.com/laptop")
 	subscribeWorkerPush(t, uid, "https://push.example.com/desktop")

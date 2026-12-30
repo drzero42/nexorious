@@ -259,6 +259,59 @@ func TestSettings_Language(t *testing.T) {
 	}
 }
 
+// TestSettings_BrowserLanguage covers the language the SPA reports while the
+// language setting is "auto": it is stored next to the setting, never as it.
+func TestSettings_BrowserLanguage(t *testing.T) {
+	truncateAllTables(t)
+	userID := "u-settings-browser-lang"
+	insertAuthTestUser(t, testDB, userID, "settings-browser-lang", "pass123", true, false)
+
+	e := newTestEcho(t, testDB, testCfg())
+	sessionID := insertAuthTestSession(t, testDB, userID)
+
+	do := func(t *testing.T, method, bodyJSON string, wantCode int) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/settings", bytes.NewBufferString(bodyJSON))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		if rec.Code != wantCode {
+			t.Fatalf("%s %s want %d, got %d: %s", method, bodyJSON, wantCode, rec.Code, rec.Body.String())
+		}
+		return rec
+	}
+	wantSaved := func(t *testing.T, language, browserLanguage string) {
+		t.Helper()
+		var m map[string]any
+		if err := json.Unmarshal(do(t, http.MethodGet, "", http.StatusOK).Body.Bytes(), &m); err != nil {
+			t.Fatalf("unmarshal settings response: %v", err)
+		}
+		if m["language"] != language || m["browser_language"] != browserLanguage {
+			t.Fatalf("language, browser_language = %v, %v; want %q, %q", m["language"], m["browser_language"], language, browserLanguage)
+		}
+	}
+
+	// Empty until a browser reports one, without a settings row and with one.
+	wantSaved(t, "auto", "")
+	do(t, http.MethodPatch, `{"theme":"dark"}`, http.StatusOK)
+	wantSaved(t, "auto", "")
+
+	do(t, http.MethodPatch, `{"browser_language":"es"}`, http.StatusOK)
+	wantSaved(t, "auto", "es")
+
+	// Saving another setting, the language included, leaves it alone.
+	do(t, http.MethodPatch, `{"theme":"light"}`, http.StatusOK)
+	do(t, http.MethodPatch, `{"language":"en"}`, http.StatusOK)
+	wantSaved(t, "en", "es")
+
+	// A browser's language is always a real one, so "auto" is rejected too.
+	for _, bad := range []string{"auto", "", "ES", "english", "es_MX"} {
+		do(t, http.MethodPatch, `{"browser_language":"`+bad+`"}`, http.StatusUnprocessableEntity)
+	}
+	wantSaved(t, "en", "es")
+}
+
 // TestSettings_LanguageDefaultForChangelogRow covers a settings row created by
 // the changelog's last-seen marker rather than by saving a setting.
 func TestSettings_LanguageDefaultForChangelogRow(t *testing.T) {
