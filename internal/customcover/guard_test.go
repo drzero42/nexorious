@@ -30,3 +30,23 @@ func TestQueriesSelectTheCoverThroughColumns(t *testing.T) {
 		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
 	}
 }
+
+// user_games.custom_cover is not trusted: a restore loads it as the Backup has
+// it. A call that opens, serves or removes Path of such a name anywhere but
+// here reaches a file outside the cover directory (GHSA-3cw6-qm3h-8vw2).
+func TestOnlyThisPackageTakesAFileByACoversPath(t *testing.T) {
+	fset := token.NewFileSet()
+	scanned := 0
+	for _, file := range repotest.SourceFiles(t) {
+		if strings.HasSuffix(file.ImportPath, "/internal/customcover") {
+			continue
+		}
+		scanned++
+		for _, pos := range repotest.FileCallsNaming(t, fset, file.Path, nil, "customcover.Path") {
+			t.Errorf("%s takes a file by customcover.Path; use customcover.Open", pos)
+		}
+	}
+	if scanned < 100 {
+		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
+	}
+}

@@ -294,3 +294,31 @@ func TestCustomCover_InEveryRead(t *testing.T) {
 	exec(`UPDATE games SET igdb_parent_game_id = NULL, igdb_game_type = 0, igdb_original_game_id = ? WHERE id = ?`, base, s.gameID)
 	check("versions", "/api/user-games/ug-base/versions")
 }
+
+// A restore loads user_games.custom_cover as the Backup has it, so the name is
+// not always one the server made (GHSA-3cw6-qm3h-8vw2).
+func TestCustomCover_ANameFromARestoreNeverLeavesTheCoverDirectory(t *testing.T) {
+	s := newCoverServer(t, igdbCover)
+	const secret = "not a cover"
+	outside := filepath.Join(s.storage, "secret.txt")
+	if err := os.WriteFile(outside, []byte(secret), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	covers := filepath.Join(s.storage, "custom_covers")
+	if err := os.MkdirAll(filepath.Join(covers, "sub"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(covers, "sub", "inside.txt"), []byte(secret), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"../secret.txt", outside, "sub/../../secret.txt", "sub/inside.txt", "sub", "..", ".", ""} {
+		if _, err := testDB.ExecContext(t.Context(), `UPDATE user_games SET custom_cover = ? WHERE id = 'ug-cover'`, name); err != nil {
+			t.Fatal(err)
+		}
+		rec := s.do(t, s.token, http.MethodGet, "/api/user-games/ug-cover/cover/x", "", nil)
+		if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), secret) {
+			t.Errorf("GET the cover named %q = %d %q, want 404", name, rec.Code, rec.Body)
+		}
+	}
+}

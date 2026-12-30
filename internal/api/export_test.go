@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/config"
 )
 
 // ─── Export tests ────────────────────────────────────────────────────────────
@@ -192,17 +195,28 @@ func TestDownload_BadJobState(t *testing.T) {
 	}
 }
 
+// exportStorage gives cfg a storage directory of its own and returns its
+// exports directory.
+func exportStorage(t *testing.T, cfg *config.Config) string {
+	t.Helper()
+	cfg.StoragePath = t.TempDir()
+	dir := filepath.Join(cfg.StoragePath, "exports")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func TestDownload_Success(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
+	dir := exportStorage(t, cfg)
 	e := newTestEchoPool(t, testDB, cfg)
 
 	userID, token := loginNewUser(t, e, "dl-success", false)
 
-	// Create a temp dir with a real JSON file.
-	dir := t.TempDir()
 	filePath := filepath.Join(dir, "export.json")
-	if err := os.WriteFile(filePath, []byte(`{"games":[]}`), 0o644); err != nil {
+	if err := os.WriteFile(filePath, []byte(`{"games":[]}`), 0o600); err != nil {
 		t.Fatalf("write temp file: %v", err)
 	}
 
@@ -210,12 +224,92 @@ func TestDownload_Success(t *testing.T) {
 	insertCompletedExportJob(t, testDB, "dl-success-job", userID, "export", filePath, &now)
 
 	rec := sessionRequest(t, e, http.MethodGet, "/api/export/dl-success-job/download", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
+	if rec.Code != http.StatusOK || rec.Body.String() != `{"games":[]}` {
+		t.Fatalf("status = %d, want 200 with the file; body: %s", rec.Code, rec.Body)
 	}
 	ct := rec.Header().Get("Content-Type")
 	if !strings.Contains(ct, "json") {
 		t.Fatalf("Content-Type = %q, want it to contain 'json'", ct)
+	}
+}
+
+// A restore loads jobs.file_path as the Backup has it, so the path is not
+// always one the server wrote: a download neither serves nor, once the export
+// has expired, removes a file outside the exports directory
+// (GHSA-46xx-hgx4-hg96).
+func TestDownload_APathOutsideTheExportsDirectoryIsNeitherServedNorRemoved(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	dir := exportStorage(t, cfg)
+	e := newTestEchoPool(t, testDB, cfg)
+	userID, token := loginNewUser(t, e, "dl-outside", false)
+
+	const secret = "not an export"
+	outside := filepath.Join(cfg.StoragePath, "secret.json")
+	nested := filepath.Join(dir, "sub", "secret.json")
+	if err := os.MkdirAll(filepath.Dir(nested), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{outside, nested} {
+		if err := os.WriteFile(p, []byte(secret), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	fresh, expired := time.Now(), time.Now().Add(-25*time.Hour)
+	paths := []string{outside, filepath.Join(dir, "..", "secret.json"), nested, dir}
+	for i, path := range paths {
+		for j, completedAt := range []*time.Time{&fresh, &expired} {
+			id := fmt.Sprintf("dl-outside-%d-%d", i, j)
+			insertCompletedExportJob(t, testDB, id, userID, "export", path, completedAt)
+			rec := sessionRequest(t, e, http.MethodGet, "/api/export/"+id+"/download", token)
+			if rec.Code != http.StatusGone || strings.Contains(rec.Body.String(), secret) {
+				t.Errorf("download of %q = %d %q, want 410", path, rec.Code, rec.Body)
+			}
+		}
+	}
+	for _, p := range []string{outside, nested} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s did not survive the downloads: %v", p, err)
+		}
+	}
+}
+
+// The export worker stores the path as STORAGE_PATH gives it, which is
+// relative by default ("storage/exports/<file>"): such a path is served when it
+// names a file in the exports directory, and refused when it climbs out of it.
+func TestDownload_ARelativeStoragePath(t *testing.T) {
+	truncateAllTables(t)
+	t.Chdir(t.TempDir())
+	cfg := testCfg()
+	cfg.StoragePath = "storage"
+	if err := os.MkdirAll(filepath.Join("storage", "exports"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	e := newTestEchoPool(t, testDB, cfg)
+	userID, token := loginNewUser(t, e, "dl-relative", false)
+
+	if err := os.WriteFile(filepath.Join("storage", "exports", "export.json"), []byte(`{"games":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("secret.json", []byte("not an export"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for id, tc := range map[string]struct {
+		path string
+		want int
+	}{
+		"dl-rel-export":  {"storage/exports/export.json", http.StatusOK},
+		"dl-rel-climb":   {"storage/exports/../../secret.json", http.StatusGone},
+		"dl-rel-outside": {"secret.json", http.StatusGone},
+		"dl-rel-bare":    {"export.json", http.StatusGone},
+	} {
+		insertCompletedExportJob(t, testDB, id, userID, "export", tc.path, &now)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/export/"+id+"/download", token)
+		if rec.Code != tc.want || strings.Contains(rec.Body.String(), "not an export") {
+			t.Errorf("download of %q = %d %q, want %d", tc.path, rec.Code, rec.Body, tc.want)
+		}
 	}
 }
 

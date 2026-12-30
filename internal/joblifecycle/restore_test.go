@@ -12,7 +12,7 @@ import (
 
 // After a restore every active Job is failed with its open items
 // cancelled, with no owner left recorded and no ending effects queued;
-// ended Jobs and their items are left alone.
+// ended Jobs and their items are left alone, but for the file an export names.
 func TestFailAllAfterRestore(t *testing.T) {
 	m, _ := newTestModule(t)
 	ctx := context.Background()
@@ -30,6 +30,9 @@ func TestFailAllAfterRestore(t *testing.T) {
 	}
 	doneID, done := mustCreateWithItems(t, m, insertUser(t), 1)
 	end(t, m, done[0], models.JobItemStatusFailed)
+	if _, err := testDB.NewRaw(`UPDATE jobs SET file_path = '/etc/passwd' WHERE id = ?`, doneID).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	effectsBefore := countRiver(t, EffectsArgs{}.Kind())
 
 	if err := testDB.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
@@ -54,8 +57,12 @@ func TestFailAllAfterRestore(t *testing.T) {
 			t.Errorf("item %d = %s (processed_at %v, owner %v), want %s, ended, no owner", i, it.Status, it.ProcessedAt, it.RiverJobID, want[i])
 		}
 	}
-	if j := loadJob(t, doneID); j.Status != models.JobStatusCompleted {
+	j := loadJob(t, doneID)
+	if j.Status != models.JobStatusCompleted {
 		t.Errorf("ended job changed: %s", j.Status)
+	}
+	if j.FilePath != nil {
+		t.Errorf("file_path after a restore = %q; a Backup holds no export files and its paths are not trusted", *j.FilePath)
 	}
 	if c := countRiver(t, EffectsArgs{}.Kind()); c != effectsBefore {
 		t.Errorf("restore queued ending effects: %d, want %d", c, effectsBefore)

@@ -3,6 +3,7 @@ package scheduler_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -189,13 +190,16 @@ func TestCleanupExports_RemovesExpiredFilesAndClearsPath(t *testing.T) {
 	ctx := context.Background()
 	userID := insertUser(t, ctx, nil)
 
-	// Create a real temp file to verify it gets deleted.
-	tmpFile, err := os.CreateTemp(t.TempDir(), "export-*.json")
-	if err != nil {
-		t.Fatalf("create temp file: %v", err)
+	// A real file in the exports directory, to verify it gets deleted.
+	storage := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(storage, "exports"), 0o750); err != nil {
+		t.Fatal(err)
 	}
-	tmpPath := tmpFile.Name()
-	_ = tmpFile.Close()
+	tmpPath := filepath.Join(storage, "exports", "expired.json")
+	if err := os.WriteFile(tmpPath, nil, 0o600); err != nil {
+		t.Fatalf("create export file: %v", err)
+	}
+	var err error
 
 	// Expired export job (>24h old).
 	_, err = testDB.NewRaw(
@@ -217,7 +221,7 @@ func TestCleanupExports_RemovesExpiredFilesAndClearsPath(t *testing.T) {
 		t.Fatalf("insert fresh export: %v", err)
 	}
 
-	scheduler.CleanupExports(ctx, testDB, "")
+	scheduler.CleanupExports(ctx, testDB, storage)
 
 	// Temp file should have been removed.
 	if _, statErr := os.Stat(tmpPath); !os.IsNotExist(statErr) {
@@ -239,6 +243,42 @@ func TestCleanupExports_RemovesExpiredFilesAndClearsPath(t *testing.T) {
 	}
 	if filePath == nil {
 		t.Error("expected fresh export file_path to remain intact")
+	}
+}
+
+// A restore loads jobs.file_path as the Backup has it, so an expired export
+// may name a file that is not an export: the cleanup clears the path and
+// leaves the file (GHSA-46xx-hgx4-hg96).
+func TestCleanupExports_LeavesAFileOutsideTheExportsDirectory(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := insertUser(t, ctx, nil)
+	storage := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(storage, "exports"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(storage, "keep.txt")
+	if err := os.WriteFile(outside, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i, path := range []string{outside, filepath.Join(storage, "exports", "..", "keep.txt")} {
+		if _, err := testDB.NewRaw(
+			`INSERT INTO jobs (id, user_id, job_type, source, status, priority, file_path, completed_at)
+			 VALUES (?, ?, 'export', 'manual', 'completed', 'low', ?, now() - interval '25 hours')`,
+			fmt.Sprintf("job-outside-%d", i), userID, path,
+		).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	scheduler.CleanupExports(ctx, testDB, storage)
+
+	if _, err := os.Stat(outside); err != nil {
+		t.Errorf("the cleanup removed a file outside the exports directory: %v", err)
+	}
+	var left int
+	if err := testDB.NewRaw(`SELECT count(*) FROM jobs WHERE file_path IS NOT NULL`).Scan(ctx, &left); err != nil || left != 0 {
+		t.Errorf("jobs still naming a file = %d, %v; want 0", left, err)
 	}
 }
 

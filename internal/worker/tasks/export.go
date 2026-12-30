@@ -18,6 +18,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/exportfile"
 	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -196,7 +197,7 @@ func loadUserGamesWithRelations(ctx context.Context, db *bun.DB, userID string) 
 
 // exportsDir returns (and creates) the exports subdirectory under storagePath.
 func exportsDir(storagePath string) (string, error) {
-	dir := filepath.Join(storagePath, "exports")
+	dir := exportfile.Dir(storagePath)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", fmt.Errorf("create exports dir: %w", err)
 	}
