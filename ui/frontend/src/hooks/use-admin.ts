@@ -4,8 +4,8 @@ import type { AdminUser, CreateUserRequest, UpdateUserRequest } from '@/types';
 
 // Query Keys
 //
-// The statistics are computed from the user list, so they sit under users():
-// a change to any user makes all of them stale.
+// The statistics depend on the users (their number, their games), so they sit
+// under users(): a change to any user makes all of them stale.
 export const adminKeys = {
   all: ['admin'] as const,
   users: () => [...adminKeys.all, 'users'] as const,

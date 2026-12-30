@@ -35,7 +35,7 @@ function AdminDashboardSkeleton() {
   );
 }
 
-function AdminDashboardPage() {
+export function AdminDashboardPage() {
   const { t } = useTranslation('admin');
   const { formatDateTime } = useDateFormat();
   const { data: statistics, isLoading, error } = useAdminStatistics();
@@ -103,11 +103,7 @@ function AdminDashboardPage() {
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t('dashboard.totalGames')}</p>
-                    <p className="text-display tabular-nums">
-                      {statistics.totalGames > 0
-                        ? statistics.totalGames
-                        : t('dashboard.notAvailable')}
-                    </p>
+                    <p className="text-display tabular-nums">{statistics.totalGames}</p>
                   </div>
                 </div>
               </CardContent>
