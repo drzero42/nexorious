@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/drzero42/nexorious/internal/customcover"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/exportfile"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -368,9 +370,9 @@ const orphanAge = 24 * time.Hour
 // of a run whose transition was refused after its writer could no longer tell
 // whether it had committed.
 func CleanupExports(ctx context.Context, db *bun.DB, storagePath string) {
-	cleanupExpiredExports(ctx, db)
+	cleanupExpiredExports(ctx, db, storagePath)
 	if storagePath != "" {
-		sweepDir(ctx, filepath.Join(storagePath, "exports"), "export files", func() ([]string, error) {
+		sweepDir(ctx, exportfile.Dir(storagePath), "export files", func() ([]string, error) {
 			var paths []string
 			err := db.NewRaw(
 				`SELECT file_path FROM jobs WHERE job_type = ? AND file_path IS NOT NULL`, models.JobTypeExport,
@@ -396,7 +398,10 @@ func CleanupCustomCovers(ctx context.Context, db *bun.DB, storagePath string) {
 	})
 }
 
-func cleanupExpiredExports(ctx context.Context, db *bun.DB) {
+// cleanupExpiredExports removes the files of exports that completed more than
+// a day ago and clears their file_path. A path that is not in the exports
+// directory is cleared and nothing is removed.
+func cleanupExpiredExports(ctx context.Context, db *bun.DB, storagePath string) {
 	var jobs []struct {
 		ID       string  `bun:"id"`
 		FilePath *string `bun:"file_path"`
@@ -417,7 +422,7 @@ func cleanupExpiredExports(ctx context.Context, db *bun.DB) {
 
 	for _, j := range jobs {
 		if j.FilePath != nil {
-			if err := os.Remove(*j.FilePath); err != nil && !os.IsNotExist(err) {
+			if err := exportfile.Remove(storagePath, *j.FilePath); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				slog.WarnContext(ctx, "cleanup: failed to remove export file", "path", *j.FilePath, logging.KeyErr, err)
 			}
 		}

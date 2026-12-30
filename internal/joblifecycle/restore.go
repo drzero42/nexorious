@@ -17,7 +17,9 @@ import (
 // resumed, because the River queue is emptied with it. Each active Job is
 // failed with failure, its open items are cancelled, and every owner
 // recorded on them is cleared. No ending effects are queued, so a restore
-// sends no notifications.
+// sends no notifications. Every Job's file_path is cleared too: a Backup
+// holds no export files, and the paths in it are not trusted
+// (internal/exportfile).
 //
 // It runs in the caller's transaction (the restore marker's, which also
 // empties the queue) and needs no River client and no registered kinds: it
@@ -45,6 +47,11 @@ func FailAllAfterRestore(ctx context.Context, tx bun.Tx, failure jobfailure.Reas
 		models.JobStatusFailed, scrub(failure.Message), rc.code, rc.params, now, bun.List(models.ActiveJobStatuses()),
 	).Exec(ctx); err != nil {
 		return fmt.Errorf("fail active jobs: %w", err)
+	}
+	// A Backup holds no export files, and a path it names is not one this
+	// server wrote.
+	if _, err := tx.NewRaw(`UPDATE jobs SET file_path = NULL WHERE file_path IS NOT NULL`).Exec(ctx); err != nil {
+		return fmt.Errorf("clear export file paths: %w", err)
 	}
 	return nil
 }

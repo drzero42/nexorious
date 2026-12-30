@@ -596,7 +596,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		}
 
 		// Export routes (all auth-protected)
-		exh := NewExportHandler(db, lifecycle)
+		exh := NewExportHandler(db, lifecycle, cfg.StoragePath)
 		exportGroup := e.Group("/api/export", auth.AuthMiddleware(db))
 		exportGroup.POST("/json", exh.HandleExportJSON)
 		exportGroup.POST("/csv", exh.HandleExportCSV)
