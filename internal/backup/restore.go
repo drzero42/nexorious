@@ -145,14 +145,21 @@ func (s *Service) RestoreBackup(backupID string, opts RestoreOpts) (RestoreResul
 	if err != nil {
 		return RestoreResult{}, err
 	}
-	return s.restore(archivePath, backupID, false, opts)
+	return s.restore(archivePath, backupID, nil, opts)
 }
 
-// RestoreFromUpload restores an uploaded archive. The archive is moved into the
-// backup directory, under a new id, only once the restore has passed the point
-// where it can still be refused; a refused upload is left where it was.
-func (s *Service) RestoreFromUpload(uploadedPath string, opts RestoreOpts) (RestoreResult, error) {
-	return s.restore(uploadedPath, "", true, opts)
+// RestoreFromUpload receives an uploaded archive and restores it, under one
+// hold of the service lock: receive, which stores the upload and returns its
+// path, is called only once the lock is taken. While another operation holds
+// the lock it is not called and the error is ErrOperationInProgress, so an
+// upload that cannot be restored is never received. An error from receive is
+// returned as it is.
+//
+// The archive is moved into the backup directory, under a new id, only once
+// the restore has passed the point where it can still be refused; a refused
+// upload is left where receive put it.
+func (s *Service) RestoreFromUpload(receive func() (archivePath string, err error), opts RestoreOpts) (RestoreResult, error) {
+	return s.restore("", "", receive, opts)
 }
 
 // RestoreFromArchive restores an archive that already lives at its final
@@ -161,12 +168,14 @@ func (s *Service) RestoreFromUpload(uploadedPath string, opts RestoreOpts) (Rest
 // the file name without .tar.gz.
 func (s *Service) RestoreFromArchive(archivePath string, opts RestoreOpts) (RestoreResult, error) {
 	id := strings.TrimSuffix(filepath.Base(archivePath), ".tar.gz")
-	return s.restore(archivePath, id, false, opts)
+	return s.restore(archivePath, id, nil, opts)
 }
 
-// restore runs a restore. archivePath is read; backupID names it in the marker;
-// upload moves it into the backup directory under a new id.
-func (s *Service) restore(archivePath, backupID string, upload bool, opts RestoreOpts) (res RestoreResult, err error) {
+// restore runs a restore. archivePath is read; backupID names it in the marker.
+// A non-nil receive makes it the restore of an upload: receive is called under
+// the lock for the archive's path, and the archive is moved into the backup
+// directory under a new id.
+func (s *Service) restore(archivePath, backupID string, receive func() (string, error), opts RestoreOpts) (res RestoreResult, err error) {
 	if !s.mu.TryLock() {
 		return res, ErrOperationInProgress
 	}
@@ -180,6 +189,13 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 		}
 	}()
 	ctx := context.Background()
+
+	upload := receive != nil
+	if upload {
+		if archivePath, err = receive(); err != nil {
+			return res, err
+		}
+	}
 
 	// 1. Validate the archive and extract it, verifying its checksums.
 	if _, err := os.Stat(archivePath); errors.Is(err, fs.ErrNotExist) {

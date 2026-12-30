@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -271,57 +272,94 @@ func (h *BackupHandler) HandleRestore(c *echo.Context) error {
 	return writeRestoreResponse(c, res, err, restoreStored)
 }
 
-// saveRestoreUpload writes the multipart "file" of a restore upload to a temp
-// file named after pattern and returns its path; the caller removes it. It
-// refuses an upload above maxRestoreUpload. When ok is false the handler
-// returns err as is: it is the error answer, or nil once a 500 has been written.
-func saveRestoreUpload(c *echo.Context, pattern string) (tmpPath string, ok bool, err error) {
-	file, err := c.FormFile("file")
+// receiveRestoreUpload stores the "file" part of a restore upload in a temp
+// file and returns its path. It reads the body as it
+// arrives, so the archive is written to temporary storage once, and refuses a
+// file above maxRestoreUpload. The path is returned with an error too, when a
+// file was created: the caller removes it either way.
+func receiveRestoreUpload(c *echo.Context) (tmpPath string, err error) {
+	ctx := c.Request().Context()
+	parts, err := c.Request().MultipartReader()
 	if err != nil {
-		return "", false, apierror.New(apierror.RestoreFileRequired).InErrorField()
+		return "", apierror.New(apierror.RestoreFileRequired).InErrorField()
 	}
-	if file.Size > maxRestoreUpload {
-		return "", false, errRestoreTooLarge()
+	var part *multipart.Part
+	for {
+		// Also the end of a form without a file.
+		if part, err = parts.NextPart(); err != nil {
+			return "", apierror.New(apierror.RestoreFileRequired).InErrorField()
+		}
+		if part.FormName() == "file" && part.FileName() != "" {
+			break
+		}
 	}
 
-	src, err := file.Open()
+	tmp, err := os.CreateTemp("", "nexorious-restore-upload-*.tar.gz")
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "backup: open upload failed", logging.KeyErr, err)
-		return "", false, c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to open uploaded file"})
-	}
-	defer func() { _ = src.Close() }()
-
-	tmp, err := os.CreateTemp("", pattern)
-	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "backup: create temp file failed", logging.KeyErr, err)
-		return "", false, c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create temp file"})
+		slog.ErrorContext(ctx, "backup: create temp file failed", logging.KeyErr, err)
+		return "", echo.NewHTTPError(http.StatusInternalServerError, "failed to create temp file")
 	}
 	tmpPath = tmp.Name()
 
-	n, err := tmp.ReadFrom(io.LimitReader(src, maxRestoreUpload+1))
-	_ = tmp.Close()
-	if err != nil {
-		_ = os.Remove(tmpPath)
-		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
-		return "", false, c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
+	src := &readErrRecorder{Reader: io.LimitReader(part, maxRestoreUpload+1)}
+	n, err := tmp.ReadFrom(src)
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
 	}
-	if n > maxRestoreUpload {
-		_ = os.Remove(tmpPath)
-		return "", false, errRestoreTooLarge()
+	switch {
+	// The upload ended early. The body limit middleware answers one cut off
+	// at the route's limit or by the read deadline.
+	case src.err != nil:
+		return tmpPath, apierror.New(apierror.RestoreFileRequired).InErrorField()
+	case err != nil:
+		slog.ErrorContext(ctx, "backup: save upload failed", logging.KeyErr, err)
+		return tmpPath, echo.NewHTTPError(http.StatusInternalServerError, "failed to save uploaded file")
+	case n > maxRestoreUpload:
+		return tmpPath, errRestoreTooLarge()
 	}
-	return tmpPath, true, nil
+	return tmpPath, nil
+}
+
+// readErrRecorder records the error its reader failed with, so a copy can
+// tell a failed read from a failed write.
+type readErrRecorder struct {
+	io.Reader
+	err error
+}
+
+func (r *readErrRecorder) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if err != nil && err != io.EOF {
+		r.err = err
+	}
+	return n, err
+}
+
+// receiveAndRestore receives a restore upload and restores it. The service takes
+// its lock before any of the body is read and holds it until the restore
+// ends, so an upload that arrives during another backup operation is refused
+// unread and writes nothing to temporary storage.
+func (h *BackupHandler) receiveAndRestore(c *echo.Context, source restoreSource) error {
+	var tmpPath string
+	var receiveErr error
+	defer func() {
+		if tmpPath != "" {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	res, err := h.svc.RestoreFromUpload(func() (string, error) {
+		tmpPath, receiveErr = receiveRestoreUpload(c)
+		return tmpPath, receiveErr
+	}, backup.RestoreOpts{SetupZone: source.setupZone()})
+	if receiveErr != nil {
+		return receiveErr
+	}
+	return writeRestoreResponse(c, res, err, source)
 }
 
 // HandleRestoreUpload restores from an uploaded file (POST /api/admin/backups/restore/upload).
 func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
-	tmpPath, ok, err := saveRestoreUpload(c, "nexorious-restore-*.tar.gz")
-	if !ok {
-		return err
-	}
-	defer func() { _ = os.Remove(tmpPath) }()
-
-	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{})
-	return writeRestoreResponse(c, res, err, restoreUpload)
+	return h.receiveAndRestore(c, restoreUpload)
 }
 
 // requireNoUsers enforces the setup-mode gate: the setup-zone restore handlers
@@ -348,14 +386,7 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	if ok, err := h.requireNoUsers(c); !ok {
 		return err
 	}
-	tmpPath, ok, err := saveRestoreUpload(c, "nexorious-setup-restore-*.tar.gz")
-	if !ok {
-		return err
-	}
-	defer func() { _ = os.Remove(tmpPath) }()
-
-	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{SetupZone: true})
-	return writeRestoreResponse(c, res, err, restoreSetupUpload)
+	return h.receiveAndRestore(c, restoreSetupUpload)
 }
 
 // HandleSetupListBackups lists candidate backup archives in the configured
