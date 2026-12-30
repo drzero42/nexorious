@@ -1,15 +1,20 @@
 package api_test
 
 import (
+	"bytes"
+	"context"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/backup"
+	nexdb "github.com/drzero42/nexorious/internal/db"
 )
 
 // restoreUploadRoutes are the two routes that take a restore upload. The
@@ -206,5 +211,102 @@ func TestSetupRestoreUpload_UserCheckComesBeforeLock(t *testing.T) {
 	assertCode(t, rec, "setup_restore_not_pending")
 	if n := counted.count(); n != 0 {
 		t.Errorf("the server read %d bytes of a refused upload, want none", n)
+	}
+}
+
+// Of two restore uploads sent at the same time, the one that came first is
+// restored and the other is refused (#2251).
+func TestRestoreUpload_FirstOfTwoIsRestored(t *testing.T) {
+	truncateAllTables(t)
+	dropMarker := func() {
+		if _, err := testDB.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS nexorious_restore CASCADE"); err != nil {
+			t.Fatalf("drop marker schema: %v", err)
+		}
+	}
+	dropMarker()
+	t.Cleanup(dropMarker)
+
+	backupDir, storageDir := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(storageDir, "cover_art"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	svc := backup.NewService(testDB, testConnStr, backupDir, storageDir, "0.1.0")
+	svc.SetMigrationWindow("99999999999999", "")
+	restarted := false
+	svc.SetRestoreHooks(backup.RestoreHooks{
+		DropIdleConns: func() { nexdb.DropIdleConns(testDB) },
+		Restart:       func() { restarted = true },
+	})
+	e := newTestEchoBackup(t, testDB, svc)
+
+	// The backup holds the admin alone; a second user is added after it.
+	_, token := loginNewUser(t, e, "in-backup", true)
+	id, err := svc.CreateBackup(context.Background(), backup.TypeManual)
+	if err != nil {
+		t.Fatalf("CreateBackup: %v", err)
+	}
+	archive, err := os.ReadFile(filepath.Join(backupDir, id+".tar.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	loginNewUser(t, e, "added-later", false)
+
+	var form bytes.Buffer
+	mw := multipart.NewWriter(&form)
+	fw, err := mw.CreateFormFile("file", "backup.tar.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write(archive); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// The first upload stops halfway until the second has been answered.
+	pr, pw := io.Pipe()
+	first := httptest.NewRequest(http.MethodPost, "/api/admin/backups/restore/upload", pr)
+	first.Header.Set("Content-Type", mw.FormDataContentType())
+	first.ContentLength = -1
+	first.AddCookie(&http.Cookie{Name: "session_id", Value: token})
+	firstRec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.ServeHTTP(firstRec, first)
+	}()
+	if _, err := io.CopyN(pw, &form, int64(form.Len()/2)); err != nil {
+		t.Fatal(err)
+	}
+
+	second, counted := newRestoreUpload(t, "/api/admin/backups/restore/upload", mib, token)
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, second)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("second upload: status = %d, want 409: %s", rec.Code, rec.Body)
+	}
+	assertCode(t, rec, "backup_busy")
+	if n := counted.count(); n != 0 {
+		t.Errorf("the server read %d bytes of the second upload, want none", n)
+	}
+
+	if _, err := io.Copy(pw, &form); err != nil {
+		t.Fatal(err)
+	}
+	_ = pw.Close()
+	<-done
+	if firstRec.Code != http.StatusOK {
+		t.Fatalf("first upload: status = %d, want 200: %s", firstRec.Code, firstRec.Body)
+	}
+	var names []string
+	if err := testDB.NewSelect().Table("users").Column("username").Scan(context.Background(), &names); err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 1 || names[0] != "in-backup" {
+		t.Errorf("users after the restore = %v, want [in-backup]", names)
+	}
+	if !restarted {
+		t.Error("the restore did not ask for a restart")
 	}
 }
