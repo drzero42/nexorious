@@ -344,7 +344,7 @@ func TestRestoreFromUpload_WithPreRestoreBackup(t *testing.T) {
 	insertUser(t, "live-row")
 
 	rsvc, _ := newRestoreService(t, backupDir, storageDir)
-	res, err := rsvc.RestoreFromUpload(uploadPath, backup.RestoreOpts{})
+	res, err := rsvc.RestoreFromUpload(received(uploadPath), backup.RestoreOpts{})
 	if err != nil {
 		t.Fatalf("RestoreFromUpload: %v", err)
 	}
@@ -410,7 +410,7 @@ func TestRestoreFromUpload_InvalidArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := svc.RestoreFromUpload(uploadedPath, backup.RestoreOpts{}); !errors.Is(err, backup.ErrDamagedArchive) {
+	if _, err := svc.RestoreFromUpload(received(uploadedPath), backup.RestoreOpts{}); !errors.Is(err, backup.ErrDamagedArchive) {
 		t.Fatalf("err = %v, want ErrDamagedArchive", err)
 	}
 }
@@ -424,7 +424,7 @@ func TestRestore_UnreadableArchiveIsNotDamaged(t *testing.T) {
 	if err := os.Mkdir(dir, 0o750); err != nil { // a directory: opens, but reading fails
 		t.Fatal(err)
 	}
-	_, err := svc.RestoreFromUpload(dir, backup.RestoreOpts{})
+	_, err := svc.RestoreFromUpload(received(dir), backup.RestoreOpts{})
 	if err == nil || errors.Is(err, backup.ErrDamagedArchive) {
 		t.Fatalf("err = %v, want a non-damage error", err)
 	}
@@ -1147,5 +1147,33 @@ func TestCreateBackup_SkipsSymlinksInCoverArt(t *testing.T) {
 	want := []string{filepath.Join("sub", "real.jpg")}
 	if !slices.Equal(got, want) {
 		t.Errorf("backed-up cover art = %v, want %v", got, want)
+	}
+}
+
+// RestoreFromUpload holds the lock while the upload is received: a second
+// upload meanwhile is refused without being received, and an upload that
+// fails to arrive frees the lock again with its own error (#2251).
+func TestRestoreFromUpload_ReceivesUnderLock(t *testing.T) {
+	svc := backup.NewService(nil, "", t.TempDir(), t.TempDir(), "0.1.0")
+	errCutOff := errors.New("upload cut off")
+
+	_, err := svc.RestoreFromUpload(func() (string, error) {
+		_, err := svc.RestoreFromUpload(func() (string, error) {
+			t.Error("a second upload was received while the first held the lock")
+			return "", nil
+		}, backup.RestoreOpts{})
+		if !errors.Is(err, backup.ErrOperationInProgress) {
+			t.Errorf("second upload: err = %v, want ErrOperationInProgress", err)
+		}
+		if err := svc.Exclusive(func() error { return nil }); !errors.Is(err, backup.ErrOperationInProgress) {
+			t.Errorf("Exclusive while an upload is received: err = %v, want ErrOperationInProgress", err)
+		}
+		return "", errCutOff
+	}, backup.RestoreOpts{})
+	if err != errCutOff {
+		t.Errorf("err = %v, want the receive error as it is", err)
+	}
+	if err := svc.Exclusive(func() error { return nil }); err != nil {
+		t.Errorf("lock after a failed upload: %v, want released", err)
 	}
 }

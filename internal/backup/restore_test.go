@@ -227,6 +227,11 @@ func writeDamagedArchive(t *testing.T, dir string) string {
 	})
 }
 
+// received is the receive step of an upload already stored at path.
+func received(path string) func() (string, error) {
+	return func() (string, error) { return path, nil }
+}
+
 // Refusals before the marker change nothing, stop nothing, restart nothing and
 // release the lock.
 func TestRestore_RefusedBeforeMarker(t *testing.T) {
@@ -251,7 +256,7 @@ func TestRestore_RefusedBeforeMarker(t *testing.T) {
 		backupDir := t.TempDir()
 		svc, rec := newRestoreService(t, backupDir, t.TempDir())
 		upload := writeDamagedArchive(t, t.TempDir())
-		res, err := svc.RestoreFromUpload(upload, backup.RestoreOpts{})
+		res, err := svc.RestoreFromUpload(received(upload), backup.RestoreOpts{})
 		assertRefused(t, svc, rec, res, err)
 		if !errors.Is(err, backup.ErrDamagedArchive) || !strings.Contains(err.Error(), "checksum") {
 			t.Errorf("error = %v, want ErrDamagedArchive for a checksum failure", err)

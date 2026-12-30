@@ -218,8 +218,8 @@ func TestBodyLimit_RemovesUploadTempFiles(t *testing.T) {
 		e := newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
 		tmp := useTempDir(t)
 
-		// Larger than the 32 MB a form keeps in memory, so it is spooled to
-		// disk; the handler reads it and refuses it as a damaged archive.
+		// The handler writes it to a temporary file of its own and refuses
+		// it as a damaged archive.
 		body, contentType, length := streamedUpload(t, 40*mib)
 		req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/restore", body)
 		req.Header.Set("Content-Type", contentType)
