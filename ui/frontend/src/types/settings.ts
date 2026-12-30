@@ -24,6 +24,11 @@ export interface Settings {
   theme: ThemePref;
   /** "auto" or a language code; resolve it with `resolveSavedLanguage`. */
   language: string;
+  /**
+   * The language a browser last reported while `language` resolved to "auto",
+   * empty until one has. Notifications then use it; `LanguageSync` reports it.
+   */
+  browserLanguage: string;
   /** As saved; `dashboardSections` gives the sections to show. */
   dashboardSections: DashboardSectionState[];
   /** Whether the keyboard shortcuts work, the Command menu's aside. */

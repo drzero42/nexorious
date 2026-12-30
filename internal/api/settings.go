@@ -35,8 +35,9 @@ var validThemes = map[string]bool{"system": true, "light": true, "dark": true}
 // two-letter uppercase region ("es", "es-MX"). The server checks the shape
 // only, so a language without translations can be saved. Adding a language
 // means adding it to the SPA's catalogs and to internal/notify/locales, which
-// renders notifications in the saved language; a test fails when the two sets
-// of languages differ.
+// renders notifications in the recipient's language; a test fails when the two
+// sets of languages differ. browser_language takes the same shape, but not
+// "auto".
 var validLanguage = regexp.MustCompile(`^(auto|[a-z]{2,3}(-[A-Z]{2})?)$`)
 
 // validDashboardSections is the closed set accepted in dashboard_sections by
@@ -68,6 +69,10 @@ type settingsResponse struct {
 	DateFormat string `json:"date_format"`
 	Theme      string `json:"theme"`
 	Language   string `json:"language"`
+	// The language the SPA last showed while Language followed the browser
+	// ("auto" or a language without translations); empty until it has reported
+	// one. Notifications then use it.
+	BrowserLanguage string `json:"browser_language"`
 	// The dashboard's sections in the user's order; empty is the default. A
 	// section it lacks, such as one added later, is shown.
 	DashboardSections []models.DashboardSection `json:"dashboard_sections"`
@@ -94,7 +99,7 @@ func defaultUserSettings(userID string, now time.Time) models.UserSettings {
 
 // toSettingsResponse maps a settings row to its API shape.
 func toSettingsResponse(s models.UserSettings) settingsResponse {
-	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language, DashboardSections: s.DashboardSections, KeyboardShortcuts: s.KeyboardShortcuts}
+	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language, BrowserLanguage: s.BrowserLanguage, DashboardSections: s.DashboardSections, KeyboardShortcuts: s.KeyboardShortcuts}
 }
 
 // HandleGet handles GET /api/settings, returning defaults when no row exists.
@@ -119,6 +124,8 @@ type updateSettingsRequest struct {
 	DateFormat *string `json:"date_format"`
 	Theme      *string `json:"theme"`
 	Language   *string `json:"language"`
+	// Reported by the SPA, never chosen by the user.
+	BrowserLanguage *string `json:"browser_language"`
 	// Replaces the stored list.
 	DashboardSections *[]models.DashboardSection `json:"dashboard_sections"`
 	KeyboardShortcuts *bool                      `json:"keyboard_shortcuts"`
@@ -179,6 +186,14 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		s.Language = *req.Language
 	}
 
+	if req.BrowserLanguage != nil {
+		// What a browser shows is a real language, never "auto".
+		if *req.BrowserLanguage == "auto" || !validLanguage.MatchString(*req.BrowserLanguage) {
+			return echo.NewHTTPError(http.StatusUnprocessableEntity, "invalid browser_language")
+		}
+		s.BrowserLanguage = *req.BrowserLanguage
+	}
+
 	if req.DashboardSections != nil {
 		seen := map[string]bool{}
 		for _, d := range *req.DashboardSections {
@@ -203,6 +218,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 			Set("date_format = EXCLUDED.date_format").
 			Set("theme = EXCLUDED.theme").
 			Set("language = EXCLUDED.language").
+			Set("browser_language = EXCLUDED.browser_language").
 			Set("dashboard_sections = EXCLUDED.dashboard_sections").
 			Set("keyboard_shortcuts = EXCLUDED.keyboard_shortcuts").
 			Set("updated_at = EXCLUDED.updated_at").

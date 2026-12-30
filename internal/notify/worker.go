@@ -146,14 +146,15 @@ func (w *NotifyWorker) resolveRecipients(ctx context.Context, ev *models.Event) 
 	return ids, nil
 }
 
-// recipientLanguage returns the language saved on the recipient's account,
-// resolved with ResolveLanguage. A recipient with no settings row gets
-// DefaultLanguage; so does one whose language cannot be read, after the error
-// is logged, so the notification is still sent.
+// recipientLanguage returns the language saved on the recipient's account or,
+// when that is "auto" or has no translations, the one their browser last
+// reported, resolved with ResolveLanguage. A recipient with no settings row
+// gets DefaultLanguage; so does one whose language cannot be read, after the
+// error is logged, so the notification is still sent.
 func (w *NotifyWorker) recipientLanguage(ctx context.Context, userID string) string {
-	var saved string
+	var saved, browser string
 	err := w.DB.NewSelect().Model((*models.UserSettings)(nil)).
-		Column("language").Where("user_id = ?", userID).Scan(ctx, &saved)
+		Column("language", "browser_language").Where("user_id = ?", userID).Scan(ctx, &saved, &browser)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DefaultLanguage
 	}
@@ -161,7 +162,7 @@ func (w *NotifyWorker) recipientLanguage(ctx context.Context, userID string) str
 		slog.WarnContext(ctx, "notify: load recipient language failed; sending in English", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return DefaultLanguage
 	}
-	return ResolveLanguage(saved)
+	return ResolveLanguage(saved, browser)
 }
 
 func (w *NotifyWorker) loadChannels(ctx context.Context, userID string) ([]models.NotificationChannel, error) {

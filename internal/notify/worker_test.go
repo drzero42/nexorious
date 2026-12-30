@@ -169,9 +169,18 @@ func setWorkerLanguage(t *testing.T, userID, lang string) {
 	}
 }
 
+func setWorkerBrowserLanguage(t *testing.T, userID, lang string) {
+	t.Helper()
+	if _, err := testDB.NewRaw(
+		`UPDATE user_settings SET browser_language = ? WHERE user_id = ?`, lang, userID,
+	).Exec(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // An admin event is rendered once per recipient, in each one's saved
-// language; "auto", a language without translations and a missing settings
-// row all give English.
+// language. "auto" and a language without translations give the language the
+// recipient's browser last reported, and English when it has reported none.
 func TestNotifyWorkerRendersInEachRecipientsLanguage(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
@@ -180,16 +189,21 @@ func TestNotifyWorkerRendersInEachRecipientsLanguage(t *testing.T) {
 
 	want := map[string]string{}
 	for _, tc := range []struct {
-		name, lang, title string
+		name, lang, browser, title string
 	}{
-		{"es", "es-MX", "Copia de seguridad fallida"},
-		{"auto", "auto", "Backup failed"},
-		{"gl", "gl", "Backup failed"},
-		{"nosettings", "", "Backup failed"},
+		{"es", "es-MX", "", "Copia de seguridad fallida"},
+		{"auto", "auto", "", "Backup failed"},
+		{"gl", "gl", "", "Backup failed"},
+		{"nosettings", "", "", "Backup failed"},
+		{"auto-browser-es", "auto", "es", "Copia de seguridad fallida"},
+		{"gl-browser-es", "gl", "es", "Copia de seguridad fallida"},
+		{"en-browser-es", "en", "es", "Backup failed"},
+		{"es-browser-en", "es", "en", "Copia de seguridad fallida"},
 	} {
 		id := insertWorkerUser(t, "admin-"+tc.name, true)
 		if tc.lang != "" {
 			setWorkerLanguage(t, id, tc.lang)
+			setWorkerBrowserLanguage(t, id, tc.browser)
 		}
 		url := "noop://" + tc.name
 		insertWorkerChannel(t, id, "c", url, enc)
