@@ -12,7 +12,7 @@ require (
 	github.com/drzero42/go-epicgames v0.3.1
 	github.com/google/uuid v1.6.0
 	github.com/itchio/go-itchio v0.0.0-20261209203923-e8e075062c41
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/joho/godotenv v1.5.1
 	github.com/labstack/echo/v5 v5.5.0
 	github.com/microcosm-cc/bluemonday v1.0.27
