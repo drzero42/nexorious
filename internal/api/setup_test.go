@@ -425,4 +425,16 @@ func TestMigration_PlatformStorefrontSeedData(t *testing.T) {
 	if strings.Join(rockstar, ",") != "pc-windows" {
 		t.Errorf("rockstar-store associations = %v, want [pc-windows]", rockstar)
 	}
+
+	// The old slugs carry the current brand names (#2268).
+	for slug, want := range map[string]string{"uplay": "Ubisoft Connect", "origin-ea-app": "EA app"} {
+		var name string
+		if err := testDB.NewSelect().Table("storefronts").Column("display_name").
+			Where("name = ?", slug).Scan(context.Background(), &name); err != nil {
+			t.Fatalf("query %s display name: %v", slug, err)
+		}
+		if name != want {
+			t.Errorf("%s display name = %q, want %q", slug, name, want)
+		}
+	}
 }

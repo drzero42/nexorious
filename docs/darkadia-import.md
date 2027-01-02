@@ -256,10 +256,10 @@ The source string is taken from `Copy source`, except when that is the literal `
    | `Humble Bundle` | `humble-bundle` |
    | `Steam` | `steam` |
    | `Nintendo eShop` | `nintendo-eshop` |
-   | `Origin` | `origin-ea-app` |
+   | `Origin` / `EA app` | `origin-ea-app` |
    | `GamersGate` | `gamersgate` |
    | `Google Play` | `google-play-store` |
-   | `Uplay` / `Ubisoft Club` | `uplay` |
+   | `Uplay` / `Ubisoft Club` / `Ubisoft Connect` | `uplay` |
    | `Battle.net` / `Battlenet` / `Blizzard Battle.net` / `Blizzard` | `battle-net` |
    | `Rockstar` / `Rockstar Store` / `Rockstar Games` / `Rockstar Games Launcher` | `rockstar-store` |
 
