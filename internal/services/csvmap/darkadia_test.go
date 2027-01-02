@@ -315,6 +315,30 @@ func TestDarkadia_RockstarSpellings(t *testing.T) {
 	}
 }
 
+func TestDarkadia_UbisoftAndEASpellings(t *testing.T) {
+	for src, want := range map[string]string{
+		"Ubisoft Connect": "uplay",
+		"UBISOFT connect": "uplay",
+		"Uplay":           "uplay",
+		"Ubisoft Club":    "uplay",
+		"EA app":          "origin-ea-app",
+		"EA App":          "origin-ea-app",
+		"Origin":          "origin-ea-app",
+	} {
+		row := dkRow(dkHeader, "G", map[string]string{
+			"Owned": "1", "Platforms": "PC", "Copy platform": "PC", "Copy media": "Digital",
+			"Copy source": "Other", "Copy source other": src,
+		})
+		g := parseDK(t, dkCSV(dkHeader, row))[0]
+		if g.Platforms[0].Storefront == nil || *g.Platforms[0].Storefront != want {
+			t.Errorf("%q: storefront = %v, want %s", src, g.Platforms[0].Storefront, want)
+		}
+		if g.PersonalNotes != nil {
+			t.Errorf("%q: unexpected provenance note %q", src, *g.PersonalNotes)
+		}
+	}
+}
+
 func TestDarkadia_UnmappedPlatformGoesToNotes(t *testing.T) {
 	row := dkRow(dkHeader, "Weird", map[string]string{"Owned": "1", "Platforms": "Sega Saturn"})
 	g := parseDK(t, dkCSV(dkHeader, row))[0]

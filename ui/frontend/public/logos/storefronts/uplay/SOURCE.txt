@@ -1,17 +1,15 @@
-UPlay Storefront Logo
+Ubisoft Connect Logo
 ====================
 
-Source: SVG Repo
-URL: https://www.svgrepo.com/svg/443519/brand-uplay
-License: MIT License
-Downloaded: 2025-08-03
+Source: Simple Icons
+URL: https://simpleicons.org/?q=ubisoft
+File: https://github.com/simple-icons/simple-icons/blob/16.42.0/icons/ubisoft.svg
+Version: simple-icons 16.42.0
+License: CC0-1.0 (public domain dedication, no attribution required)
+Downloaded: 2027-01-02
 
-Description: Free UPlay Brand SVG Vector Icon
-
-License Details:
-MIT License - Free to use for personal and commercial projects with no attribution required.
-
-Files:
-- uplay.svg: Original UPlay logo
-- uplay-icon-light.svg: Light variant (black) for light backgrounds
-- uplay-icon-dark.svg: Dark variant (white) for dark backgrounds
+Description: Official Ubisoft brand mark from the Simple Icons set
+(single-path monochrome). The upstream icon carries no fill, so the two
+variants here set it explicitly:
+- uplay-icon-light.svg: black mark (#000000) for light backgrounds
+- uplay-icon-dark.svg:  white mark (#ffffff) for dark backgrounds

@@ -1,17 +1,15 @@
-EA App (Origin) Storefront Logo
-===============================
+EA app Logo
+===========
 
-Source: SVG Repo
-URL: https://www.svgrepo.com/svg/394324/origin
-License: MIT License
-Downloaded: 2025-08-03
+Source: Simple Icons
+URL: https://simpleicons.org/?q=ea
+File: https://github.com/simple-icons/simple-icons/blob/16.42.0/icons/ea.svg
+Version: simple-icons 16.42.0
+License: CC0-1.0 (public domain dedication, no attribution required)
+Downloaded: 2027-01-02
 
-Description: Free Origin SVG Vector Icon
-
-License Details:
-MIT License - Free to use for personal and commercial projects with no attribution required.
-
-Files:
-- ea-app.svg: Original EA App (Origin) logo
-- origin-ea-app-icon-light.svg: Light variant (black) for light backgrounds
-- origin-ea-app-icon-dark.svg: Dark variant (white) for dark backgrounds
+Description: Official EA brand mark from the Simple Icons set
+(single-path monochrome). The upstream icon carries no fill, so the two
+variants here set it explicitly:
+- origin-ea-app-icon-light.svg: black mark (#000000) for light backgrounds
+- origin-ea-app-icon-dark.svg:  white mark (#ffffff) for dark backgrounds
