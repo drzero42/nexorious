@@ -82,9 +82,6 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 	if req.URL == "" {
 		return apierror.New(apierror.URLRequired)
 	}
-	if err := notify.CheckService(req.URL); err != nil {
-		return err
-	}
 	ciphertext, err := h.encrypter.Encrypt([]byte(req.URL))
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "notifications: encrypt channel url failed", logging.KeyErr, err)
@@ -129,9 +126,6 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 		url := strings.TrimSpace(*req.URL)
 		if url == "" {
 			return apierror.New(apierror.URLEmpty)
-		}
-		if err := notify.CheckService(url); err != nil {
-			return err
 		}
 		ct, err := h.encrypter.Encrypt([]byte(url))
 		if err != nil {
@@ -207,8 +201,8 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 }
 
 // testSendError is the answer to a failed test send: the send's own coded
-// error when it has one (a refused destination, an unsupported service), the
-// send's scrubbed reason otherwise.
+// error when it has one (a refused destination), the send's scrubbed reason
+// otherwise.
 func testSendError(err error) error {
 	if apiErr, ok := errors.AsType[*apierror.Error](err); ok {
 		return apiErr
@@ -232,9 +226,6 @@ func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 	req.URL = strings.TrimSpace(req.URL)
 	if req.URL == "" {
 		return apierror.New(apierror.URLRequired)
-	}
-	if err := notify.CheckService(req.URL); err != nil {
-		return err
 	}
 	title, body := notify.TestNotification(c.QueryParam("lang"))
 	if err := h.sender.Send(c.Request().Context(), req.URL, title, body); err != nil {

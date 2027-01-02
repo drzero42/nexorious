@@ -157,15 +157,16 @@ const (
 // The client is ours rather than shoutrrr's default so that the limits are the
 // same for every service. A service uses it unchanged, which means a channel
 // URL's skiptlsverify option has no effect on an HTTP service: its
-// certificates are always verified. SMTP and XMPP build their own TLS
+// certificates are always verified. SMTP, XMPP and MQTT build their own TLS
 // configuration on the dialled connection and still honour the option.
 //
 // The dial function serves the services that speak their own protocol over
-// TCP (SMTP, XMPP). Its TCP connections end after maxResponseBytes read and
-// when timeout has passed. XMPP also sends its DNS lookups through it. A UDP
-// connection is returned as dialled, because Go's resolver frames DNS for UDP
-// only on a [net.PacketConn]; the policy still applies to it, so a resolver on
-// a blocked address is refused and XMPP dials the URL's host.
+// TCP (SMTP, XMPP, and MQTT, over WebSocket too). Its TCP connections end after
+// maxResponseBytes read and when timeout has passed. XMPP also sends its DNS
+// lookups through it. A UDP connection is returned as dialled, because Go's
+// resolver frames DNS for UDP only on a [net.PacketConn]; the policy still
+// applies to it, so a resolver on a blocked address is refused and XMPP dials
+// the URL's host.
 //
 // With an outbound proxy configured (HTTPS_PROXY), HTTP sends connect to the
 // proxy, so the policy applies to the proxy's address and the proxy decides
