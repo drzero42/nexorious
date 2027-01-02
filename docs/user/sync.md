@@ -16,7 +16,7 @@ Open a storefront to connect it. For every store except Steam (where it gets onl
 - **Steam** — your Steam profile address (or SteamID64) and a Steam Web API key. The page links to where you get each. To bring in your DLC too, add a [store sign-in](#what-a-steam-connection-stores) once Steam is connected.
 - **PlayStation Store** — an NPSSO token from your signed-in PSN session; the page links to instructions for retrieving it.
 - **GOG** and **Epic Games Store** — open the login page Nexorious gives you, sign in at the store, then paste the authorization code (or the redirect URL you land on) back into Nexorious.
-- **Humble Bundle** — sign in to bring across your Humble purchases.
+- **Humble Bundle** — sign in to bring across your Humble purchases and the Vault of your Humble Choice membership.
 - **Amazon Games** — choose **Sign in with Amazon**, open the Amazon sign-in page it links to, sign in, then paste the full address of the amazon.com page you land on back into Nexorious within 15 minutes. This brings across your Amazon Games purchases and Prime Gaming claims.
 - **itch.io** — choose **Sign in with itch.io**, open the itch.io page it links to, approve Nexorious, then paste the code itch.io shows back into Nexorious. The code works once and expires after 10 minutes. Nexorious can only read your profile and the games you own. Disconnecting removes the connection from Nexorious; to remove Nexorious's access on itch.io too, use itch.io's [API keys page](https://itch.io/user/settings/api-keys).
 - **Microsoft Store (Xbox)** — choose **Sign in with Microsoft**. Nexorious shows a code; open Microsoft's sign-in page it links to, enter the code, sign in with your Microsoft account and approve. Nexorious notices by itself and connects; there is nothing to paste back. The code expires after 15 minutes. The account needs an Xbox profile. Disconnecting removes the connection from Nexorious.
@@ -102,13 +102,22 @@ A Nintendo eShop sync brings in the digital Nintendo Switch and Nintendo Switch 
 - **Hours played come from your play history.** Each sync adds the hours your Nintendo Account's play history shows to the games it brings in. A game you own for one console gets all its hours, whichever console you played it on. A game you own for both consoles gets the hours you played on a Nintendo Switch on its Switch platform and the hours you played on a Nintendo Switch 2 on its Switch 2 platform. A game in your play history that you don't own digitally, such as a cartridge or a borrowed game, gets no hours and is not brought in.
 - **Wii U and 3DS purchases are not brought in.** Nintendo does not list them with your Switch games.
 
+### What a Humble Bundle sync brings in
+
+A Humble Bundle sync brings in the games you can download from Humble itself, for each system Humble has a download for (Windows, Mac, Linux, Android). What to expect:
+
+- **Keys for other stores are not brought in.** A game Humble gave you a Steam key for is in your Steam library once you redeem it, and a Steam sync brings it in.
+- **Vault games are subscription games.** If you have a Humble Choice membership, the games in your Vault are brought in, marked as subscription games: they came with the membership and you did not buy them. A paused membership keeps its Vault, so its games are brought in too. A Vault game you also bought on Humble is marked as owned.
+- **Ebooks, soundtracks and videos are left out**, and so are a few things Humble lists like games that are not, such as asset packs.
+- **A game that leaves your library on Humble is not noticed yet.** Humble is still moving older purchases to its new site, so Nexorious does not treat a game Humble stops listing as removed. This goes for the Vault too.
+
 ## Sync schedule and running it manually
 
 For each storefront you can choose how often it syncs — manually only, or hourly, daily, or weekly. Whatever the schedule, **Sync Now** runs it on demand. The storefront's page shows the last sync time and the progress of a running one. If a scheduled sync fails, Nexorious tries again after 15 minutes, then waits twice as long after each further failure, but never longer than the schedule itself. You get one **Sync failed** notification when a storefront starts failing, not one per attempt; the next failure after a successful sync notifies again. When a storefront that sent **Sync failed** syncs successfully again, you get a **Sync working again** notification.
 
 ## When a store stops listing a game
 
-A game a store no longer lists for your account stays in your library. The sync that notices lists it under **Removed from storefront**. A game you had through a subscription is then marked as no longer owned, since you can no longer play it, unless the store still lists it for you in another way, such as a copy you bought. If the store lists it again, as after you renew a membership, the next sync marks it as a subscription game again. A game you own, borrowed or rented is left as it is.
+A game a store no longer lists for your account stays in your library. The sync that notices lists it under **Removed from storefront**. A game you had through a subscription is then marked as no longer owned, since you can no longer play it, unless the store still lists it for you in another way, such as a copy you bought. If the store lists it again, as after you renew a membership, the next sync marks it as a subscription game again. A game you own, borrowed or rented is left as it is. Humble Bundle is the exception for now: a sync [does not notice](#what-a-humble-bundle-sync-brings-in) a game Humble stops listing.
 
 ## Reviewing matches
 
