@@ -344,7 +344,10 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		return ctx.Err()
 	}
 
-	if sweeps(p.Storefront) && extrasKnown {
+	// An adapter that read what it knows to be part of the library (a
+	// hand-over with a list missing) adds and updates, and removes nothing.
+	partial, _ := adapter.(storefrontadapter.PartialLibrary)
+	if sweeps(p.Storefront) && extrasKnown && (partial == nil || !partial.PartialLibrary()) {
 		w.sweep(ctx, p, fetchedIDs, seenPlatforms)
 	}
 

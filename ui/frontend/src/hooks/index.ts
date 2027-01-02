@@ -55,6 +55,7 @@ export {
   useSyncStatusRefreshingOnEnd,
   useUpdateSyncConfig,
   useTriggerSync,
+  useHandOverBattleNet,
   useConnection,
   useConnectSteam,
   useAddSteamStoreSignIn,

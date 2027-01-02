@@ -7,6 +7,7 @@ import { config as envConfig } from '@/lib/env';
 import { useStorefront, useDateFormat } from '@/hooks';
 import { useTranslation } from 'react-i18next';
 import { ConnectionBadge, connectionState } from './connection';
+import { isHandedOver } from '@/types';
 import type { SyncConfig, SyncStatus } from '@/types';
 
 interface SyncServiceCardProps {
@@ -32,6 +33,8 @@ export function SyncServiceCard({
   const displayName = storefront?.display_name ?? config.storefront;
   const isCurrentlySyncing = isSyncing || status?.isSyncing;
   const connection = connectionState(config);
+  // No Connection to show, and its sync starts on its own page, from a hand-over.
+  const handedOver = isHandedOver(config.storefront);
 
   return (
     <Card className="flex flex-col overflow-hidden">
@@ -82,29 +85,38 @@ export function SyncServiceCard({
                 <Badge variant="destructive">{pendingReviewCount}</Badge>
               </Link>
             )}
-            <ConnectionBadge status={connection.status} />
+            {!handedOver && <ConnectionBadge status={connection.status} />}
           </div>
         </div>
       </CardHeader>
 
       <CardFooter className="mt-auto flex items-center justify-end border-t bg-muted/50 px-6 py-4">
-        <Button
-          onClick={onTriggerSync}
-          disabled={isCurrentlySyncing || !connection.canSync}
-          size="sm"
-        >
-          {isCurrentlySyncing ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {t('serviceCard.syncing')}
-            </>
-          ) : (
-            <>
+        {handedOver && !isCurrentlySyncing ? (
+          <Button asChild size="sm">
+            <Link to="/sync/$storefront" params={{ storefront: config.storefront }}>
               <RefreshCw className="mr-2 h-4 w-4" />
-              {t('serviceCard.syncNow')}
-            </>
-          )}
-        </Button>
+              {t('serviceCard.handOver')}
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            onClick={onTriggerSync}
+            disabled={isCurrentlySyncing || !connection.canSync}
+            size="sm"
+          >
+            {isCurrentlySyncing ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                {t('serviceCard.syncing')}
+              </>
+            ) : (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                {t('serviceCard.syncNow')}
+              </>
+            )}
+          </Button>
+        )}
       </CardFooter>
     </Card>
   );

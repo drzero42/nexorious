@@ -60,6 +60,24 @@ describe('SyncServiceCard', () => {
     vi.clearAllMocks();
   });
 
+  // Battle.net has no Connection: its tile shows no connection state, and
+  // its sync starts on its own page, where the library is handed over.
+  it('sends a store with no Connection to its page instead of starting a sync', () => {
+    const config = createMockConfig({
+      storefront: SyncStorefront.BATTLE_NET,
+      connected: false,
+      lastSyncedAt: null,
+    });
+    render(<SyncServiceCard config={config} onTriggerSync={mockOnTriggerSync} />);
+
+    expect(screen.getByRole('link', { name: 'Sync from your browser' })).toHaveAttribute(
+      'href',
+      '/sync/battle-net',
+    );
+    expect(screen.queryByText('Not connected')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sync Now' })).not.toBeInTheDocument();
+  });
+
   describe('rendering', () => {
     it('renders platform name as a link to detail page', () => {
       const config = createMockConfig();

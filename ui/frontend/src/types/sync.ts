@@ -12,6 +12,7 @@ export enum SyncStorefront {
   ITCH_IO = 'itch-io',
   MICROSOFT_STORE = 'microsoft-store',
   NINTENDO_ESHOP = 'nintendo-eshop',
+  BATTLE_NET = 'battle-net',
 }
 
 export const SUPPORTED_SYNC_STOREFRONTS: SyncStorefront[] = [
@@ -24,7 +25,22 @@ export const SUPPORTED_SYNC_STOREFRONTS: SyncStorefront[] = [
   SyncStorefront.ITCH_IO,
   SyncStorefront.MICROSOFT_STORE,
   SyncStorefront.NINTENDO_ESHOP,
+  SyncStorefront.BATTLE_NET,
 ];
+
+/**
+ * Whether the storefront has no Connection: its sync starts only when the
+ * user's browser hands a library over, so it is never connected, disconnected
+ * or scheduled (Battle.net).
+ */
+export function isHandedOver(storefront: SyncStorefront): boolean {
+  return storefront === SyncStorefront.BATTLE_NET;
+}
+
+/** The two Battle.net pages a browser hands over, as the site answers them. */
+export const BATTLE_NET_ACCOUNT_URL = 'https://account.battle.net/';
+export const BATTLE_NET_GAMES_AND_SUBS_URL = 'https://account.battle.net/api/games-and-subs';
+export const BATTLE_NET_CLASSIC_GAMES_URL = 'https://account.battle.net/api/classic-games';
 
 export enum SyncFrequency {
   MANUAL = 'manual',

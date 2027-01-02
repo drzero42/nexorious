@@ -31,7 +31,8 @@ var outageFailure = `previous_job.job_type = '` + models.JobTypeSync + `'
 	AND (cfg.last_fetched_at IS NULL OR previous_job.completed_at > cfg.last_fetched_at)`
 
 // RecordFetch records a successful library fetch by the sync Job jobID: it
-// sets last_synced_at and last_fetched_at to at and clears credentials_error.
+// sets last_synced_at and last_fetched_at to at, clears credentials_error and
+// removes a handed-over library, which this sync has read.
 // It reports whether the fetch ended an outage (outageFailure), decided before
 // last_fetched_at moves past it, so the caller can send sync.recovered in the
 // same transaction. A store that failed only for its credentials sent no
@@ -50,7 +51,7 @@ func RecordFetch(ctx context.Context, db bun.IDB, userID, storefront, jobID stri
 		return false, fmt.Errorf("record %s fetch: check outage: %w", storefront, err)
 	}
 	if _, err := db.NewRaw(
-		`UPDATE user_sync_configs SET last_synced_at = ?, last_fetched_at = ?, credentials_error = false, updated_at = now() WHERE user_id = ? AND storefront = ?`,
+		`UPDATE user_sync_configs SET last_synced_at = ?, last_fetched_at = ?, credentials_error = false, handed_over_library = NULL, updated_at = now() WHERE user_id = ? AND storefront = ?`,
 		at, at, userID, storefront,
 	).Exec(ctx); err != nil {
 		return false, fmt.Errorf("record %s fetch: %w", storefront, err)

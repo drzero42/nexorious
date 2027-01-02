@@ -170,6 +170,38 @@ export function useTriggerSync() {
 }
 
 /**
+ * Hands a Battle.net library over, which starts its sync: the store has no
+ * Connection, so this is the only way one starts.
+ */
+export function useHandOverBattleNet() {
+  const queryClient = useQueryClient();
+  const platform = SyncStorefront.BATTLE_NET;
+
+  return useMutation<
+    ManualSyncResponse,
+    Error,
+    { gamesAndSubs: string; classicGames: string },
+    number
+  >({
+    mutationFn: ({ gamesAndSubs, classicGames }) =>
+      syncApi.handOverBattleNet(gamesAndSubs, classicGames),
+    onMutate: currentSession,
+    onSuccess: (result, _texts, session) => {
+      if (!isCurrentSession(session)) return;
+      // As useTriggerSync: the page shows the sync's progress at once.
+      queryClient.setQueryData(syncKeys.status(platform), (old: SyncStatus | undefined) => ({
+        storefront: old?.storefront ?? platform,
+        isSyncing: true,
+        lastSyncedAt: old?.lastSyncedAt ?? null,
+        activeJobId: result.jobId,
+        externalGameCount: old?.externalGameCount ?? 0,
+      }));
+      queryClient.invalidateQueries({ queryKey: syncKeys.status(platform) });
+    },
+  });
+}
+
+/**
  * A storefront's connection status, the same for every storefront: whether a
  * sign-in is stored, its credentials error, and the account's name.
  */

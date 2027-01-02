@@ -159,6 +159,10 @@ var (
 var (
 	SyncInProgress               = define("sync_in_progress", http.StatusConflict, "sync already in progress")
 	StorefrontNotConnected       = define("storefront_not_connected", http.StatusConflict, "connect this storefront before syncing it")
+	StorefrontHandedOver         = define("storefront_handed_over", http.StatusConflict, "this storefront has no connection: it syncs only from a library your browser hands over, and never by itself")
+	BattleNetGamesAndSubsInvalid = define("battle_net_games_and_subs_invalid", http.StatusBadRequest, "the first text is not Battle.net's games-and-subs page; a sign-in page or a text that was cut off is not accepted")
+	BattleNetClassicGamesInvalid = define("battle_net_classic_games_invalid", http.StatusBadRequest, "the second text is not Battle.net's classic-games page; a sign-in page or a text that was cut off is not accepted")
+	BattleNetNothingHandedOver   = define("battle_net_nothing_handed_over", http.StatusBadRequest, "paste the text of at least one of the two Battle.net pages")
 	InvalidSteamID               = define("invalid_steam_id", http.StatusBadRequest, "Steam profile not found")
 	InvalidSteamAPIKey           = define("invalid_steam_api_key", http.StatusBadRequest, "Steam did not accept that Web API key")
 	InvalidSteamStoreSignIn      = define("invalid_steam_store_sign_in", http.StatusBadRequest, "Steam did not accept that store sign-in")

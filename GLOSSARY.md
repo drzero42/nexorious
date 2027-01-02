@@ -76,11 +76,11 @@ _Avoid_: changes (the table), changelog (the app's release notes)
 ## Storefront sync
 
 **Sync**:
-A Job that brings the library of one connected Storefront into the Collection, Acquiring the Games found there. It runs on the Storefront's schedule or when the user asks.
+A Job that brings the library of one Storefront into the Collection, Acquiring the Games found there. It runs on a connected Storefront's schedule or when the user asks. A Battle.net Sync has no Connection: it runs only on a library the user's browser hands over (ADR 0027).
 _Avoid_: service (the Storefront you connect), refresh, import (a one-off from a file)
 
 **Connection**:
-A user's stored sign-in to a Storefront, made when the user connects it. A Sync needs one; disconnecting removes it.
+A user's stored sign-in to a Storefront, made when the user connects it. A Sync needs one, except Battle.net's; disconnecting removes it.
 _Avoid_: credentials (what a Connection stores), account, integration
 
 **Browser helper**:

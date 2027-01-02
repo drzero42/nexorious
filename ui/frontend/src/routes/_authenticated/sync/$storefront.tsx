@@ -27,13 +27,20 @@ import {
   ItchIOConnectionCard,
   MicrosoftStoreConnectionCard,
   NintendoEShopConnectionCard,
+  BattleNetHandOverCard,
   ExternalGamesSection,
   ConnectionBadge,
   connectionState,
   type ConnectionStatus,
 } from '@/components/sync';
 import { RecentActivity } from '@/components/jobs';
-import { JobType, SyncStorefront, SyncFrequency, SUPPORTED_SYNC_STOREFRONTS } from '@/types';
+import {
+  JobType,
+  SyncStorefront,
+  SyncFrequency,
+  SUPPORTED_SYNC_STOREFRONTS,
+  isHandedOver,
+} from '@/types';
 import type { SyncConfigUpdateData } from '@/types';
 import { JobProgressCard } from '@/components/jobs';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
@@ -165,13 +172,18 @@ function SyncDetailPage() {
   const [localFrequency, setLocalFrequency] = useState<SyncFrequency | null>(null);
 
   const isValidPlatform = SUPPORTED_SYNC_STOREFRONTS.includes(storefront);
+  // A store with no Connection (Battle.net): nothing to connect, no
+  // frequency, and its sync starts from its hand-over card.
+  const handedOver = isHandedOver(storefront);
 
   // Fetch sync config and status
   const { data: config, isLoading: configLoading, error: configError } = useSyncConfig(storefront);
   const { data: status, isLoading: statusLoading } = useSyncStatusRefreshingOnEnd(storefront);
   // The account name every connection card shows. Whether the store is
   // connected or flagged comes from the config.
-  const { data: connection } = useConnection(storefront, { enabled: isValidPlatform });
+  const { data: connection } = useConnection(storefront, {
+    enabled: isValidPlatform && !handedOver,
+  });
   const account = connection?.account ?? '';
 
   // Fetch job details if there's an active job
@@ -364,7 +376,7 @@ function SyncDetailPage() {
         }
         actions={
           <>
-            {config.connected && (
+            {(config.connected || (handedOver && config.lastSyncedAt !== null)) && (
               <AlertDialog
                 open={resetDialogOpen}
                 onOpenChange={(open) => {
@@ -406,19 +418,21 @@ function SyncDetailPage() {
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            <Button onClick={handleTriggerSync} disabled={isSyncing || !storeConnection.canSync}>
-              {isSyncing ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t('serviceCard.syncing')}
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="mr-2 h-4 w-4" />
-                  {t('serviceCard.syncNow')}
-                </>
-              )}
-            </Button>
+            {!handedOver && (
+              <Button onClick={handleTriggerSync} disabled={isSyncing || !storeConnection.canSync}>
+                {isSyncing ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {t('serviceCard.syncing')}
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="mr-2 h-4 w-4" />
+                    {t('serviceCard.syncNow')}
+                  </>
+                )}
+              </Button>
+            )}
           </>
         }
       />
@@ -448,34 +462,41 @@ function SyncDetailPage() {
                 <SteamDlcHint onOpenConnection={() => setChosenConnectionOpen(true)} />
               )}
             </div>
-            <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
-              <ConnectionToggle
-                status={storeConnection.status}
-                open={connectionSectionOpen}
-                onToggle={() => setChosenConnectionOpen(!connectionSectionOpen)}
-              />
-              {storeConnection.canSync && (
-                <Select
-                  value={effectiveFrequency}
-                  onValueChange={(value) => handleFrequencyChange(value as SyncFrequency)}
-                  disabled={isUpdating}
-                >
-                  <SelectTrigger className="w-[140px]" aria-label={t('storefront.frequencyLabel')}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.values(SyncFrequency).map((freq) => (
-                      <SelectItem key={freq} value={freq}>
-                        {t(`storefront.frequency.${freq}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
+            {!handedOver && (
+              <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
+                <ConnectionToggle
+                  status={storeConnection.status}
+                  open={connectionSectionOpen}
+                  onToggle={() => setChosenConnectionOpen(!connectionSectionOpen)}
+                />
+                {storeConnection.canSync && (
+                  <Select
+                    value={effectiveFrequency}
+                    onValueChange={(value) => handleFrequencyChange(value as SyncFrequency)}
+                    disabled={isUpdating}
+                  >
+                    <SelectTrigger
+                      className="w-[140px]"
+                      aria-label={t('storefront.frequencyLabel')}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(SyncFrequency).map((freq) => (
+                        <SelectItem key={freq} value={freq}>
+                          {t(`storefront.frequency.${freq}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            )}
           </div>
         </CardHeader>
       </Card>
+
+      {handedOver && <BattleNetHandOverCard isSyncing={!!isSyncing} />}
 
       {/* Connection cards: open while the store needs attention, or as the user chose by hand */}
       <Collapsible open={connectionSectionOpen} onOpenChange={setChosenConnectionOpen}>

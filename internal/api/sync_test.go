@@ -135,15 +135,15 @@ func TestSyncConfig_ListDefaults(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if resp["total"].(float64) != 9 {
-		t.Fatalf("expected total=9, got %v", resp["total"])
+	if resp["total"].(float64) != 10 {
+		t.Fatalf("expected total=10, got %v", resp["total"])
 	}
 	configs := resp["configs"].([]any)
-	if len(configs) != 9 {
-		t.Fatalf("expected 9 configs, got %d", len(configs))
+	if len(configs) != 10 {
+		t.Fatalf("expected 10 configs, got %d", len(configs))
 	}
 	// The order is part of the API: clients list the storefronts in it.
-	wantOrder := []string{"steam", "playstation-store", "epic-games-store", "gog", "humble-bundle", "amazon-games", "itch-io", "microsoft-store", "nintendo-eshop"}
+	wantOrder := []string{"steam", "playstation-store", "epic-games-store", "gog", "humble-bundle", "amazon-games", "itch-io", "microsoft-store", "nintendo-eshop", "battle-net"}
 	for i, c := range configs {
 		cfg := c.(map[string]any)
 		if cfg["storefront"] != wantOrder[i] {
@@ -238,14 +238,14 @@ func TestSyncConfig_Put_UnknownFrequencyRefused(t *testing.T) {
 	}
 }
 
-// battle-net is a real storefront with no sync adapter, so the route must
-// still refuse it (#1747).
+// rockstar-store is a real storefront with no sync, so the route must still
+// refuse it (#1747).
 func TestSyncConfig_Put_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	_, token := loginNewUser(t, e, "cfg-invalid-1", false)
 
-	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/battle-net", token, map[string]any{"frequency": "daily"})
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/rockstar-store", token, map[string]any{"frequency": "daily"})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -996,8 +996,8 @@ func TestSyncListConfig_AfterPut(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if resp["total"].(float64) != 9 {
-		t.Fatalf("expected total=9, got %v", resp["total"])
+	if resp["total"].(float64) != 10 {
+		t.Fatalf("expected total=10, got %v", resp["total"])
 	}
 	configs := resp["configs"].([]any)
 	// Find steam config and verify it has frequency=daily.
@@ -1113,6 +1113,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		"itch-io":           true,  // flagged by a sync
 		"microsoft-store":   false, // the row's flag
 		"nintendo-eshop":    true,  // flagged by a sync
+		"battle-net":        false, // no sign-in to flag
 	}
 
 	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config", token)
@@ -1138,8 +1139,9 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		if got != want[sf] {
 			t.Errorf("list %s: credentials_error = %v, want %v", sf, got, want[sf])
 		}
-		if cfg["connected"] != true {
-			t.Errorf("list %s: connected = %v, want true", sf, cfg["connected"])
+		// Battle.net has no Connection.
+		if wantConnected := sf != "battle-net"; cfg["connected"] != wantConnected {
+			t.Errorf("list %s: connected = %v, want %v", sf, cfg["connected"], wantConnected)
 		}
 	}
 
@@ -1172,14 +1174,14 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 	}
 }
 
-// battle-net is a real storefront with no sync adapter, so the route must
-// still refuse it (#1747).
+// rockstar-store is a real storefront with no sync, so the route must still
+// refuse it (#1747).
 func TestSyncGetConfig_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	_, token := loginNewUser(t, e, "getcfg-invalid", false)
 
-	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config/battle-net", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config/rockstar-store", token)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}

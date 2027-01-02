@@ -146,6 +146,21 @@ export async function triggerSync(platform: SyncStorefront): Promise<ManualSyncR
 }
 
 /**
+ * Hand over a Battle.net library: the text of its games-and-subs and
+ * classic-games pages, either of which may be empty. Starts a sync on it.
+ */
+export async function handOverBattleNet(
+  gamesAndSubs: string,
+  classicGames: string,
+): Promise<ManualSyncResponse> {
+  const response = await api.post<ManualSyncApiResponse>('/sync/battle-net/library', {
+    games_and_subs: gamesAndSubs,
+    classic_games: classicGames,
+  });
+  return transformManualSyncResponse(response);
+}
+
+/**
  * Get the current sync status for a platform.
  */
 export async function getSyncStatus(platform: SyncStorefront): Promise<SyncStatus> {

@@ -29,6 +29,7 @@ export enum JobSource {
   ITCH_IO = 'itch-io',
   MICROSOFT_STORE = 'microsoft-store',
   NINTENDO_ESHOP = 'nintendo-eshop',
+  BATTLE_NET = 'battle-net',
   MANUAL = 'manual',
   VGLIST = 'vglist',
   NEXORIOUS = 'nexorious',

@@ -200,6 +200,8 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/nintendo-eshop/connection", h.HandleNintendoEShopConnect)
 	g.GET("/nintendo-eshop/connection", h.getConnection("nintendo-eshop"))
 	g.DELETE("/nintendo-eshop/connection", h.disconnect("nintendo-eshop"))
+	// Battle.net has no connection routes: its sync starts from a hand-over.
+	g.POST("/battle-net/library", h.HandleBattleNetHandOver)
 	g.GET("/ignored", h.HandleListIgnored)
 	g.POST("/ignored", h.HandleSkipGames)
 	g.DELETE("/ignored", h.HandleUnskipGames)
@@ -328,6 +330,10 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 		return apierror.New(apierror.InvalidSyncFrequency)
 	}
 
+	// A storefront with no Connection is never scheduled.
+	if body.Frequency != nil && storefront.HandedOver(sf) {
+		return apierror.New(apierror.StorefrontHandedOver)
+	}
 	ctx := c.Request().Context()
 	now := time.Now().UTC()
 
@@ -395,10 +401,18 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	switch err := h.connections.CanSync(c.Request().Context(), userID, sf); {
 	case errors.Is(err, storefront.ErrNotConnected):
 		return apierror.New(apierror.StorefrontNotConnected)
+	case errors.Is(err, storefront.ErrHandedOver):
+		return apierror.New(apierror.StorefrontHandedOver)
 	case err != nil:
 		logDBError(c.Request().Context(), "sync: check connection failed", err, logging.KeySource, sf)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create job")
 	}
+	return h.startSync(c, userID, sf)
+}
+
+// startSync creates the sync Job of the user's storefront with its dispatch,
+// and answers it; 409 while one is active.
+func (h *SyncHandler) startSync(c *echo.Context, userID, sf string) error {
 	// The module's duplicate check runs under the (sync, storefront, user)
 	// lock the scheduled sync shares, so two triggers never both create one.
 	created, err := h.lc.CreateWithDispatch(context.WithoutCancel(c.Request().Context()), joblifecycle.NewJob{
@@ -411,14 +425,41 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	if !created.Created {
 		return apierror.New(apierror.SyncInProgress)
 	}
-	jobID := created.JobID
-
 	return c.JSON(http.StatusOK, manualSyncTriggerResponse{
 		Message:    "Sync job created for " + sf,
-		JobID:      jobID,
+		JobID:      created.JobID,
 		Storefront: sf,
 		Status:     "queued",
 	})
+}
+
+// HandleBattleNetHandOver is POST /sync/battle-net/library: the bodies of
+// Battle.net's games-and-subs and classic-games pages, as the user's browser
+// read them, start a Battle.net sync on the games they list. Either may be
+// empty. The texts are never logged.
+func (h *SyncHandler) HandleBattleNetHandOver(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	var req struct {
+		GamesAndSubs string `json:"games_and_subs"`
+		ClassicGames string `json:"classic_games"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return apierror.New(apierror.InvalidBody)
+	}
+	err := h.connections.HandOverBattleNet(context.WithoutCancel(c.Request().Context()), userID, req.GamesAndSubs, req.ClassicGames)
+	var page *storefront.BattleNetPageError
+	switch {
+	case errors.As(err, &page) && page.Page == storefront.BattleNetClassicGames:
+		return apierror.New(apierror.BattleNetClassicGamesInvalid)
+	case errors.As(err, &page):
+		return apierror.New(apierror.BattleNetGamesAndSubsInvalid)
+	case errors.Is(err, storefront.ErrBattleNetNothingHandedOver):
+		return apierror.New(apierror.BattleNetNothingHandedOver)
+	case err != nil:
+		logDBError(c.Request().Context(), "sync: store handed-over library failed", err, logging.KeySource, "battle-net")
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to store the library")
+	}
+	return h.startSync(c, userID, "battle-net")
 }
 
 func (h *SyncHandler) HandleGetSyncStatus(c *echo.Context) error {
