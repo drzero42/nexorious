@@ -161,7 +161,7 @@ steps in [docs/sync.md](../sync.md#storefront-adapters) and the connection cards
 | GOG | `auth_code` (code or full URL) | Opens GOG's login with redirect `embed.gog.com/on_login_success?origin=client` and pastes the landing URL or its `code` ([`internal/services/gog/auth.go`](../../internal/services/gog/auth.go)). |
 | Humble Bundle | `session_cookie` | Copies the `ory_session_…` cookie from DevTools as `name=value`. |
 | Amazon | `attempt_id`, `redirect_url` | `POST …/amazon-games/connection/login` returns an Amazon sign-in URL and an encrypted attempt id. The user signs in and pastes the `www.amazon.com` URL carrying `openid.oa2.authorization_code` within 15 minutes. |
-| Battle.net | (no Connection yet) | Would need `BA-tassadar` plus `cl` or `BA-tassadar-cl` (path `/login` on `.battle.net`), and probably `opt` and the other one-year cookies ([battle-net-library-sync.md](battle-net-library-sync.md#renewal-works-and-what-it-needs)). |
+| Battle.net | (no Connection: the helper hands over the games, not a sign-in, [#1920](https://github.com/drzero42/nexorious/issues/1920)) | A stored sign-in would need `BA-tassadar` plus `cl` or `BA-tassadar-cl` (path `/login` on `.battle.net`), and probably `opt` and the other one-year cookies ([battle-net-library-sync.md](battle-net-library-sync.md#renewal-works-and-what-it-needs)). |
 
 ### Can an extension call these endpoints?
 
@@ -434,7 +434,8 @@ an API key apply only to the API-client design that was not chosen.
   ([README](https://github.com/312-dev/cookie-broker/blob/7d81a65a41d5b71907d1c610c396735fbff7763a/README.md)).
 - **What it does not solve.**
   - The browser is closed, asleep or on another machine most of the time. An idle-timeout
-    session (the open Battle.net question) still needs the server-side keep-alive described in
+    session (Battle.net's dies in under 2 hours unused) still needs the server-side keep-alive
+    described in
     [battle-net-library-sync.md](battle-net-library-sync.md#would-a-keep-alive-job-help-other-storefronts).
   - Battle.net's renewal never re-sets `BA-tassadar` or `cl`, so `onChanged` would not even fire
     on a renewal; the extension sees a change only on a new sign-in. That the server keeps

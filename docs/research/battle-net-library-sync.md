@@ -7,6 +7,12 @@ questions were tested by hand on a throwaway Battle.net account with no games; t
 are in [Tests on a throwaway account](#tests-on-a-throwaway-account-2026-12-15), and they
 override the desk research where the two differ.
 
+Updated 2027-01-02 with a second round: three more projects were read (openbnet, butaca and
+the Playnite extension's new home), the game-ticket question was settled from openbnet's
+code, and a read from inside the user's own browser was tested
+([Tests in the Browser helper](#tests-in-the-browser-helper-2027-01-02)). That round changed
+the recommendation.
+
 Markers used below:
 
 - **[tested]**: observed on the throwaway account (see the tests section).
@@ -18,16 +24,78 @@ Markers used below:
 
 ## Summary and recommendation
 
-**No headless path matches Epic's model exactly**: a one-time code, then a refresh token
-that keeps working for months. Blizzard's official OAuth API gives no general list of owned
-games, issues 24-hour access tokens and documents no refresh token. Every project that lists
-owned Battle.net games reads the private endpoints behind the account website
-(`account.battle.net/api/games-and-subs` and `/api/classic-games`) with that website's
-session cookies.
+**Recommendation: no Battle.net Connection.** Nexorious stores no Battle.net sign-in and
+never connects to Battle.net. The user's own signed-in browser reads the two account-website
+lists when the user asks for a sync, and hands the games to Nexorious: the Browser helper
+does it in one step, and pasting the two JSON pages is the fallback without it. The design is
+in [#2285](https://github.com/drzero42/nexorious/issues/2285) (the Sync) and
+[#1920](https://github.com/drzero42/nexorious/issues/1920) (the helper's part).
 
-The approach that fits Nexorious best is the one
-[botchris/game-vault](https://github.com/botchris/game-vault) already ships. It is a
-self-hosted Go server, which makes it the closest analogue to Nexorious:
+Why not a stored sign-in like the other Storefronts:
+
+- **The EULA is the problem.** §1.C forbids connecting to Battle.net with third-party
+  software and collecting its data that way ([Q5](#q5-risks)). A Connection means the
+  Nexorious server signs in to Battle.net as the user, unattended, for as long as the
+  Connection exists. With a handed-over library the only program that talks to Battle.net is
+  the user's browser, reading pages the user can open by hand, when the user asks. The EULA
+  does not expressly allow that either; it is what Nexorious can avoid, not something
+  Blizzard has approved.
+- **No stored sign-in holds up anyway.**
+  - Blizzard's official OAuth API gives no list of owned games, issues 24-hour access tokens
+    and documents no refresh token ([Q1](#q1-the-official-api-developbattlenet)) **[tested]**.
+  - A copied website session dies in under 2 hours unused
+    ([Still open](#still-open)) **[tested]**, so it needs a keep-alive request every few
+    minutes, for ever: the opposite of a read at a browser's rate.
+  - The one sign-in that lasts, the "game ticket", becomes a website session only through
+    Battle.net's login server. That is the connection the EULA names most plainly, it
+    stops to demand a security checkpoint page after idle time, and it is the one openbnet
+    keeps switched off until the user accepts the risk
+    ([Q3](#bgs-battlenets-protobuf-rpc-and-the-game-ticket-login)) **[code]**.
+
+What the games come from is the same in every project that lists owned Battle.net games: the
+private endpoints behind the account website, `account.battle.net/api/games-and-subs` and
+`/api/classic-games`, read with that website's session. Playnite, both GOG Galaxy plugins,
+DroidDeck and openbnet read them through an embedded browser window; game-vault and backlogia
+from a pasted `Cookie` header; butaca from JSON the user's browser fetched.
+
+What the second round settled:
+
+- **A read from inside the page works** in Firefox and Chrome, with host permission for
+  `account.battle.net` only **[tested]**.
+- **`titleId` is the game's program code** as four ASCII bytes, so an unknown title still has
+  a stable, readable id and the static catalog is only needed for names IGDB can match
+  ([Q3](#account-website-api-what-everyone-uses)) **[code]**.
+- **Games can leave an account** ([Q6](#q6-can-a-game-leave-an-account)), so this is a Sync
+  and not an Import: a Sync keeps each Match and Skip, and notices a game that left.
+- **The "5 of 22" report counts free-to-play titles as owned**, so it says little about
+  whether bought games are missing ([Q3](#account-website-api-what-everyone-uses)).
+
+Where the first round's questions stand:
+
+1. **How long the cookie session survives.** *Under 2 hours unused **[tested]**; whether that
+   is an idle limit or a fixed age was never measured and no longer matters.*
+2. **Whether a game bought but never launched appears** in `games-and-subs`. *Yes, reported
+   by a user in [#1687](https://github.com/drzero42/nexorious/issues/1687) on 2026-12-24: their
+   only game, The Outer Worlds 2 (`titleId` 4280907), bought and never installed, is listed
+   with `gameAccountStatus`, `gameAccountName`, `gameAccountRegion` and
+   `lastPlayedDateMillis` all `null`; `classic-games` is empty. Whether the list is complete
+   for a larger library is still open.*
+3. **Whether `streaming.titles` (Blizzard's official "playable titles" API) can be requested
+   by an ordinary developer client.** *No: Blizzard silently drops the scope **[tested]**.*
+4. **Whether the "game ticket" (`ST=`) login can feed a sync.** *Only through the login
+   server (above); rejected.*
+
+Still unknown, and only a real account can answer:
+
+- How a game had through Game Pass looks in `games-and-subs`, and whether anything tells it
+  from a bought one.
+- What a `classic-games` entry looks like on an account that has one.
+- Whether `games-and-subs` is complete for a library of more than one game.
+
+### The server-side route that was not chosen
+
+The first round recommended a cookie-paste Connection modelled on
+[botchris/game-vault](https://github.com/botchris/game-vault), a self-hosted Go server:
 
 1. The user signs in on `account.battle.net` in their own browser (2FA and captcha happen
    there) and pastes the `Cookie` request header into the server once.
@@ -38,55 +106,12 @@ self-hosted Go server, which makes it the closest analogue to Nexorious:
    longer-lived single-sign-on cookie, and stores the renewed cookies. A keep-alive request
    about every 15 minutes stops the session from expiring when idle.
 
-Playnite, both GOG Galaxy plugins and DroidDeck use the same endpoints and the same renewal
-URL, but through an embedded browser window.
-
 Testing showed that step 1 as game-vault describes it is not enough: the cookies the renewal
 needs have path `/login`, so they are not in the `Cookie` header of an `account.battle.net`
 page. The user must also copy the header of a request to `eu.account.battle.net/login/...`.
 With both, renewal works without a password, from another IP and with any User-Agent
-**[tested]**.
-
-Compared with Epic, this is worse in four ways:
-
-- Pasting a `Cookie` header from DevTools is a clumsier step than pasting a code or a
-  landing URL.
-- How long the renewal keeps working is unknown. Nobody documents how long the
-  single-sign-on cookie lives.
-- The endpoints are undocumented.
-- `games-and-subs` is built around *game accounts*, not purchases. A bought game with no
-  game account yet does appear (question 2 below), but one project measured it
-  under-reporting badly: 5 entries for an account whose client showed 22 playable titles.
-
-Open questions after the desk research, and where they stand after testing:
-
-1. **How long the cookie session survives** with renewal, and whether it survives a
-   server restart or IP change. *Renewal, a restart (a saved cookie jar) and an IP change
-   all work **[tested]**; the lifetime is still being measured.*
-2. **Whether a game bought but never launched appears** in `games-and-subs`. *Yes, reported
-   by a user in [#1687](https://github.com/drzero42/nexorious/issues/1687) on 2026-12-24: their
-   only game, The Outer Worlds 2 (`titleId` 4280907), bought and never installed, is listed
-   with `gameAccountStatus`, `gameAccountName`, `gameAccountRegion` and
-   `lastPlayedDateMillis` all `null`; `classic-games` is empty. It is not a Blizzard game, so
-   a static `titleId` catalog built from Blizzard's own titles would not map it. Whether the
-   list is complete for a larger library is still open.*
-3. **Whether `streaming.titles` (Blizzard's official "playable titles" API) can be requested
-   by an ordinary developer client.** *No: Blizzard silently drops the scope **[tested]**.*
-4. **Whether the "game ticket" (`ST=`) login can feed a sync.** That login lands on
-   `http://localhost:0/?ST=...` (Q3). It is the perfect paste-a-URL shape and is reported to
-   last about a year. But the only use anyone has made of it is signing in to a game's own
-   BGS (Battle.net's protobuf RPC) session. Nobody has used it to list licenses, and doing so
-   would mean speaking BGS and evaluating Blizzard's catalog rules, with the highest ToS risk.
-   *A second use is untested: the website renewal above already turns an `ST` into a site
-   session at `oauth.battle.net/authorize?ST=...`, so a game ticket might do the same (see
-   [Still open](#still-open)).*
-
-Recommendation: if Battle.net sync is built, build it as a **cookie-paste Connection with
-SSO renewal and keep-alive**, modelled on game-vault. Use a small static title-id catalog
-(Playnite's and Blizzard's SPS table, below) to map `titleId` to a game. Label it
-experimental and say plainly that it can under-report. Before writing code, check
-`games-and-subs` against what a real account's client shows, and let the lifetime test run
-for at least a week.
+**[tested]**. The sections below on cookies, renewal and a keep-alive job record what that
+route would need; none of it is planned.
 
 ## Tests on a throwaway account (2026-12-15)
 
@@ -188,7 +213,8 @@ the login page quickly, so this is fiddly: DevTools' "Persist Logs"/"Preserve lo
 
 ### Still open
 
-- **Lifetime**: how long Blizzard keeps honouring `BA-tassadar` + `cl` when a server keeps
+- **Lifetime** (no longer pursued: the chosen design stores no session, so the tests planned
+  below were not run): how long Blizzard keeps honouring `BA-tassadar` + `cl` when a server keeps
   sending them after the browser has forgotten `cl`, and whether that limit is a fixed age or
   an idle timeout. Copies of one jar share the same server-side session, so the test uses two
   separate sign-ins: one renewed every 2 hours, one renewed once a day (each with ±30% jitter).
@@ -216,16 +242,42 @@ the login page quickly, so this is fiddly: DevTools' "Persist Logs"/"Preserve lo
   Milestones after that: a day, a week, a month (whether the one-year cookie expiry means
   anything).
 - **Data quality**: how `games-and-subs` compares with what the desktop client shows for a
-  library of more than one game (the 5-of-22 report). A bought, never-launched game does
-  appear (question 2 in the summary).
-- **Game ticket → site session.** Sign in through the `externalChallenge` login on the
-  throwaway account and copy the `ST` from the `localhost:0` URL. Have the probe call
-  `oauth.battle.net/authorize` for the `account-settings` client with that `ST` and no other
-  cookies, follow the redirects, and record whether `games-and-subs` answers 200. If it does,
-  repeat with the same ticket after an hour and after a day, to learn whether it can be used
-  more than once and how long it lasts. Run this only once the data check shows
-  `games-and-subs` is worth reading.
+  library of more than one game. A bought, never-launched game does appear (question 2 in
+  the summary), and the 5-of-22 report counts free-to-play titles as owned
+  ([Q3](#account-website-api-what-everyone-uses)).
+- **Game ticket → site session.** Settled from openbnet's code, without a test: the ticket
+  becomes a site session only through Battle.net's login server
+  ([Q3](#bgs-battlenets-protobuf-rpc-and-the-game-ticket-login)).
 - **Datacenter IPs**, and regions other than EU.
+
+## Tests in the Browser helper (2027-01-02)
+
+A throwaway add-on with the Browser helper's own manifest permissions (branch
+[`prototype/battle-net-helper-read`](https://github.com/drzero42/nexorious/tree/prototype/battle-net-helper-read/extension/prototype-battle-net-read))
+asked for host permission for `https://account.battle.net/*` only, opened
+`https://account.battle.net/overview` in a tab, and waited until the tab was on that host,
+outside `/login`, and loaded. It then ran `fetch` inside the page for `/api/`,
+`/api/games-and-subs` and `/api/classic-games`, in both the add-on's isolated world and the
+page's own, and logged status, content type and the shape of the answers, never values. The
+account was the same EU throwaway with no games, signed out at the start.
+
+| Browser | Sign-in took | Result |
+|---|---|---|
+| Firefox 162 | 184.9 s | All three answered 200 with JSON and no redirect; identical in both worlds; both lists empty |
+| Chrome 159 | 36.6 s | Same |
+
+What this settles **[tested]**:
+
+- A same-origin `fetch` from the page needs no cookie access and no token header: the
+  browser sends the session itself.
+- While the user signs in, the tab is on hosts the add-on has no permission for
+  (`eu.account.battle.net` and others), so its URL cannot be read. The add-on treats that as
+  "still signing in" and needs no wider permission.
+- The isolated world is enough; nothing has to run in the page's own world.
+- Free-to-play titles are not listed for an account that never touched them: both lists were
+  empty.
+
+Not tested: a start with the browser already signed in, and any account that has games.
 
 ## How Nexorious signs in today (for comparison)
 
@@ -241,10 +293,12 @@ the login page quickly, so this is fiddly: DevTools' "Persist Logs"/"Preserve lo
 - Battle.net exists today only as a manual storefront with no Connection.
   [code: internal/db/migrations/20261210000001_add_battle_net_storefront.tx.up.sql](../../internal/db/migrations/20261210000001_add_battle_net_storefront.tx.up.sql)
 
-A cookie-paste Connection fits the same stored-credential shape (`internal/storefront`
-stores an opaque sign-in blob), and the renewed cookies would be written back after each
-sync **[inferred]**. What has no counterpart today is the keep-alive: a periodic request
-between syncs. It would need a periodic job, like those in `internal/scheduler`.
+This was written for the cookie-paste Connection, which was not chosen
+([Summary](#summary-and-recommendation)). Such a Connection fits the same stored-credential
+shape (`internal/storefront` stores an opaque sign-in blob), and the renewed cookies would be
+written back after each sync **[inferred]**. What has no counterpart today is the keep-alive:
+a periodic request between syncs. It would need a periodic job, like those in
+`internal/scheduler`.
 
 ### Would a keep-alive job help other storefronts?
 
@@ -261,13 +315,13 @@ shorter than the time a user may go between syncs.
 | Humble Bundle | Ory session, 90 days after sign-in ([docs/sync.md](../sync.md#credential-errors)); Ory extends a session only on a new sign-in or through the site's admin API ([Ory](https://www.ory.com/docs/kratos/session-management/refresh-extend-sessions)) | No: fixed age |
 | Epic | legendary's refresh token expires about 23 days after it was issued and is replaced on every refresh, so its expiry moves with use ([Heroic support thread](https://www.answeroverflow.com/m/1079344811733159976)) **[unverified]** | No: any scheduled sync keeps it alive; a manual-only user who waits 23 days reconnects |
 | GOG, Amazon | Refresh tokens with no published lifetime; long-lived in practice **[unverified]** | No evidence of a need |
-| Battle.net | The server-side session behind `BA-tassadar` + `cl`; under 2 hours unused **[tested]**, idle limit or fixed age not yet known (see [Still open](#still-open)) | Only if its idle limit is short |
+| Battle.net | The server-side session behind `BA-tassadar` + `cl`; under 2 hours unused **[tested]**, idle limit or fixed age not known (see [Still open](#still-open)) | Not applicable: no Battle.net sign-in is stored |
 
 The rule: an idle limit as long as Epic's is left to scheduled syncs. One of hours or a day
 gets a keep-alive job that runs whatever the sync frequency, since asking a user to reconnect
-daily is not acceptable. If Battle.net needs one, it would be the only storefront that does
-today; the job would be a sign-in-only touch (no library fetch), writing back through the
-same guard as a sync's refresh and flagging a failure as a credentials error.
+daily is not acceptable. A Battle.net Connection would have been the only one to need such a
+job: a sign-in-only touch (no library fetch), writing back through the same guard as a sync's
+refresh and flagging a failure as a credentials error. No storefront needs one today.
 
 ## Q1. The official API (develop.battle.net)
 
@@ -334,7 +388,10 @@ same guard as a sync's refresh and flagging a failure as a credentials error.
 | mitchellh/go-bnet, munsy/battlenet, jgrancell/go-battlenet, kjhickman/bnet-client | Stale (2017–2025) | Official API wrappers. No ownership. |
 | [botchris/game-vault](https://github.com/botchris/game-vault) `internal/adapters/outbound/battlenet` | Active (2026-10) | An application, not a library: an internal package of a Go server. It is the only Go code found that lists owned games, using the cookie approach (Q4). |
 
-No Go module talks to the account website or to BGS for ownership.
+| [mechie/butaca](https://github.com/mechie/butaca) `internal/provider/battlenet` | Active (2026-12), MIT | An application too. It makes no request to Battle.net: it parses `games-and-subs` and `classic-games` JSON that the user's browser fetched (Q4). |
+
+No Go module talks to the account website or to BGS for ownership; a search on 2027-01-02
+found none either.
 
 ## Q3. Reverse-engineered endpoints and protocols
 
@@ -349,12 +406,19 @@ No Go module talks to the account website or to BGS for ownership.
   unifideck also observed `lastPlayedDateMillis`, `displayOrder`, `customDownloadLink`, and
   status values `Good` and `Trial` **[reported]**
   ([unifideck battlenet.md:274-285](https://github.com/mubaraknumann/unifideck/blob/87e553cc0902cdb4ba08e4a21366a2927c3e2040/docs/feasibility/battlenet.md)).
+- **`titleId` is the program code**, read as big-endian ASCII bytes: `5730135` is `WoW`,
+  `17459` is `D3`, `1465140039` is `WTCG` (Hearthstone), `5272175` is `Pro` (Overwatch),
+  `4613486` is `Fen` (Diablo IV), `1396920146` is `SCOR` and `4280907` is `ARK` (The Outer
+  Worlds 2). All seven match the product codes in Playnite's catalog **[code]**
+  ([BattleNetGames.cs](https://codeberg.org/CrowIsTaken/PlayniteExtensions/src/commit/97753251b9330a5192c6fc90b53b866ebebf00c3/source/Libraries/BattleNetLibrary/BattleNetGames.cs)).
+  So a title no catalog knows still has a stable id and a name (`localizedGameName`).
 - `GET https://account.battle.net/api/classic-games` returns `{"classicGames":[...]}`: the
   old CD-key titles (Diablo II, Warcraft III and so on), matched by name or icon filename
   **[code]**
   ([Playnite BattleNetAccountClient.cs:19,37-43](https://github.com/JosefNemec/PlayniteExtensions/blob/886468f65724e6fd104f3a09847a17ba57cfb430/source/Libraries/BattleNetLibrary/Services/BattleNetAccountClient.cs#L19-L43)).
 - `GET https://account.battle.net/api/` reports `authenticated`, `loginUri` and `logoutUri`
-  (it returns 401 when signed out) **[code]**
+  (it returns 401 when signed out) **[code]**; signed in, it also carries the user's IP
+  address and account id **[tested]**, so a read that only wants games should leave it alone
   ([same file:73-121](https://github.com/JosefNemec/PlayniteExtensions/blob/886468f65724e6fd104f3a09847a17ba57cfb430/source/Libraries/BattleNetLibrary/Services/BattleNetAccountClient.cs#L73-L121)).
   Other endpoints unifideck found: `/api/overview` and `/api/details` (identity),
   `/api/transactions?regionId=N` (a purchase ledger, scoped to one region) and
@@ -389,7 +453,15 @@ No Go module talks to the account website or to BGS for ownership.
   endpoint lists titles that have a *game account* (free-to-play titles the user has
   touched, subscriptions, Call of Duty), not everything bought **[reported]**
   ([battlenet.md:293-312, 463-515](https://github.com/mubaraknumann/unifideck/blob/87e553cc0902cdb4ba08e4a21366a2927c3e2040/docs/feasibility/battlenet.md)).
-  This is the biggest data-quality risk.
+  This looked like the biggest data-quality risk, but the 22 is not a count of bought games:
+  unifideck treats every free-to-play title in the catalog as owned (Q4), and a free-to-play
+  title the account never touched is not in `games-and-subs` **[tested]**. A bought,
+  never-launched game is listed (summary, question 2). What remains open is a real library
+  of several bought games.
+- **Purchases.** openbnet reads `/api/transactions?regionId=1`, `2` and `3` as an extra
+  source next to the two lists **[code]**
+  ([site.rs](https://github.com/GloriousEggroll/openbnet/blob/e09ed493fea3773d614ff02b4de00b190424251e/crates/openbnet-account/src/site.rs)).
+  Its product titles include bundles and game time, so it is not a list of games.
 
 ### The client's own ownership data (desktop only)
 
@@ -437,15 +509,28 @@ No Go module talks to the account website or to BGS for ownership.
 - **Unknowns.** Would a session signed in for one program return the whole account's
   licenses? Would the license IDs then need the PUB catalog rules to become games? How
   would a server fetch that catalog? None of this is checked.
-- **The ticket and the account website [inferred].** The renewal flow already hands an `ST`
-  ticket to `oauth.battle.net/authorize?ST=...` and gets a site session back (see
-  [Renewal works](#renewal-works-and-what-it-needs)). If that endpoint also accepts a game
-  ticket from the `externalChallenge` login, and accepts it more than once, a server could
-  mint a fresh site session for every sync. Setup would then be pasting a URL once, like
-  Epic, and the session's short lifetime would stop mattering. The ticket may be bound to
-  its program code or work only once. Even if it works, it fixes only the sign-in, not data
-  quality: the games still come from `games-and-subs`. Untested; see
-  [Still open](#still-open).
+- **The ticket and the account website [code].** The first round guessed that
+  `oauth.battle.net/authorize?ST=...` might take a game ticket directly. openbnet shows the
+  route that works, and it goes through the login server:
+  1. The `externalChallenge` login (`app=app`) gives the `ST` ticket
+     ([game_token.rs](https://github.com/GloriousEggroll/openbnet/blob/e09ed493fea3773d614ff02b4de00b190424251e/crates/openbnet-account/src/game_token.rs)).
+  2. A WebSocket to `<region>.actual.battle.net:1119` signs in with it as web credentials and
+     asks for a one-time token
+     ([bgs.rs](https://github.com/GloriousEggroll/openbnet/blob/e09ed493fea3773d614ff02b4de00b190424251e/crates/openbnet-account/src/bgs.rs)).
+  3. `https://us.account.battle.net/login/sso?token=...` turns that token into a site session
+     ([client.rs](https://github.com/GloriousEggroll/openbnet/blob/e09ed493fea3773d614ff02b4de00b190424251e/crates/openbnet-account/src/client.rs)).
+
+  Three things rule it out for a server:
+  - The login server can answer a sign-in with a checkpoint: a web page the user must
+    complete before it goes on. openbnet shows that page in its own window; a headless
+    server has nobody to show it to.
+  - It is the connection EULA §1.C names. openbnet's README says so and keeps it switched
+    off until the user turns it on
+    ([README](https://github.com/GloriousEggroll/openbnet/blob/e09ed493fea3773d614ff02b4de00b190424251e/README.md)).
+  - Even when it works it fixes only the sign-in: the games still come from
+    `games-and-subs`.
+
+  openbnet is GPL-3.0, so this doc takes facts from it and no code.
 - This route needs a BGS client in Go (TLS or WebSocket framing, protobuf, the
   service-hash dispatch) and sits squarely under the EULA's "unauthorized connection"
   clause (Q5) **[inferred]**.
@@ -454,7 +539,10 @@ No Go module talks to the account website or to BGS for ownership.
 
 ### Embedded-browser clients (desktop or mobile)
 
-- **Playnite BattleNetLibrary** (MIT, maintained).
+- **Playnite BattleNetLibrary** (MIT, maintained). Its development moved to
+  [Codeberg](https://codeberg.org/CrowIsTaken/PlayniteExtensions); the links below are to the
+  older GitHub copy, and the Codeberg code reads the same endpoints the same way (checked at
+  commit `97753251`, 2026-12-27). Its catalog now has 35 entries, partner titles included.
   - Sign-in: `Login()` opens a WebView at the logout URI and closes it once the user
     reaches `account.battle.net/overview`.
   - Each sync: an off-screen WebView visits the renewal URL, checks `/api/`, then reads
@@ -495,6 +583,12 @@ No Go module talks to the account website or to BGS for ownership.
   - It dropped `games-and-subs` as "not reachable from anything we can ship" without live
     browser cookies, and treats every free-to-play catalog title as owned **[reported]**
     ([battlenet.md:579-596](https://github.com/mubaraknumann/unifideck/blob/87e553cc0902cdb4ba08e4a21366a2927c3e2040/docs/feasibility/battlenet.md)).
+- **openbnet** (Rust, GPL-3.0, active 2026-12): a Linux replacement for the desktop client.
+  - Sign-in: a WebView on the account site; the login server only if the user switches it on
+    (Q3).
+  - Library: `games-and-subs`, `classic-games` and `/api/transactions` for three regions
+    **[code]**
+    ([site.rs](https://github.com/GloriousEggroll/openbnet/blob/e09ed493fea3773d614ff02b4de00b190424251e/crates/openbnet-account/src/site.rs)).
 - **OpenPlay, Harbor and other launchers** inject JavaScript into a login window that
   fetches `games-and-subs`, `classic-games` and `overview` **[code]**
   ([OpenPlay electron/oauth.ts:313-362](https://github.com/Screamycat/OpenPlay/blob/a215b257caa8fe937279d827254701bfebda64c8/electron/oauth.ts)).
@@ -516,6 +610,15 @@ No Go module talks to the account website or to BGS for ownership.
   - Games: plain `requests` calls to `games-and-subs` and `classic-games`.
   - **No renewal**: when the cookies expire the user pastes new ones **[code]**
     ([battlenet.py:12-49,171-187](https://github.com/sam1am/backlogia/blob/30c9e68f59e547549f78fd949279e4d2ca2f7279/web/sources/battlenet.py)).
+
+- **butaca** (Go, self-hosted, MIT, active 2026-12).
+  - No sign-in is stored and the server never calls Battle.net. A bookmarklet the user runs
+    on the account site fetches the two lists and sends them to butaca; pasting the JSON is
+    the other way in.
+  - It leaves out entries whose status is `Trial` and names ending in beta, PTR, demo or
+    test realm, and strips ®, ™, © and ℠ from names **[code]**
+    ([battlenet.go](https://github.com/mechie/butaca/blob/24387d10c562c9016f55fca31ec8922a6327cc52/internal/provider/battlenet/battlenet.go)).
+  - It is the closest project to the design Nexorious chose.
 
 ### Projects with no ownership sync
 
@@ -541,6 +644,8 @@ No Go module talks to the account website or to BGS for ownership.
 | OpenPlay / Harbor / others | Login window + injected JS | `account.battle.net/api/...` | Yes | n/a | Varies |
 | **game-vault** | **Pasted `Cookie` header** | `account.battle.net/api/...` | **No** | **Renewal URL + 15-minute keep-alive** | Yes (2026-10) |
 | backlogia | Pasted `Cookie` header | `account.battle.net/api/...` | No | None | Yes (2026-06) |
+| openbnet | WebView web login; login server only when switched on | `account.battle.net/api/...` + `/api/transactions` | Yes | Site cookie, or login server | Yes (2026-12) |
+| **butaca** | **None stored: the user's browser hands over the JSON** | `account.battle.net/api/...`, fetched by the browser | **No** | **Not needed** | Yes (2026-12) |
 | Lutris | None | None (static list); `product.db` for installed games | No | n/a | Yes |
 | Heroic / GameHub / Hydra | n/a | No Battle.net library | n/a | n/a | n/a |
 | FuzzyStatic/blizzard SPS | Official OAuth (`streaming.titles`) | `/streaming/titles` (official, likely partner-only) | No (paste landing URL possible) | None (24-hour token) | Yes |
@@ -556,8 +661,12 @@ No Go module talks to the account website or to BGS for ownership.
     expressly authorized by Blizzard".
   - Emulating or redirecting Blizzard's communication protocols (the "Matchmaking" item).
 
-  A cookie-based read of the account website arguably falls under the first two. A BGS
-  client falls clearly under the second and third **[inferred]**. Playnite and the Galaxy
+  A cookie-based read of the account website by a server arguably falls under the first
+  two. A BGS client falls clearly under the second and third **[inferred]**. A read by the
+  user's own browser, on pages the user can open by hand and only when the user asks, makes
+  no connection of Nexorious's own; the EULA does not expressly allow it either
+  **[inferred]**. This difference is why Nexorious stores no Battle.net sign-in
+  ([Summary](#summary-and-recommendation)). Playnite and the Galaxy
   plugins have done the account-website reads for years. I found no report of a ban for
   them, but absence of reports is not evidence of safety.
 - **Account-ban risk.** For the account-website approach, the risk is low but not zero: it
@@ -588,11 +697,35 @@ No Go module talks to the account website or to BGS for ownership.
   way **[code]**. Blizzard can change them without notice. Playnite's need to keep extending
   its `titleId` catalog shows the mapping layer also needs upkeep (Blizzard's own SPS title
   table is a good seed).
-- **Data completeness.** `games-and-subs` may list only titles with a game account, not
-  everything purchased **[reported]**. Classic games come from a separate list matched by
-  name **[code]**. Expect Nexorious to under-report some libraries and say so in the UI
-  **[inferred]**.
-- **Storing secrets.** The pasted cookies give full access to the account website, including
-  the purchase history and personal details at `/api/overview`. They must be stored
-  encrypted (as `internal/storefront` already does for other Connections) and never logged
-  **[inferred]**.
+- **Data completeness.** A bought game with no game account is listed (summary, question 2),
+  and the one report of heavy under-reporting counts free-to-play titles as owned (Q3).
+  Classic games come from a separate list matched by name or icon filename **[code]**.
+  Whether a larger library is complete is not known.
+- **Storing secrets.** Applies only to the route that was not chosen. The pasted cookies
+  give full access to the account website, including the purchase history and personal
+  details at `/api/overview`. They must be stored encrypted (as `internal/storefront`
+  already does for other Connections) and never logged **[inferred]**.
+
+## Q6. Can a game leave an account?
+
+Yes, in several ways. None of this was checked on a real account; it comes from Blizzard's
+and Microsoft's public pages and news reports as search results summarised them
+**[reported]**, except where marked.
+
+| Case | Leaves the account? |
+|---|---|
+| A game had through PC Game Pass with a linked Xbox account (for example Avowed, The Outer Worlds 2, Doom: The Dark Ages, Sea of Thieves, Call of Duty) | Yes, when the subscription ends or the game leaves Game Pass |
+| A refunded or charged-back purchase | Yes |
+| A game pulled from Battle.net (Destiny 2, 2019) | Yes **[from memory, not looked up]** |
+| A trial or beta | Yes, it comes and goes |
+| World of Warcraft without game time | No: the game account stays |
+| A free-to-play title the account has touched | No |
+
+What follows for Nexorious **[inferred]**:
+
+- Battle.net is a Sync, not an Import: only a Sync notices a game that left, and only a
+  Sync remembers a Match or Skip between runs.
+- How a Game Pass title looks in `games-and-subs` is unknown, so nothing can yet tell it
+  from a bought game. Until a real response shows a difference, it is listed as owned.
+- Trials can be left out the way butaca does (Q4), as Nexorious already does for the
+  Microsoft Store.
