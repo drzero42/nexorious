@@ -454,7 +454,7 @@
       "description": "Battle.net no tiene conexión. Tu propio navegador lee tus juegos y tú se los entregas a Nexorious, que nunca inicia sesión en Battle.net. Por eso nunca se sincroniza por sí solo: vuelve aquí cuando tu biblioteca haya cambiado.",
       "why": "Por qué Battle.net es diferente",
       "signIn": "Inicia sesión en <anchor>account.battle.net <icon /></anchor>.",
-      "openGamesAndSubs": "Abre la <anchor>página de juegos y suscripciones <icon /></anchor>, copia todo el texto que muestra y pégalo en el primer cuadro.",
+      "openGamesAndSubs": "Abre la <anchor>página de juegos y suscripciones <icon /></anchor>, copia todo el texto que muestra y pégalo en el primer cuadro. En Firefox, elige primero <strong>Datos sin procesar</strong> encima de la lista.",
       "openClassicGames": "Abre la <anchor>página de juegos clásicos <icon /></anchor> y pega su texto en el segundo cuadro. Incluye tus claves de CD; Nexorious las descarta y guarda solo los nombres de los juegos.",
       "gamesAndSubsLabel": "Juegos y suscripciones",
       "classicGamesLabel": "Juegos clásicos",

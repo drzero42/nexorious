@@ -36,6 +36,16 @@ func TestParse_TheReportedResponse(t *testing.T) {
 	}
 }
 
+// The response as #1687 shows it: the mail that carried it wrapped a line
+// inside the game's name.
+func TestParse_ReadsATextWhoseLinesWereWrapped(t *testing.T) {
+	wrapped := strings.Replace(outerWorlds, "The Outer Worlds 2", "The Outer\nWorlds 2", 1)
+	lib := parse(t, wrapped, noClassics+"\r\n")
+	if len(lib.Games) != 1 || lib.Games[0].Title != "The Outer Worlds 2" {
+		t.Fatalf("games = %+v, want The Outer Worlds 2", lib.Games)
+	}
+}
+
 func TestParse_OneGamePerTitle(t *testing.T) {
 	// World of Warcraft has a game account per region.
 	lib := parse(t, `{"gameAccounts":[

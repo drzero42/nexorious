@@ -90,6 +90,7 @@
   "version_unknown": "an unknown version",
 
   "failure_sync_config_missing": "the sync settings for this storefront were not found. Set up the storefront again, then start the sync.",
+  "failure_handed_over_library_missing": "the library you handed over for this sync is gone. Hand it over again to sync.",
   "failure_storefront_credentials_rejected": "the storefront did not accept the saved sign-in. Connect the storefront again.",
   "failure_steam_library_incomplete": "Steam returned an incomplete library. Check that Game details on your Steam profile are set to Public, then try again.",
   "failure_humble_site_changed": "Humble Bundle changed its website, and Nexorious can no longer read your library. Syncing works again once Nexorious is updated.",

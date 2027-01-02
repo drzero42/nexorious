@@ -1,4 +1,6 @@
 import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Loader2, RefreshCw } from 'lucide-react';
@@ -7,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { ApiErrorException } from '@/api/client';
 import { errorText } from '@/api/error-text';
+import { i18n } from '@/i18n';
 import { useHandOverBattleNet, useStorefront } from '@/hooks';
 import { helpLinkProps, helpLinks } from '@/lib/help-links';
 import {
@@ -17,10 +20,15 @@ import {
 } from '@/types';
 import { helpMarkup } from './connection';
 
-interface HandOverForm {
-  gamesAndSubs: string;
-  classicGames: string;
-}
+// Either box may stay empty, but not both.
+const handOverSchema = z
+  .object({ gamesAndSubs: z.string(), classicGames: z.string() })
+  .refine((texts) => texts.gamesAndSubs.trim() !== '' || texts.classicGames.trim() !== '', {
+    path: ['gamesAndSubs'],
+    error: () => i18n.t('cards.battleNet.nothingPasted', { ns: 'sync' }),
+  });
+
+type HandOverForm = z.infer<typeof handOverSchema>;
 
 // The box a refused text was pasted in, by the server's error code.
 const FIELD_BY_CODE: Record<string, keyof HandOverForm> = {
@@ -47,15 +55,14 @@ export function BattleNetHandOverCard({ isSyncing }: { isSyncing: boolean }) {
     reset,
     setError,
     formState: { errors },
-  } = useForm<HandOverForm>({ defaultValues: { gamesAndSubs: '', classicGames: '' } });
+  } = useForm<HandOverForm>({
+    resolver: zodResolver(handOverSchema),
+    defaultValues: { gamesAndSubs: '', classicGames: '' },
+  });
 
   const busy = isSyncing || handOver.isPending;
 
   const onSubmit = async (data: HandOverForm) => {
-    if (!data.gamesAndSubs.trim() && !data.classicGames.trim()) {
-      setError('gamesAndSubs', { message: t('cards.battleNet.nothingPasted') });
-      return;
-    }
     try {
       await handOver.mutateAsync(data);
       toast.success(t('storefront.syncStarted', { name: service }));

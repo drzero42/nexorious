@@ -210,6 +210,9 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		// to exactly the one loaded above (none, when it is NULL).
 		return w.failCredentials(ctx, rj, cfg.CredentialsError, &CredentialsErrorFor{Credentials: cfg.StorefrontCredentials, Err: err})
 	}
+	if errors.Is(err, storefront.ErrNoHandedOverLibrary) {
+		return w.fail(ctx, rj, jobfailure.HandedOverLibraryMissing, nil)
+	}
 	if err != nil {
 		return w.fail(ctx, rj, jobfailure.Raw(err.Error()), nil)
 	}

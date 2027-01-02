@@ -94,6 +94,7 @@
   "version_unknown": "una versión desconocida",
 
   "failure_sync_config_missing": "no se encontró la configuración de sincronización de esta tienda. Vuelve a configurar la tienda e inicia la sincronización.",
+  "failure_handed_over_library_missing": "la biblioteca que entregaste para esta sincronización ya no está. Entrégala de nuevo para sincronizar.",
   "failure_storefront_credentials_rejected": "la tienda no aceptó el inicio de sesión guardado. Vuelve a conectar la tienda.",
   "failure_steam_library_incomplete": "Steam devolvió una biblioteca incompleta. Comprueba que los detalles de los juegos de tu perfil de Steam sean públicos y vuelve a intentarlo.",
   "failure_humble_site_changed": "Humble Bundle cambió su sitio web y Nexorious ya no puede leer tu biblioteca. La sincronización volverá a funcionar cuando se actualice Nexorious.",

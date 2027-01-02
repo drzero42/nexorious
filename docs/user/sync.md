@@ -120,7 +120,7 @@ Blizzard's licence agreement is the reason: it forbids other software from conne
 To sync, open **Battle.net** on the **Sync** page:
 
 1. Sign in at [account.battle.net](https://account.battle.net/).
-2. Open the two pages the card links to. Each shows a block of text. Copy all of it and paste it into the matching box.
+2. Open the two pages the card links to. Each shows a block of text. Copy all of it and paste it into the matching box. Firefox shows such a page as a list: choose **Raw Data** above it first, then copy.
 3. Choose **Sync Battle.net**.
 
 What to expect:
@@ -133,7 +133,7 @@ What to expect:
 - **Paste both pages to have removed games noticed.** With one page, games are added and updated, and none is [marked as removed](#when-a-store-stops-listing-a-game).
 - **Free-to-play games you have never played may be missing.** Battle.net lists them only once you have an account for them.
 
-If a box is refused, the page you copied was not the list: you were signed out, or the text was cut off. Sign in, open the page again and copy all of it.
+If a box is refused, the page you copied was not the list: you were signed out, the text was cut off, or Firefox showed it as a list and you did not choose **Raw Data**. Sign in, open the page again and copy all of it.
 
 ## Sync schedule and running it manually
 

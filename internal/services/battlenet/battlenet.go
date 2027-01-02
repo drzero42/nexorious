@@ -13,7 +13,9 @@
 // The rules: one game per titleId, so the game accounts of one game (World of
 // Warcraft has one per region) are one game; a classic game is identified by
 // its name; a Trial game account, and a game named as a beta, demo or test
-// realm, is left out; trademark signs are removed from titles. Every game is
+// realm, is left out; trademark signs are removed from titles. Line breaks
+// in a text are taken as spaces, so a text that a mail or a chat wrapped
+// still reads. Every game is
 // owned, on PC (Windows), with no playtime.
 package battlenet
 
@@ -28,12 +30,6 @@ import (
 
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
-)
-
-// The pages a signed-in browser is asked for.
-const (
-	GamesAndSubsURL = "https://account.battle.net/api/games-and-subs"
-	ClassicGamesURL = "https://account.battle.net/api/classic-games"
 )
 
 // Page names one of the two handed-over pages.
@@ -99,7 +95,7 @@ func clean(name string) string {
 // a text that is not its page's list, and ErrNothingHandedOver when both are
 // empty.
 func Parse(gamesAndSubs, classicGames string) (Library, error) {
-	gamesAndSubs, classicGames = strings.TrimSpace(gamesAndSubs), strings.TrimSpace(classicGames)
+	gamesAndSubs, classicGames = unwrap(gamesAndSubs), unwrap(classicGames)
 	if gamesAndSubs == "" && classicGames == "" {
 		return Library{}, ErrNothingHandedOver
 	}
@@ -125,7 +121,8 @@ func Parse(gamesAndSubs, classicGames string) (Library, error) {
 			title := clean(a.Name)
 			id, err := strconv.ParseInt(a.TitleID.String(), 10, 64)
 			if err != nil || id <= 0 {
-				// Not seen so far; a game without a titleId is known by its name.
+				// No response seen so far has an entry without a titleId. One
+				// that has none is identified by its name, as a classic game is.
 				add(nameID(title), title)
 				continue
 			}
@@ -144,6 +141,15 @@ func Parse(gamesAndSubs, classicGames string) (Library, error) {
 	}
 	return lib, nil
 }
+
+// unwrap trims a handed-over text and joins its lines. JSON has no line break
+// inside a string, so one there was put in by whatever carried the text (a
+// mail, a chat), and between values a space means the same.
+func unwrap(text string) string {
+	return strings.TrimSpace(lineBreaks.Replace(text))
+}
+
+var lineBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
 
 // nameID is the id of a game that is identified by its name.
 func nameID(title string) string {

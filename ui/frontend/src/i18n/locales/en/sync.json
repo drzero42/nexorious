@@ -442,7 +442,7 @@
       "description": "Battle.net has no connection. Your own browser reads your games and you hand them to Nexorious, which never signs in to Battle.net. So it never syncs by itself: come back here when your library has changed.",
       "why": "Why Battle.net is different",
       "signIn": "Sign in at <anchor>account.battle.net <icon /></anchor>.",
-      "openGamesAndSubs": "Open the <anchor>games and subscriptions page <icon /></anchor>, copy all of the text it shows and paste it in the first box.",
+      "openGamesAndSubs": "Open the <anchor>games and subscriptions page <icon /></anchor>, copy all of the text it shows and paste it in the first box. In Firefox, choose <strong>Raw Data</strong> above the list first.",
       "openClassicGames": "Open the <anchor>classic games page <icon /></anchor> and paste its text in the second box. It lists your CD keys; Nexorious drops them and stores only the games' names.",
       "gamesAndSubsLabel": "Games and subscriptions",
       "classicGamesLabel": "Classic games",

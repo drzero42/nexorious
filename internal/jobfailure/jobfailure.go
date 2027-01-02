@@ -108,6 +108,9 @@ var (
 // The fixed failure messages.
 var (
 	SyncConfigMissing = fixed("sync_config_missing", "no sync config found")
+	// storefront.ErrNoHandedOverLibrary: a sync of a storefront with no
+	// Connection (Battle.net) found no handed-over library waiting for it.
+	HandedOverLibraryMissing = fixed("handed_over_library_missing", "the library handed over for this sync is gone; hand it over again")
 	// Its code is compared in SQL (internal/storefront's outage rule), and
 	// migration 20261204000001 gave it to older Jobs: the id must not change.
 	StorefrontCredentialsRejected = fixed("storefront_credentials_rejected", "credentials error")
