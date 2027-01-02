@@ -296,9 +296,6 @@ var (
 	// refused. Its message is worded apart from notify.ErrDestinationBlocked,
 	// which the message guard would otherwise flag as written outside this package.
 	NotificationDestinationBlocked = define("notification_destination_blocked", http.StatusUnprocessableEntity, "notifications are not sent to that address from this server; an admin can allow it")
-	// NotificationServiceNotSupported is a channel URL of a service no channel
-	// may use (notify.CheckService): saving it, or sending to it.
-	NotificationServiceNotSupported = define("notification_service_not_supported", http.StatusUnprocessableEntity, "{{service}} channels are not supported")
 	// PushSubscriptionInvalid is a browser's push subscription that is not one
 	// a browser hands out: an endpoint that is not an HTTPS URL, or malformed keys.
 	PushSubscriptionInvalid = define("push_subscription_invalid", http.StatusBadRequest, "the browser's push subscription is not valid")
