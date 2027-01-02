@@ -218,9 +218,11 @@ class FakeScripting {
    * `<meta name="application-name">` (Nexorious's marker), if it has one.
    * A tab missing here refuses the injection, as Firefox's JSON viewer does.
    * The fake keeps, per page, the globals of the extension's script world and
-   * the click listeners the injections add.
+   * the click listeners the injections add. `responses` holds what the page's
+   * own site answers a `fetch` from the injection, by path; a path missing
+   * there fails as a network error does, and `fetched` lists the paths asked.
    *
-   * @type {Map<number, { pre?: string, applicationName?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[] }>}
+   * @type {Map<number, { pre?: string, applicationName?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[], responses?: Record<string, { status: number, body: string }>, fetched?: string[] }>}
    */
   pages = new Map();
 
@@ -278,11 +280,20 @@ class FakeScripting {
         if (type === "click") (page.listeners ??= []).push(listener);
       },
     };
+    /** @param {string} path */
+    const fetch = async (path) => {
+      (page.fetched ??= []).push(path);
+      const response = page.responses?.[path];
+      if (!response) throw new TypeError("NetworkError when attempting to fetch resource.");
+      return { status: response.status, text: async () => response.body };
+    };
     page.world ??= {};
-    const result = new Function("document", "window", "globalThis", "args", `return (${func.toString()})(...args);`)(
+    // Like the browser, an injection that answers a promise answers what it resolves to.
+    const result = await new Function("document", "window", "globalThis", "fetch", "args", `return (${func.toString()})(...args);`)(
       document,
       window,
       page.world,
+      fetch,
       structuredClone(args),
     );
     return [{ frameId: 0, result: structuredClone(result) }];

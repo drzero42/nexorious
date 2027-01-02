@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { render, screen, waitFor } from '@/test/test-utils';
+import { toast } from 'sonner';
+import { act, render, screen, waitFor } from '@/test/test-utils';
+import { fakeBrowserHelper } from '@/test/fake-browser-helper';
 import { ApiErrorException } from '@/api/client';
 import { BattleNetHandOverCard } from './battle-net-hand-over-card';
 import * as hooks from '@/hooks';
@@ -100,5 +102,102 @@ describe('BattleNetHandOverCard', () => {
     stubHandOver();
     render(<BattleNetHandOverCard isSyncing />);
     expect(screen.getByRole('button', { name: 'Syncing...' })).toBeDisabled();
+  });
+});
+
+describe('BattleNetHandOverCard with the Browser helper', () => {
+  let helper: ReturnType<typeof fakeBrowserHelper>;
+  const getGames = { name: 'Get my games from this browser' };
+  const handedOver = JSON.stringify({ games_and_subs: games, classic_games: classics });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  afterEach(() => helper.restore());
+
+  it('is the pasting card alone without a helper, or with one that has no Battle.net', async () => {
+    stubHandOver();
+    helper = fakeBrowserHelper({ storefronts: ['gog'] });
+    render(<BattleNetHandOverCard isSyncing={false} />);
+    await waitFor(() => expect(helper.lastSent('hello')).toBeDefined());
+    await act(() => new Promise((r) => setTimeout(r)));
+
+    expect(screen.queryByRole('button', getGames)).not.toBeInTheDocument();
+    expect(screen.queryByText('Or paste the two pages yourself:')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Games and subscriptions')).toBeInTheDocument();
+  });
+
+  it('starts a sync with the two lists the helper hands over, and nothing is pasted', async () => {
+    const mutateAsync = stubHandOver();
+    helper = fakeBrowserHelper({ storefronts: ['battle-net'] });
+    render(<BattleNetHandOverCard isSyncing={false} />);
+
+    await userEvent.click(await screen.findByRole('button', getGames));
+    expect(helper.lastSent('handoff')).toMatchObject({ version: 1, storefront: 'battle-net' });
+    helper.waiting();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Sign in in the tab that opened, if it asks you to. The Browser helper then reads your list of games.',
+    );
+    expect(screen.getByRole('button', { name: 'Sync Battle.net' })).toBeDisabled();
+    helper.value(handedOver);
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({ gamesAndSubs: games, classicGames: classics }),
+    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Battle.net sync started'));
+    expect(screen.getByLabelText('Games and subscriptions')).toHaveValue('');
+  });
+
+  it('says the helper could not read the games, with no word of a sign-in, when the Handoff fails', async () => {
+    const mutateAsync = stubHandOver();
+    helper = fakeBrowserHelper({ storefronts: ['battle-net'] });
+    render(<BattleNetHandOverCard isSyncing={false} />);
+    await userEvent.click(await screen.findByRole('button', getGames));
+
+    helper.error('failed');
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'The Browser helper could not read your list of games. Try again, or paste the two pages below.',
+    );
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('starts no sync with a value that is not the two lists', async () => {
+    const mutateAsync = stubHandOver();
+    helper = fakeBrowserHelper({ storefronts: ['battle-net'] });
+    render(<BattleNetHandOverCard isSyncing={false} />);
+
+    for (const value of ['ory_session=abc', JSON.stringify({ games_and_subs: games })]) {
+      await userEvent.click(await screen.findByRole('button', getGames));
+      helper.value(value);
+    }
+
+    expect(toast.error).toHaveBeenCalledTimes(2);
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('shows why the server refused what the helper handed over', async () => {
+    stubHandOver(
+      vi
+        .fn()
+        .mockRejectedValue(
+          new ApiErrorException('A sync is already running', 409, undefined, 'sync_in_progress'),
+        ),
+    );
+    helper = fakeBrowserHelper({ storefronts: ['battle-net'] });
+    render(<BattleNetHandOverCard isSyncing={false} />);
+    await userEvent.click(await screen.findByRole('button', getGames));
+
+    helper.value(handedOver);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.getByLabelText('Classic games')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('cannot start a Handoff while a sync runs', async () => {
+    stubHandOver();
+    helper = fakeBrowserHelper({ storefronts: ['battle-net'] });
+    render(<BattleNetHandOverCard isSyncing />);
+    expect(await screen.findByRole('button', getGames)).toBeDisabled();
   });
 });

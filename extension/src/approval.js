@@ -10,7 +10,7 @@ const approvalHandoffId = Number(new URLSearchParams(location.search).get("hando
 /**
  * What the background tells the window about the Handoff.
  *
- * @typedef {{ storefront: string, origin: string, hosts: string[], needsPermission: boolean }} ApprovalDetails
+ * @typedef {{ storefront: string, handsOver: "sign-in" | "games", origin: string, hosts: string[], needsPermission: boolean }} ApprovalDetails
  */
 
 /**
@@ -38,12 +38,34 @@ function allowHandoff(details) {
   );
 }
 
+/**
+ * The window's texts for a sign-in, and for a list of games, which is no
+ * sign-in and is never called one.
+ */
+const APPROVAL_TEXTS = {
+  "sign-in": {
+    title: "approvalTitle",
+    question: "approvalQuestion",
+    howItWorks: "approvalHowItWorks",
+    permissionNote: "approvalPermissionNote",
+  },
+  games: {
+    title: "approvalTitleGames",
+    question: "approvalQuestionGames",
+    howItWorks: "approvalHowItWorksGames",
+    permissionNote: "approvalPermissionNoteGames",
+  },
+};
+
 /** @param {ApprovalDetails} details */
 function showApproval(details) {
-  pageElement("question").textContent = api.i18n.getMessage("approvalQuestion", [details.storefront]);
+  const texts = APPROVAL_TEXTS[details.handsOver] ?? APPROVAL_TEXTS["sign-in"];
+  document.title = message(texts.title);
+  pageElement("title").textContent = message(texts.title);
+  pageElement("question").textContent = api.i18n.getMessage(texts.question, [details.storefront]);
   pageElement("origin").textContent = details.origin;
-  pageElement("how-it-works").textContent = api.i18n.getMessage("approvalHowItWorks", [details.storefront]);
-  pageElement("permission-note").textContent = api.i18n.getMessage("approvalPermissionNote", [details.storefront]);
+  pageElement("how-it-works").textContent = api.i18n.getMessage(texts.howItWorks, [details.storefront]);
+  pageElement("permission-note").textContent = api.i18n.getMessage(texts.permissionNote, [details.storefront]);
   pageElement("permission-note").hidden = !details.needsPermission;
   pageElement("allow-button").addEventListener("click", () => allowHandoff(details));
   pageElement("decline-button").addEventListener("click", () => answerApproval(false));

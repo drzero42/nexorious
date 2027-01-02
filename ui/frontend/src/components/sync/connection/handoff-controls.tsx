@@ -14,13 +14,15 @@ interface HandoffControlsProps {
 }
 
 /**
- * A Connection card's **Get sign-in from this browser** button, and its
- * Handoff's state while one runs. Renders nothing when the paired helper does
- * not support the card's Storefront.
+ * A card's **Get sign-in from this browser** button (**Get my games from this
+ * browser** where the Handoff hands over games), and its Handoff's state
+ * while one runs. Renders nothing when the paired helper does not support the
+ * card's Storefront.
  */
 export function HandoffControls({ handoff, onStart, disabled }: HandoffControlsProps) {
   const { t } = useTranslation('sync');
   const { phase, available } = handoff;
+  const games = handoff.handsOver === 'games';
 
   if (phase === 'idle') {
     if (!available) return null;
@@ -32,7 +34,7 @@ export function HandoffControls({ handoff, onStart, disabled }: HandoffControlsP
         onClick={onStart}
         disabled={disabled}
       >
-        {t('browserHelper.getSignIn')}
+        {games ? t('browserHelper.getGames') : t('browserHelper.getSignIn')}
       </Button>
     );
   }
@@ -41,7 +43,11 @@ export function HandoffControls({ handoff, onStart, disabled }: HandoffControlsP
     <div role="status" className="space-y-3 rounded-lg border p-3 text-sm">
       <p className="flex items-center gap-2">
         <Loader2 className="h-4 w-4 animate-spin" />
-        {phase === 'approving' ? t('browserHelper.approve') : t('browserHelper.signInInTab')}
+        {phase === 'approving'
+          ? t('browserHelper.approve')
+          : games
+            ? t('browserHelper.readGamesInTab')
+            : t('browserHelper.signInInTab')}
       </p>
       <div className="flex gap-2">
         <Button type="button" variant="outline" onClick={handoff.cancel}>

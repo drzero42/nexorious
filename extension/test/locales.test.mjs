@@ -29,3 +29,12 @@ test("every __MSG_…__ in a manifest is in the en catalog", () => {
     }
   }
 });
+
+test("the texts for a Handoff of a list of games speak of no sign-in being handed over", () => {
+  for (const locale of ["en", "es"]) {
+    const catalog = JSON.parse(readFileSync(new URL(`${locale}/messages.json`, localesDir), "utf8"));
+    for (const key of ["approvalTitleGames", "approvalQuestionGames", "approvalPermissionNoteGames"]) {
+      assert.doesNotMatch(catalog[key].message, /sign-in|sesión/, `${locale} ${key}`);
+    }
+  }
+});

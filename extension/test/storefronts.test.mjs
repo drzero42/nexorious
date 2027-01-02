@@ -335,3 +335,92 @@ test("Steam waits when the user is signed out or did not stay signed in, and loo
   browser.cookies.jar.push({ ...STEAM_COOKIE, value: "new", storeId: "firefox-container-2" });
   assert.deepEqual(await check(undefined, signedOut), { value: "new" });
 });
+
+const BATTLE_NET_OVERVIEW = "https://account.battle.net/overview";
+const GAMES_AND_SUBS = JSON.stringify({ gameAccounts: [{ titleId: 5272175, localizedGameName: "Overwatch" }] });
+const CLASSIC_GAMES = JSON.stringify({
+  classicGames: [
+    { localizedGameName: "Diablo II", cdKeys: ["ABCD-s3cret"] },
+    { localizedGameName: "Warcraft III", expansions: [{ localizedGameName: "The Frozen Throne", cdKeys: ["EFGH-s3cret"] }] },
+  ],
+});
+
+/** A signed-in Battle.net account page in tab 100, answering its two lists. */
+function battleNetPage(responses = {}) {
+  return {
+    responses: {
+      "/api/games-and-subs": { status: 200, body: GAMES_AND_SUBS },
+      "/api/classic-games": { status: 200, body: CLASSIC_GAMES },
+      ...responses,
+    },
+  };
+}
+
+test("Battle.net opens the account page, asks for account.battle.net only, and hands over a list of games", () => {
+  const { rule } = setUp("battle-net");
+  assert.equal(rule.startUrl({}), BATTLE_NET_OVERVIEW);
+  assert.deepEqual([...rule.hosts], ["https://account.battle.net/*"]);
+  assert.equal(rule.handsOver, "games");
+});
+
+test("Battle.net hands over both lists, read from inside the account page, in the shape the Sync takes", async () => {
+  const { browser, check } = setUp("battle-net");
+  browser.scripting.pages.set(100, battleNetPage());
+
+  const answer = await check(BATTLE_NET_OVERVIEW);
+
+  const handedOver = JSON.parse(answer.value);
+  assert.deepEqual(Object.keys(handedOver).sort(), ["classic_games", "games_and_subs"]);
+  assert.deepEqual(JSON.parse(handedOver.games_and_subs), JSON.parse(GAMES_AND_SUBS));
+  assert.deepEqual(browser.scripting.pages.get(100)?.fetched, ["/api/games-and-subs", "/api/classic-games"]);
+});
+
+test("Battle.net removes every CD key inside the tab and keeps the rest of the classic games", async () => {
+  const { browser, check, logged } = setUp("battle-net");
+  browser.scripting.pages.set(100, battleNetPage());
+
+  const answer = await check(BATTLE_NET_OVERVIEW);
+
+  assert.ok(!answer.value.includes("cdKeys") && !answer.value.includes("s3cret"), "no CD key in the value");
+  assert.deepEqual(JSON.parse(JSON.parse(answer.value).classic_games), {
+    classicGames: [
+      { localizedGameName: "Diablo II" },
+      { localizedGameName: "Warcraft III", expansions: [{ localizedGameName: "The Frozen Throne" }] },
+    ],
+  });
+  assert.ok(!JSON.stringify(logged).includes("Overwatch"), "no game is logged");
+});
+
+test("Battle.net reads nothing while the tab is off account.battle.net, on /login, loading, or unreadable", async () => {
+  const { browser, check } = setUp("battle-net");
+  browser.scripting.pages.set(100, battleNetPage());
+  assert.equal(await check(undefined), null, "a sign-in page the helper may not read");
+  assert.equal(await check("https://eu.account.battle.net/login/en/"), null, "another host");
+  assert.equal(await check("https://account.battle.net.example.org/overview"), null, "a lookalike host");
+  assert.equal(await check("https://account.battle.net/login/en/?ref=overview"), null, "on /login");
+  assert.equal(await check(BATTLE_NET_OVERVIEW, { status: "loading" }), null, "still loading");
+  assert.equal(browser.scripting.pages.get(100)?.fetched, undefined, "nothing was requested");
+
+  browser.scripting.pages.delete(100);
+  assert.equal(await check(BATTLE_NET_OVERVIEW), null, "unreadable");
+});
+
+test("Battle.net fails, and hands nothing over, when a list does not answer 200 with JSON", async () => {
+  const cases = {
+    "a list answers 401": { "/api/classic-games": { status: 401, body: "{}" } },
+    "a list answers a sign-in page": { "/api/games-and-subs": { status: 200, body: "<html>Log in</html>" } },
+    "a list does not answer": { "/api/classic-games": undefined },
+  };
+  for (const [name, responses] of Object.entries(cases)) {
+    const { browser, check } = setUp("battle-net");
+    browser.scripting.pages.set(100, battleNetPage(responses));
+    assert.deepEqual(await check(BATTLE_NET_OVERVIEW), { failed: true }, name);
+  }
+});
+
+test("Battle.net never asks for /api/, which names the user's IP address", async () => {
+  const { browser, check } = setUp("battle-net");
+  browser.scripting.pages.set(100, battleNetPage({ "/api/": { status: 200, body: "{}" } }));
+  await check(BATTLE_NET_OVERVIEW);
+  assert.ok(!browser.scripting.pages.get(100)?.fetched?.includes("/api/"));
+});

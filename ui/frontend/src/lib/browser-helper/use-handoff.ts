@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { SyncStorefront } from '@/types';
+import { isHandedOver, type SyncStorefront } from '@/types';
 import { postToHelper, readHelperMessage, type HelperMessage } from './protocol';
 import { forgetBrowserHelper, useBrowserHelper } from './presence';
 
@@ -19,15 +19,17 @@ interface RunningRequest {
 let lastId = 0;
 
 /**
- * One Connection card's Handoff for its Storefront through the paired
- * Browser helper. `available` says whether the helper supports the
- * Storefront; `start` asks for a Handoff and passes the sign-in it hands back
- * to `onValue`. Only answers to the card's running request count. A card that
+ * One card's Handoff for its Storefront through the paired Browser helper.
+ * `available` says whether the helper supports the Storefront; `start` asks
+ * for a Handoff and passes what it hands back to `onValue`: a sign-in, or the
+ * account's games for a Storefront with no Connection (`handsOver`), which
+ * no text calls a sign-in. Only answers to the card's running request count. A card that
  * unmounts while its Handoff runs cancels it.
  */
 export function useHandoff(storefront: SyncStorefront) {
   const { t } = useTranslation('sync');
   const announced = useBrowserHelper();
+  const handsOver = isHandedOver(storefront) ? ('games' as const) : ('signIn' as const);
   const [phase, setPhase] = useState<HandoffPhase>('idle');
   const running = useRef<RunningRequest | null>(null);
 
@@ -53,10 +55,12 @@ export function useHandoff(storefront: SyncStorefront) {
     }
     switch (message.error) {
       case 'busy':
-        toast.error(t('browserHelper.busy'));
+        toast.error(handsOver === 'games' ? t('browserHelper.gamesBusy') : t('browserHelper.busy'));
         break;
       case 'failed':
-        toast.error(t('browserHelper.failed'));
+        toast.error(
+          handsOver === 'games' ? t('browserHelper.gamesFailed') : t('browserHelper.failed'),
+        );
         break;
       case 'not-paired':
         forgetBrowserHelper();
@@ -111,6 +115,8 @@ export function useHandoff(storefront: SyncStorefront) {
     helperPresent: announced !== null,
     /** The paired helper runs Handoffs for this Storefront. */
     available: announced?.includes(storefront) ?? false,
+    /** What the Handoff hands over, which its texts are worded by. */
+    handsOver,
     phase,
     /** A Handoff runs; the card's manual connect waits for it. */
     running: phase !== 'idle',

@@ -1,7 +1,7 @@
 # Nexorious Browser helper
 
-The Nexorious add-on for Firefox (desktop and Android) and Chrome that hands a storefront sign-in
-from the browser to Nexorious. The terms **Browser helper**, **Handoff** and **Pairing** are in
+The Nexorious add-on for Firefox (desktop and Android) and Chrome that hands a storefront sign-in,
+or for Battle.net the list of the account's games, from the browser to Nexorious. The terms **Browser helper**, **Handoff** and **Pairing** are in
 [`GLOSSARY.md`](../GLOSSARY.md); why the helper talks only to the page is in
 [ADR 0015](../docs/adr/0015-the-browser-helper-talks-only-to-the-page.md).
 
@@ -13,7 +13,7 @@ runs are the files in `src/`.
 | `src/` | The sources, shared by both browsers. They are classic scripts that share one global scope, as the browser loads them. |
 | `src/browser-api.js` | `api`, the browser's extension API (`browser` in Firefox, `chrome` in Chrome). Every other source uses it. |
 | `src/protocol.js` | The Handoff protocol between the Nexorious page and the helper, defined once; the content script and the background both load it. |
-| `src/storefronts.js` | The Storefront rules: what a Handoff opens for each Storefront and how it finds the sign-in. The helper announces the Storefronts that have one. |
+| `src/storefronts.js` | The Storefront rules: what a Handoff opens for each Storefront and how it finds the sign-in, or reads Battle.net's lists of games. The helper announces the Storefronts that have one. |
 | `src/handoff.js` | The Handoff: the approval window, the Storefront tab and the waiting, one Handoff at a time. |
 | `src/approval.html` | The approval window, where the user allows or cancels one Handoff. Firefox for Android has no windows, so there it opens as a tab. |
 | `src/tokens.css` | The SPA's theme tokens the pages use, light and dark, copied from `ui/frontend/src/styles/globals.css`; `test/tokens.test.mjs` fails when a value differs. |
@@ -76,7 +76,8 @@ A paired Nexorious page asks for a Handoff over `window.postMessage` (`src/proto
 helper asks the user in its approval window, and the first Handoff for a Storefront also asks the
 browser for that Storefront's host permission. It then opens the Storefront in a new tab (in
 Firefox, in the requesting tab's container), waits until the Storefront's rule finds the sign-in,
-closes the tab and hands the value to the page. Closing the approval window declines, and closing
+closes the tab and hands the value to the page. A rule can also answer that the Storefront gave it
+nothing it can hand over, which ends the Handoff as failed. Closing the approval window declines, and closing
 the Storefront tab cancels. Firefox for Android has no windows: the approval opens as a tab,
 closing that tab declines, and tabs there have no container.
 
@@ -85,6 +86,15 @@ shows the page as text, which the rule reads with `scripting.executeScript`. Fir
 refuses scripts, so the Firefox build asks for `webRequest`, `webRequestBlocking` and
 `webRequestFilterResponse` and reads the body as it loads, only in the Handoff's own tab, passing
 the bytes through unchanged.
+
+A Battle.net Handoff hands over no sign-in, since Nexorious may not connect to Battle.net
+([ADR 0027](../docs/adr/0027-a-battle-net-sync-has-no-connection.md)). Once the tab is on
+`account.battle.net`, past `/login` and loaded, the rule asks for `/api/games-and-subs` and
+`/api/classic-games` from inside the page, removes every `cdKeys` there, and hands both bodies over
+as one JSON object with the names the hand-over route takes (`games_and_subs`, `classic_games`). A
+list that does not answer 200 with JSON fails the Handoff. It never asks for `/api/`, which names
+the user's IP address. The approval window words such a Handoff as a list of games, never as a
+sign-in (`handsOver` on the rule).
 
 ## Theme and icon
 
@@ -129,7 +139,7 @@ the credentials it needs. To retry a failed submission, run the workflow by hand
 Build the release pull request's branch (`npm run build`) and load it in Firefox, in Chrome and in
 Firefox for Android on a phone ([Load a build](#load-a-build)). In each browser, pair a Nexorious
 and run one Handoff per Storefront, each with a real account, and check that the Storefront
-connects in Nexorious:
+connects in Nexorious (for Battle.net, that its Sync starts):
 
 | Storefront | Firefox | Chrome | Firefox for Android |
 |---|---|---|---|
@@ -140,6 +150,7 @@ connects in Nexorious:
 | Amazon Games | [ ] | [ ] | [ ] |
 | Nintendo eShop | [ ] | [ ] | [ ] |
 | Steam (the store sign-in, on a connected Steam) | [ ] | [ ] | [ ] |
+| Battle.net (signed in, and starting signed out) | [ ] | [ ] | [ ] |
 
 Each release starts with a hand-written summary, drafted, approved and added the way Nexorious's
 is ([Cutting a release](../docs/agents/releasing.md#cutting-a-release), steps 4 to 7 and 9). It

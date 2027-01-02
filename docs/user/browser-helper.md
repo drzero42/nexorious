@@ -9,6 +9,8 @@ You install the Browser helper in Firefox (on the desktop or on Android) or Chro
 
 It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG**, **Amazon Games** and the **Nintendo eShop**, and it gets **Steam**'s optional [store sign-in](sync.md#what-a-steam-connection-stores), which brings in your DLC. Connecting Steam itself stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over.
 
+For **Battle.net**, which you do not connect, it reads the list of your games instead of a sign-in: see [Syncing Battle.net with it](#syncing-battlenet-with-it).
+
 ## Installing it
 
 The helper is on [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/nexorious-browser-helper/) for Firefox, including Firefox for Android, and in the [Chrome Web Store](https://chromewebstore.google.com/detail/hpnmjelgjhlbkndcpiickgloidjmpfno) for Chrome. While no helper is paired, each supported storefront's connection form links to both.
@@ -45,6 +47,16 @@ For **Steam**, connect it with your Web API key first; the button is then under 
 
 The helper doesn't run in private windows. To connect a second account on the same store, keep it apart from your usual one: in Firefox on the desktop, start the Handoff from a tab in another container, and the store's tab opens in that container too; in Chrome, use another browser profile.
 
+## Syncing Battle.net with it
+
+Nexorious keeps no Battle.net sign-in ([why](sync.md#syncing-battlenet)), so here the helper hands over the list of your games, and no sign-in. On **Battle.net** on the **Sync** page, choose **Get my games from this browser**:
+
+1. Choose **Allow** in the helper's window, which asks for the list of your games on Battle.net. The first time, the browser also asks you to let the helper use account.battle.net.
+2. The helper opens your Battle.net account page in a new tab. Sign in there if it asks you to.
+3. The helper reads the two pages the card would have you copy, closes the tab and hands them to Nexorious, which starts the sync.
+
+The classic games page lists your CD keys. The helper removes them before the list leaves the tab. If Battle.net does not answer with the two lists, the helper stops and Nexorious says so; try again, or paste the pages as the card describes. The button is there once your helper is new enough to know Battle.net.
+
 ## What it sees and keeps
 
-The helper reads only the store's sign-in, only during a Handoff you allowed, and only in the tab it opened, and it hands it to nothing but the paired Nexorious page that asked. It keeps only your list of Pairings, never a sign-in; the full details are in its [privacy policy](../browser-helper-privacy.md).
+The helper reads only the store's sign-in, or on Battle.net the list of your games, only during a Handoff you allowed, and only in the tab it opened, and it hands it to nothing but the paired Nexorious page that asked. It keeps only your list of Pairings, never a sign-in or a list of games; the full details are in its [privacy policy](../browser-helper-privacy.md).
