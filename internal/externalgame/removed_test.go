@@ -153,3 +153,31 @@ func TestMarkUnavailable_AGameListedAgainIsASubscriptionAgain(t *testing.T) {
 		t.Errorf("copy of a game listed again = %q, want subscription", got)
 	}
 }
+
+// A lapsed subscription title the storefront still lists does not keep the
+// Copy a subscription when the active title leaves: no game gives it that
+// status any more (#2272).
+func TestMarkUnavailable_ALapsedTitleDoesNotKeepTheCopyASubscription(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := seedUser(t)
+	seedGame(t, 900, "Ghost of Tsushima")
+	title := func(externalID, ownership string) string {
+		return egtest.Insert(t, testDB, egtest.Game{
+			UserID: userID, Storefront: "playstation-store", ExternalID: externalID, Title: "Ghost of Tsushima",
+			ResolvedIGDBID: 900, OwnershipStatus: ownership, Platforms: []string{"playstation-5"},
+		})
+	}
+	active := title("PPSA05031_00", "subscription")
+	title("PPSA03208_00", "no_longer_owned")
+	if _, err := WriteToLibrary(ctx, testDB, userID, active); err != nil {
+		t.Fatalf("WriteToLibrary: %v", err)
+	}
+
+	if _, err := MarkUnavailable(ctx, testDB, active); err != nil {
+		t.Fatalf("MarkUnavailable: %v", err)
+	}
+	if got := copyOwnership(t, userID, "playstation-5"); got != "no_longer_owned" {
+		t.Errorf("copy = %q, want no_longer_owned", got)
+	}
+}

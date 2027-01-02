@@ -141,7 +141,8 @@ func PrunePlatforms(ctx context.Context, db bun.IDB, id string, keep []string) e
 // its 'removed' row once.
 //
 // A game that leaves takes its subscription Copies to no_longer_owned, on each
-// platform no game the storefront still lists writes to (siblingOwnership):
+// platform no game the storefront still lists gives a higher ownership
+// (siblingOwnership):
 // the account cannot play them any more. Run it inside a transaction, so the
 // game and its Copies change together.
 func MarkUnavailable(ctx context.Context, db bun.IDB, id string) (bool, error) {
@@ -169,9 +170,10 @@ func MarkUnavailable(ctx context.Context, db bun.IDB, id string) (bool, error) {
 	).Scan(ctx, &platforms); err != nil {
 		return false, fmt.Errorf("load platforms of removed game: %w", err)
 	}
+	// A listed game that is itself no longer owned (a lapsed subscription
+	// title) does not keep the Copy a subscription.
 	platforms = slices.DeleteFunc(platforms, func(p string) bool {
-		_, written := siblings[p]
-		return written
+		return siblings[p].Rank() > enum.OwnershipNoLongerOwned.Rank()
 	})
 	if err := usergame.LowerLostSubscription(ctx, db, eg.UserID, *eg.ResolvedIGDBID, eg.Storefront, platforms); err != nil {
 		return false, err

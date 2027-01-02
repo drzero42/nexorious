@@ -6,7 +6,7 @@ We decided that a sync that marks a game removed sets the `subscription` Copies 
 
 Only a `subscription` Copy is lowered, whether a sync or the user set it. A Copy that is `owned`, `borrowed` or `rented` stays. A storefront that stops listing a bought game has usually delisted it, and the user still has it; a `borrowed` or `rented` is the user's own arrangement, as in [ADR 0018](0018-a-sync-may-lower-owned-to-subscription.md).
 
-A Copy is lowered only when no game the storefront still lists writes to it, by the rule ADR 0018 gave a Copy several storefront titles write: the account's other games on the storefront matched to the same game, still listed and not skipped. While one remains, the Copy keeps the ownership those games give it, so a game the account has both bought and through a subscription stays `owned` when the subscription title goes. When two titles leave in one sync, the one handled last lowers the Copy, so the order does not matter.
+A Copy is lowered only when no game the storefront still lists writes to it, by the rule ADR 0018 gave a Copy several storefront titles write: the account's other games on the storefront matched to the same game, still listed and not skipped. A title the storefront still lists as `no_longer_owned`, a lapsed one, does not keep the Copy a subscription. While another remains, the Copy keeps the ownership those games give it, so a game the account has both bought and through a subscription stays `owned` when the subscription title goes. When two titles leave in one sync, the one handled last lowers the Copy, so the order does not matter.
 
 A game the storefront lists again needs nothing new: a sync raises `no_longer_owned` by rank, so a renewed membership brings its games back as `subscription`.
 
