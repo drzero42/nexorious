@@ -32,8 +32,8 @@ interface PlatformChangeSet {
  * Diffs the persisted platform rows against the edited selections by row id.
  * - selections without an `id` are adds, carrying their edited detail state
  * - original rows whose id is no longer selected are removes
- * - selected rows whose storefront (from the selection) or ownership/date/hours
- *   (from `details`) changed are updates
+ * - selected rows whose platform or storefront (from the selection) or
+ *   ownership/date/hours (from `details`) changed are updates
  *
  * `details` is keyed by the row's client `key` (present on every selection,
  * persisted or not), so both adds and updates resolve their detail state the
@@ -79,6 +79,7 @@ export function planPlatformChanges(
     };
 
     const changed =
+      o.platform !== s.platform ||
       (o.storefront ?? '') !== (s.storefront ?? '') ||
       o.hours_played !== d.hoursPlayed ||
       o.ownership_status !== d.ownershipStatus ||
@@ -87,7 +88,7 @@ export function planPlatformChanges(
     if (changed) {
       updates.push({
         id: s.id,
-        platform: o.platform ?? '',
+        platform: s.platform,
         // '' is the explicit "clear to NULL" signal; undefined would be dropped
         // from the request and keep the old storefront (#1501).
         storefront: s.storefront ?? '',

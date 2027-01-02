@@ -268,6 +268,36 @@ describe('GameEditForm', () => {
     expect(hooks.removePlatform).not.toHaveBeenCalled();
   });
 
+  it("saves a copy's changed platform (#2279)", async () => {
+    const user = userEvent.setup();
+    state.platforms = [
+      ...mockPlatformsData,
+      { ...mockPlatformsData[0], name: 'mac', display_name: 'Mac' },
+    ];
+
+    render(<GameEditForm game={mockGame} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Change platform: PC' }));
+    await user.click(screen.getByRole('option', { name: /Mac$/ }));
+    await user.click(screen.getAllByRole('button', { name: /save changes/i })[0]);
+
+    await waitFor(() =>
+      expect(hooks.updatePlatform).toHaveBeenCalledWith({
+        userGameId: mockGame.id,
+        platformAssociationId: 'ugp-1',
+        data: {
+          platform: 'mac',
+          storefront: 'steam',
+          hoursPlayed: 10,
+          ownershipStatus: OwnershipStatus.OWNED,
+          acquiredDate: '2024-01-15',
+        },
+      }),
+    );
+    expect(hooks.addPlatform).not.toHaveBeenCalled();
+    expect(hooks.removePlatform).not.toHaveBeenCalled();
+  });
+
   describe("a Copy's platform list", () => {
     const PLATFORMS = [
       { name: 'android', display_name: 'Android', igdb_platform_ids: [34], storefronts: [] },

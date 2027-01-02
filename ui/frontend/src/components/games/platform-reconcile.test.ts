@@ -51,6 +51,42 @@ describe('planPlatformChanges', () => {
     ]);
   });
 
+  it.each([
+    ['only the platform', undefined, undefined, ''],
+    ['the platform and the storefront', undefined, 'rockstar-store', 'rockstar-store'],
+    ['the platform under a kept storefront', 'steam', 'steam', 'steam'],
+  ])(
+    'updates the same copy on a change of %s, keeping its other details (#2279)',
+    (_, oldStorefront, newStorefront, sent) => {
+      const original = [
+        orig('ugp-1', 'xbox-series', oldStorefront, {
+          hours_played: 10,
+          ownership_status: OwnershipStatus.BORROWED,
+          acquired_date: '2024-01-15',
+        }),
+      ];
+      const selections = [
+        { key: 'ugp-1', id: 'ugp-1', platform: 'pc-windows', storefront: newStorefront },
+      ];
+      const details = { 'ugp-1': detail(10, OwnershipStatus.BORROWED, '2024-01-15') };
+
+      expect(planPlatformChanges(original, selections, details)).toEqual({
+        adds: [],
+        removes: [],
+        updates: [
+          {
+            id: 'ugp-1',
+            platform: 'pc-windows',
+            storefront: sent,
+            hoursPlayed: 10,
+            ownershipStatus: OwnershipStatus.BORROWED,
+            acquiredDate: '2024-01-15',
+          },
+        ],
+      });
+    },
+  );
+
   it('removes the correct row id and leaves the sibling when a duplicate is deleted (#846)', () => {
     const original = [orig('ugp-1', 'pc', 'steam'), orig('ugp-2', 'pc', undefined)];
     const selections = [{ key: 'ugp-1', id: 'ugp-1', platform: 'pc', storefront: 'steam' }];
