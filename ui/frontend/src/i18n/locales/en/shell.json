@@ -154,10 +154,9 @@
     "unseen": "new changelog entries",
     "unavailable": "The changelog is unavailable for this build.",
     "upToDate": "You're up to date — nothing new since you last looked.",
-    "viewFull": "View full changelog"
-  },
-  "docs": {
-    "onThisPage": "On this page"
+    "viewFull": "View full changelog",
+    "version": "Version",
+    "notes": "Release notes"
   },
   "starRating": {
     "rated": "Rated {{value}} out of 5 stars",
