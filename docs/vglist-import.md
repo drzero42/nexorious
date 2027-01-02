@@ -174,6 +174,7 @@ This is the only non-trivial part of the vglist mapper, because vglist gives two
 | Uplay / Ubisoft Connect / Ubisoft Store | `uplay` | `pc-windows` | pc-windows |
 | GamersGate | `gamersgate` | `pc-windows` | pc-windows |
 | Battle.net / Battlenet / Blizzard Battle.net / Blizzard | `battle-net` | `pc-windows` | pc-windows, mac |
+| Rockstar / Rockstar Store / Rockstar Games / Rockstar Games Launcher | `rockstar-store` | `pc-windows` | pc-windows |
 | Google Play (Store) | `google-play-store` | `android` | android |
 | Apple App Store / App Store | `apple-app-store` | `ios` | ios, mac, visionos |
 | PlayStation Store / PlayStation Network / PSN | `playstation-store` | _(none)_ | playstation-3/4/5, playstation-vita, playstation-psp |

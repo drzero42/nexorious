@@ -415,4 +415,14 @@ func TestMigration_PlatformStorefrontSeedData(t *testing.T) {
 	if strings.Join(battleNet, ",") != "mac,pc-windows" {
 		t.Errorf("battle-net associations = %v, want [mac pc-windows]", battleNet)
 	}
+
+	// Rockstar Store: manual-only storefront on exactly pc-windows (#2267).
+	var rockstar []string
+	if err := testDB.NewSelect().Table("platform_storefronts").Column("platform").
+		Where("storefront = ?", "rockstar-store").Scan(context.Background(), &rockstar); err != nil {
+		t.Fatalf("query rockstar-store associations: %v", err)
+	}
+	if strings.Join(rockstar, ",") != "pc-windows" {
+		t.Errorf("rockstar-store associations = %v, want [pc-windows]", rockstar)
+	}
 }
