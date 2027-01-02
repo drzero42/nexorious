@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/drzero42/nexorious/compare/browser-helper-v0.3.0...browser-helper-v0.4.0) (2027-01-02)
+
+
+### Features
+
+* sync the Epic Games Store without legendary ([#2218](https://github.com/drzero42/nexorious/issues/2218)) ([a101de6](https://github.com/drzero42/nexorious/commit/a101de6b9a7d35231438b08d1479b7a766f2a2f5))
+
 ## [0.3.0](https://github.com/drzero42/nexorious/compare/browser-helper-v0.2.0...browser-helper-v0.3.0) (2026-12-25)
 
 ### Summary
