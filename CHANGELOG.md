@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.122.0 (2027-01-02)
+
+### Summary
+
+Happy New Year! January is when people resolve to lose weight, and Nexorious got a head start over the holidays. The last few releases dropped the PostgreSQL client tools and legendary, and this one drops nile, the last outside program the server ran. Amazon Games now syncs from inside the server, like every other store. With nothing else left to carry, the container image moves to distroless: it holds the server and nothing more, with no shell, no Python and no package manager, and it is about a third of the size it was at Christmas.
+
+As with most resolutions, the gym comes next. The default memory limits date from when a sync could start another program next to the server. The coming releases will measure what Nexorious really needs on a large library, trim what is wasteful and set the defaults from that. Until then, the server already gets more of its container to itself: 320 MiB of the default 384, up from 224.
+
+It wasn't all dieting. Humble Choice members get their Vault synced, subscription games that leave a store stop claiming you still have them, and MQTT notifications are back.
+
+* **Amazon Games** syncs without nile. Everyone who has it connected must connect it again, once (see Upgrading).
+* **Container image:** built on distroless, with only the server in it. It has no shell and no `nexctl`; the only thing `docker exec` or `kubectl exec` can run is `/app/nexorious`.
+* **Humble Bundle Vault:** the games in the Vault of a Humble Choice membership are brought in as subscription games. Thanks to @Jorgeproduba for the report. A Humble sync also waits out a rate limit now instead of failing at once.
+* **Subscription games** that a store stops listing are marked as no longer owned, and come back as subscription games if the store lists them again. [What happens when a store stops listing a game](https://nexorious.org/user/sync/#when-a-store-stops-listing-a-game).
+* **MQTT** notification channels can be created again. Channels saved before they were refused work without changes.
+* **Storefronts:** Rockstar Store can be chosen for a PC copy. UPlay is now shown as Ubisoft Connect, and Origin as EA app.
+* Also: a changed platform of a copy is saved on the edit page, a small pencil on the cover replaces the Change cover button, and the server accepts one restore upload at a time.
+
+### Upgrading
+
+* **Connect Amazon Games again.** The first sync after the upgrade fails as a sign-in failure until you do. If you don't want the old device left on your Amazon account, disconnect Amazon Games before upgrading: afterwards Nexorious can't remove it.
+* **Rolling back is safe**, but an Amazon Games connection made on this release doesn't work on an older one. Connect again there.
+* **The image has no shell and no `nexctl`.** Create the first admin in the browser, or with `nexctl` from another machine. [An instance that is not reachable yet](https://nexorious.org/admin/first-run/#an-instance-that-is-not-reachable-yet) says how.
+* **If you run Nexorious without the container image or the Nix package,** you can uninstall nile.
+* **If you use the API:** the `disabled` fields on storefronts and the error code `notification_service_not_supported` are gone.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: sync Amazon Games without nile by @drzero42 in https://github.com/drzero42/nexorious/pull/2255
+### Features
+* feat: change a cover with a small pencil on it by @drzero42 in https://github.com/drzero42/nexorious/pull/2261
+* feat: build the container image on distroless, with only the server in it by @drzero42 in https://github.com/drzero42/nexorious/pull/2262
+* feat: sync Humble Bundle through go-humblebundle by @drzero42 in https://github.com/drzero42/nexorious/pull/2274
+* feat: a subscription game the storefront stops listing becomes no longer owned by @drzero42 in https://github.com/drzero42/nexorious/pull/2276
+* feat: allow MQTT notification channels again by @drzero42 in https://github.com/drzero42/nexorious/pull/2277
+* feat: add Rockstar Store as a manual storefront by @drzero42 in https://github.com/drzero42/nexorious/pull/2278
+* feat: sync the Humble Bundle Vault by @drzero42 in https://github.com/drzero42/nexorious/pull/2280
+* feat: show UPlay as Ubisoft Connect and Origin/EA App as EA app by @drzero42 in https://github.com/drzero42/nexorious/pull/2282
+### Bug fixes
+* fix: accept one restore upload at a time by @drzero42 in https://github.com/drzero42/nexorious/pull/2252
+* fix: stop saying a stopped Epic sync keeps its progress by @drzero42 in https://github.com/drzero42/nexorious/pull/2257
+* fix: save a changed platform of a copy on the edit page by @drzero42 in https://github.com/drzero42/nexorious/pull/2281
+### Dependencies
+* fix(deps): update module github.com/jackc/pgx/v5 to v5.14.1 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2241
+* fix(deps): update module github.com/nicholas-fedor/shoutrrr to v0.29.0 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2270
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.121.0...v0.122.0
+
 ## 0.121.0 (2026-12-30)
 
 ### Summary
