@@ -15,6 +15,8 @@ The rest of ADR 0018 applies unchanged:
 
 The change is recorded in the sync's Diff as a status change, the same row ADR 0018's lowering gets.
 
+A storefront that stops listing a subscription game, where this one keeps listing it, is covered by [ADR 0026](0026-a-removed-subscription-game-is-no-longer-owned.md).
+
 ## Considered options
 
 - **Lowering only from `subscription`.** Rejected. An install that never synced between ADR 0018's correction and this change would keep its lapsed PS Plus titles `owned`, and no later sync would correct them.

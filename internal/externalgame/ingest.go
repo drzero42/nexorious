@@ -7,12 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/usergame"
 )
 
 // Sighting is one game as a storefront listed it at a sync.
@@ -136,15 +139,46 @@ func PrunePlatforms(ctx context.Context, db bun.IDB, id string, keep []string) e
 // MarkUnavailable marks the External game id unavailable: the storefront no
 // longer lists it. It reports whether it changed the row, so a caller writes
 // its 'removed' row once.
+//
+// A game that leaves takes its subscription Copies to no_longer_owned, on each
+// platform no game the storefront still lists gives a higher ownership
+// (siblingOwnership):
+// the account cannot play them any more. Run it inside a transaction, so the
+// game and its Copies change together.
 func MarkUnavailable(ctx context.Context, db bun.IDB, id string) (bool, error) {
-	res, err := db.NewRaw(
-		`UPDATE external_games SET is_available = false, updated_at = now() WHERE id = ? AND is_available = true`, id,
-	).Exec(ctx)
+	var eg models.ExternalGame
+	err := db.NewRaw(
+		`UPDATE external_games SET is_available = false, updated_at = now() WHERE id = ? AND is_available = true RETURNING *`, id,
+	).Scan(ctx, &eg)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("mark game unavailable: %w", err)
 	}
-	n, _ := res.RowsAffected() //nolint:errcheck // pgdriver always reports RowsAffected
-	return n > 0, nil
+	// An unmatched or skipped game has written no Copy.
+	if eg.ResolvedIGDBID == nil || eg.IsSkipped {
+		return true, nil
+	}
+	siblings, err := siblingOwnership(ctx, db, eg)
+	if err != nil {
+		return false, err
+	}
+	var platforms []string
+	if err := db.NewRaw(
+		`SELECT platform FROM external_game_platforms WHERE external_game_id = ?`, eg.ID,
+	).Scan(ctx, &platforms); err != nil {
+		return false, fmt.Errorf("load platforms of removed game: %w", err)
+	}
+	// A listed game that is itself no longer owned (a lapsed subscription
+	// title) does not keep the Copy a subscription.
+	platforms = slices.DeleteFunc(platforms, func(p string) bool {
+		return siblings[p].Rank() > enum.OwnershipNoLongerOwned.Rank()
+	})
+	if err := usergame.LowerLostSubscription(ctx, db, eg.UserID, *eg.ResolvedIGDBID, eg.Storefront, platforms); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // AutoMatch is the write of a confident match found by the match worker's

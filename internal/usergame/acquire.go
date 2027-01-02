@@ -384,6 +384,26 @@ func syncLowers(in PlatformInput, existing *enum.OwnershipStatus, incoming enum.
 	}
 }
 
+// LowerLostSubscription sets the user's subscription Copies of gameID from
+// storefront on platforms to no_longer_owned: the storefront stopped listing
+// the last game that wrote them, so the account no longer has them. A Copy
+// that is owned, borrowed or rented stays. Only a sync calls it, for the
+// platforms no game the storefront still lists writes to (ADR 0026).
+func LowerLostSubscription(ctx context.Context, db bun.IDB, userID string, gameID int32, storefront string, platforms []string) error {
+	if len(platforms) == 0 {
+		return nil
+	}
+	if _, err := db.NewRaw(
+		`UPDATE user_game_platforms SET ownership_status = ?, updated_at = now()
+		 WHERE user_game_id IN (SELECT id FROM user_games WHERE user_id = ? AND game_id = ?)
+		   AND storefront = ? AND platform IN (?) AND ownership_status = ?`,
+		enum.OwnershipNoLongerOwned, userID, gameID, storefront, bun.List(platforms), enum.OwnershipSubscription,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("lower lost subscription: %w", err)
+	}
+	return nil
+}
+
 // effectiveOwnership is the ownership status a platform row gets: the input's,
 // or owned when the input leaves it unset or empty.
 func effectiveOwnership(in PlatformInput) enum.OwnershipStatus {

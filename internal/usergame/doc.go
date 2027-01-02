@@ -9,8 +9,10 @@
 // trimmed, 1–MaxTagNameLen characters, unique per user ignoring case through
 // the tags_user_id_lower_name_key index), and creating, renaming, recolouring
 // and deleting a tag (CreateTag, UpdateTag, DeleteTag). These, the admin
-// reset's DeleteForAllUsers and DeleteAllTags, and the write of a Custom cover
-// (SetCustomCover, RemoveCustomCover) are single statements on the database
+// reset's DeleteForAllUsers and DeleteAllTags, the write of a Custom cover
+// (SetCustomCover, RemoveCustomCover) and a sync's lowering of the subscription
+// Copies of a game its storefront stopped listing (LowerLostSubscription, ADR
+// 0026) are single statements on the database
 // they are given rather than RunInTx operations.
 //
 // Each operation is a free function that runs in a transaction (RunInTx on the

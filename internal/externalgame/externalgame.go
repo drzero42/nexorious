@@ -10,7 +10,9 @@
 //
 // It also holds the library write (WriteToLibrary, WriteMatched), the ingest
 // side of a sync (Seen, RecordStoreIDLookup, MatchByStoreID, AutoMatch,
-// AutoSkip, MatchDLC, MatchUnderLock, PrunePlatforms, MarkUnavailable), the
+// AutoSkip, MatchDLC, MatchUnderLock, PrunePlatforms, and MarkUnavailable,
+// which also takes the subscription Copies of a game that left to no longer
+// owned, ADR 0026), the
 // store-link and reset writes (SetStoreLink, DeleteForStorefront,
 // DeleteForAllUsers), the read of the stored Store links a PlayStation Store
 // sync reuses as Store IDs (StoreLinks), and the read of a game's IGDB
