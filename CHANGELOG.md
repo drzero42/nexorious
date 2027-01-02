@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.123.0 (2027-01-02)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: sync a Battle.net library that your browser hands over by @drzero42 in https://github.com/drzero42/nexorious/pull/2288
+### Bug fixes
+* fix: fit the What's new dialog to its width, and jump between versions from a dropdown by @drzero42 in https://github.com/drzero42/nexorious/pull/2283
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.122.0...v0.123.0
+
 ## 0.122.0 (2027-01-02)
 
 ### Summary
