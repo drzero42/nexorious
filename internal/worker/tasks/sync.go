@@ -493,7 +493,8 @@ func recordRefusedExtras(ctx context.Context, tx bun.Tx, p DispatchSyncArgs, pri
 
 // sweep runs after a full, uninterrupted fetch: it removes platform rows no
 // longer present upstream, and marks the games that left the library
-// unavailable with their 'removed' rows. Every error is logged and the
+// unavailable with their 'removed' rows, which takes their subscription Copies
+// to no longer owned (ADR 0026). Every error is logged and the
 // dispatch carries on; a sweep that finds the Job no longer active stops.
 func (w *DispatchSyncWorker) sweep(ctx context.Context, p DispatchSyncArgs, fetchedIDs map[string]struct{}, seenPlatforms map[string][]string) {
 	for egID, platforms := range seenPlatforms {

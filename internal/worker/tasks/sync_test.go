@@ -20,6 +20,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/jobfailure"
@@ -974,6 +975,61 @@ func TestDispatchSync_RemovedGames_WritesSyncChange(t *testing.T) {
 
 	if removed := jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved); len(removed) != 1 || removed[0].Title != "Old Game" {
 		t.Errorf("removed lines = %+v, want one for Old Game", removed)
+	}
+}
+
+// A subscription game the storefront stops listing is no longer owned after
+// the sync, and the Diff lists it once, as removed, with no status change
+// (#2272).
+func TestDispatchSync_RemovedSubscriptionGame_IsNoLongerOwned(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := uuid.NewString()
+	jobID := uuid.NewString()
+	insertTestUser(t, testDB, userID)
+
+	_, _ = testDB.ExecContext(ctx,
+		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'playstation-store', 'pending', 'low', 0)`,
+		jobID, userID,
+	)
+	_, _ = testDB.NewRaw(
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (?, ?, 'playstation-store', 'daily')`,
+		uuid.NewString(), userID,
+	).Exec(ctx)
+
+	const igdbID = int32(801)
+	_, _ = testDB.ExecContext(ctx,
+		`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, 'Left PS Plus', now(), now())`, igdbID,
+	)
+	egID := egtest.Insert(t, testDB, egtest.Game{
+		UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA801", Title: "Left PS Plus",
+		OwnershipStatus: "subscription", ResolvedIGDBID: igdbID, Platforms: []string{"playstation-4"},
+	})
+	if _, err := externalgame.WriteToLibrary(ctx, testDB, userID, egID); err != nil {
+		t.Fatalf("WriteToLibrary: %v", err)
+	}
+
+	fakeAdapter := &fakeStorefrontAdapter{batches: [][]tasks.ExternalGameEntry{{
+		{ExternalID: "CUSA900", Title: "Kept Game", Platforms: []string{"playstation-4"}, OwnershipStatus: "owned"},
+	}}}
+	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(fakeAdapter), LC: newTestLC(t)}
+	_ = w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "playstation-store"}))
+
+	var ownership string
+	if err := testDB.NewRaw(
+		`SELECT ugp.ownership_status FROM user_game_platforms ugp JOIN user_games ug ON ug.id = ugp.user_game_id
+		 WHERE ug.user_id = ? AND ug.game_id = ?`, userID, igdbID,
+	).Scan(ctx, &ownership); err != nil {
+		t.Fatalf("read copy: %v", err)
+	}
+	if ownership != "no_longer_owned" {
+		t.Errorf("copy ownership = %q, want no_longer_owned", ownership)
+	}
+	if removed := jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved); len(removed) != 1 || removed[0].Title != "Left PS Plus" {
+		t.Errorf("removed lines = %+v, want one for Left PS Plus", removed)
+	}
+	if changed := jdtest.Lines(t, testDB, jobID, enum.ChangeStatusChanged); len(changed) != 0 {
+		t.Errorf("status change lines = %+v, want none", changed)
 	}
 }
 
