@@ -19,6 +19,6 @@
     "@fontsource/geist-sans": "^6.0.0",
     "astro": "^7.5.2",
     "sharp": "^0.35.6",
-    "starlight-links-validator": "^0.27.2"
+    "starlight-links-validator": "^0.28.0"
   }
 }
