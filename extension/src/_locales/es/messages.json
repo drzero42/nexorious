@@ -3,7 +3,7 @@
     "message": "Asistente de navegador de Nexorious"
   },
   "extensionDescription": {
-    "message": "Entrega tus sesiones de las tiendas a tu Nexorious, para conectar una tienda sin copiar códigos a mano."
+    "message": "Entrega tus sesiones de las tiendas, o tu lista de juegos en una tienda, a tu Nexorious, para no copiar nada a mano."
   },
   "pairOffer": {
     "message": "Esta página es un Nexorious. Empareja el asistente de navegador con él para que este Nexorious pueda pedirle al asistente las sesiones de las tiendas."
@@ -86,6 +86,36 @@
       "storefront": {
         "content": "$1",
         "example": "Humble Bundle"
+      }
+    }
+  },
+  "approvalTitleGames": {
+    "message": "¿Entregar tu lista de juegos?"
+  },
+  "approvalQuestionGames": {
+    "message": "Este Nexorious pide la lista de tus juegos en $STOREFRONT$:",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Battle.net"
+      }
+    }
+  },
+  "approvalHowItWorksGames": {
+    "message": "Si lo permites, el asistente abre $STOREFRONT$ en una pestaña nueva. Inicia sesión allí si te lo pide. Después el asistente lee la lista de tus juegos, la entrega a este Nexorious y cierra la pestaña. No entrega ninguna sesión.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Battle.net"
+      }
+    }
+  },
+  "approvalPermissionNoteGames": {
+    "message": "El navegador también te pedirá que dejes al asistente usar $STOREFRONT$, para que pueda leer allí la lista de tus juegos.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Battle.net"
       }
     }
   },

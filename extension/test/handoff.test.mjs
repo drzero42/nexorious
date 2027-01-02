@@ -45,7 +45,7 @@ function createTestRule() {
     storefront: "test-store",
     name: "Test Store",
     hosts: STORE_HOSTS,
-    /** @type {{ value: string } | { navigate: string } | null} */
+    /** @type {{ value: string } | { navigate: string } | { failed: true } | null} */
     answer: null,
     /** @type {string[] | undefined} the JSON pages whose bodies the rule needs */
     jsonPages: undefined,
@@ -159,7 +159,7 @@ test("a full Handoff: approval, the Storefront tab, a value after a cookie chang
   assert.match(approval.url ?? "", /^moz-extension:\/\/helper\/approval\.html\?handoff=\d+$/);
   assert.deepEqual(
     await fromApprovalWindow(browser, { type: "approval-details" }),
-    { storefront: "Test Store", origin: NEXORIOUS, hosts: STORE_HOSTS, needsPermission: false },
+    { storefront: "Test Store", handsOver: "sign-in", origin: NEXORIOUS, hosts: STORE_HOSTS, needsPermission: false },
   );
   assert.deepEqual(received, [], "nothing is answered while the user decides");
 
@@ -496,7 +496,7 @@ test("in a browser without windows (Firefox for Android) the approval page opens
   assert.deepEqual(browser.tabs.created, [{ url: "moz-extension://helper/approval.html?handoff=1", active: true }]);
   assert.deepEqual(
     await fromApprovalWindow(browser, { type: "approval-details" }),
-    { storefront: "Test Store", origin: NEXORIOUS, hosts: STORE_HOSTS, needsPermission: false },
+    { storefront: "Test Store", handsOver: "sign-in", origin: NEXORIOUS, hosts: STORE_HOSTS, needsPermission: false },
   );
 
   await approve(browser);
@@ -746,4 +746,86 @@ test("a Steam Handoff never hands over a cookie Steam has ended, and waits for t
   browser.cookies.onChanged.dispatch({ cookie: { ...cookie, storeId: "0" }, removed: false });
   await settle();
   assert.deepEqual(results(received), [{ type: "result", value: "new-t0ken" }]);
+});
+
+test("a rule that answers failed ends the Handoff as failed: the Storefront tab closes and nothing is handed over", async () => {
+  const { browser, rule, clock } = await setUp();
+  const { received } = await requestHandoff(browser);
+  await approve(browser);
+
+  rule.answer = { failed: true };
+  clock.tick();
+  await settle();
+
+  assert.equal(storefrontTab(browser), undefined, "the Storefront tab is closed");
+  assert.deepEqual(results(received), [{ type: "result", error: "failed" }]);
+  assert.equal(clock.running, 0);
+});
+
+/** A Battle.net Handoff, approved, whose tab is on Blizzard's sign-in, which the helper may not read. */
+async function setUpBattleNetHandoff() {
+  const context = await setUp();
+  const { browser } = context;
+  browser.permissions.granted.add("https://account.battle.net/*");
+  const { received } = await requestHandoff(browser, { storefront: "battle-net" });
+  const details = await fromApprovalWindow(browser, { type: "approval-details" });
+  await approve(browser);
+  const tab = /** @type {NonNullable<ReturnType<typeof storefrontTab>>} */ (storefrontTab(browser));
+  /** @type {{ url?: string }} */ (tab).url = undefined;
+  /** The page the account site answers the tab's requests from, once the user is signed in. */
+  const page = {
+    responses: {
+      "/api/games-and-subs": { status: 200, body: '{"gameAccounts":[{"localizedGameName":"Overwatch"}]}' },
+      "/api/classic-games": { status: 200, body: '{"classicGames":[{"localizedGameName":"Diablo II","cdKeys":["s3cret"]}]}' },
+    },
+    /** @type {string[] | undefined} */
+    fetched: undefined,
+  };
+  browser.scripting.pages.set(tab.id, page);
+  return { ...context, received, details, tab, page };
+}
+
+test("the approval window is told that a Battle.net Handoff hands over games, not a sign-in", async () => {
+  const { details } = await setUpBattleNetHandoff();
+  assert.deepEqual(details, {
+    storefront: "Battle.net",
+    handsOver: "games",
+    origin: NEXORIOUS,
+    hosts: ["https://account.battle.net/*"],
+    needsPermission: false,
+  });
+});
+
+test("a Battle.net Handoff waits through the sign-in, then reads each list once however often it is checked, and hands both over", async () => {
+  const { browser, clock, received, tab, page, logged } = await setUpBattleNetHandoff();
+  clock.tick();
+  await settle();
+  assert.deepEqual(results(received), [], "nothing while the user signs in");
+  assert.equal(page.fetched, undefined);
+
+  Object.assign(tab, { url: "https://account.battle.net/overview", status: "complete" });
+  browser.tabs.onUpdated.dispatch(tab.id, { status: "complete" }, tab);
+  browser.tabs.onUpdated.dispatch(tab.id, { title: "Account" }, tab);
+  clock.tick();
+  await settle();
+
+  assert.deepEqual(page.fetched, ["/api/games-and-subs", "/api/classic-games"]);
+  assert.equal(storefrontTab(browser), undefined, "the tab is closed");
+  const [result] = results(received);
+  assert.deepEqual(JSON.parse(String(result.value)), {
+    games_and_subs: '{"gameAccounts":[{"localizedGameName":"Overwatch"}]}',
+    classic_games: '{"classicGames":[{"localizedGameName":"Diablo II"}]}',
+  });
+  assert.ok(!JSON.stringify(logged).includes("Overwatch") && !JSON.stringify(logged).includes("sign-in"), "no game is logged, and no sign-in spoken of");
+});
+
+test("a Battle.net Handoff fails when the account page answers a list with something else, and no list is handed over", async () => {
+  const { browser, received, tab, page } = await setUpBattleNetHandoff();
+  page.responses["/api/classic-games"] = { status: 403, body: "Forbidden" };
+
+  Object.assign(tab, { url: "https://account.battle.net/overview", status: "complete" });
+  browser.tabs.onUpdated.dispatch(tab.id, { status: "complete" }, tab);
+  await settle();
+
+  assert.deepEqual(results(received), [{ type: "result", error: "failed" }]);
 });

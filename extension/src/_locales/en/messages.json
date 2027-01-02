@@ -4,7 +4,7 @@
     "description": "The add-on's name, shown in the browser's add-on list and store."
   },
   "extensionDescription": {
-    "message": "Hands your storefront sign-ins to your Nexorious, so you connect a storefront without copying codes by hand.",
+    "message": "Hands your storefront sign-ins, or your list of games on a storefront, to your Nexorious, so you copy nothing by hand.",
     "description": "The add-on's description, shown in the browser's add-on list and store."
   },
   "pairOffer": {
@@ -110,6 +110,40 @@
       "storefront": {
         "content": "$1",
         "example": "Humble Bundle"
+      }
+    }
+  },
+  "approvalTitleGames": {
+    "message": "Hand over your list of games?",
+    "description": "Title of the approval window for a Handoff that hands over the list of the user's games on a storefront, not a sign-in (Battle.net)."
+  },
+  "approvalQuestionGames": {
+    "message": "This Nexorious asks for the list of your games on $STOREFRONT$:",
+    "description": "Approval window, for a list of games: which storefront's list the Nexorious asks for. The Nexorious's address follows on its own line.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Battle.net"
+      }
+    }
+  },
+  "approvalHowItWorksGames": {
+    "message": "If you allow it, the helper opens $STOREFRONT$ in a new tab. Sign in there if it asks you to. The helper then reads the list of your games, hands it to this Nexorious and closes the tab. It hands over no sign-in.",
+    "description": "Approval window, for a list of games: what happens after Allow.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Battle.net"
+      }
+    }
+  },
+  "approvalPermissionNoteGames": {
+    "message": "The browser will also ask you to let the helper use $STOREFRONT$, so it can read the list of your games there.",
+    "description": "Approval window, for a list of games, the first time for a storefront: Allow also shows the browser's permission prompt.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Battle.net"
       }
     }
   },

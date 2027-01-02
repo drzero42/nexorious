@@ -23,8 +23,11 @@
 //   { type: "unpaired" }                    this origin is no longer paired
 //   { type: "progress", id, state: "waiting" }
 //                                           the Storefront tab is open and the
-//                                           helper waits for a sign-in
-//   { type: "result", id, value }           the sign-in; the Handoff is over
+//                                           helper waits for a sign-in, or
+//                                           to read Battle.net's lists
+//   { type: "result", id, value }           the sign-in, or Battle.net's two
+//                                           lists of games as one JSON object;
+//                                           the Handoff is over
 //   { type: "result", id, error }           the Handoff ended without one;
 //                                           `error` is one of HANDOFF_ERRORS
 //

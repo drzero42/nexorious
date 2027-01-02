@@ -32,7 +32,7 @@ class FakeElement {
  * details request with `details`; `answers` collects the user's answers it
  * sends.
  *
- * @param {{ needsPermission: boolean } | null} details
+ * @param {{ needsPermission: boolean, handsOver?: string } | null} details
  */
 async function openApprovalWindow(details) {
   const browser = createFakeBrowser();
@@ -42,7 +42,7 @@ async function openApprovalWindow(details) {
     const { type, handoff } = /** @type {{ type: string, handoff: number }} */ (message);
     assert.equal(handoff, 3);
     if (type === "approval-details") {
-      return details && { storefront: "Test Store", origin: "http://nas.home.arpa:8000", hosts: STORE_HOSTS, ...details };
+      return details && { storefront: "Test Store", handsOver: "sign-in", origin: "http://nas.home.arpa:8000", hosts: STORE_HOSTS, ...details };
     }
     answers.push(message);
     return true;
@@ -75,6 +75,9 @@ async function openApprovalWindow(details) {
     answers,
     /** @param {string} id */
     element: (id) => /** @type {FakeElement} */ (document.getElementById(id)),
+    get title() {
+      return /** @type {{ title?: string }} */ (document).title;
+    },
     get closed() {
       return closed;
     },
@@ -88,6 +91,25 @@ test("the window names the Storefront and the Nexorious that asks", async () => 
   assert.equal(approval.element("question").textContent, "approvalQuestion|Test Store");
   assert.equal(approval.element("origin").textContent, "http://nas.home.arpa:8000");
   assert.equal(approval.element("permission-note").hidden, true);
+});
+
+test("a Handoff for a sign-in asks for a sign-in", async () => {
+  const approval = await openApprovalWindow({ needsPermission: true });
+
+  assert.equal(approval.title, "approvalTitle");
+  assert.equal(approval.element("title").textContent, "approvalTitle");
+  assert.equal(approval.element("how-it-works").textContent, "approvalHowItWorks|Test Store");
+  assert.equal(approval.element("permission-note").textContent, "approvalPermissionNote|Test Store");
+});
+
+test("a Handoff for a list of games asks for the games, in every text of the window", async () => {
+  const approval = await openApprovalWindow({ needsPermission: true, handsOver: "games" });
+
+  assert.equal(approval.title, "approvalTitleGames");
+  assert.equal(approval.element("title").textContent, "approvalTitleGames");
+  assert.equal(approval.element("question").textContent, "approvalQuestionGames|Test Store");
+  assert.equal(approval.element("how-it-works").textContent, "approvalHowItWorksGames|Test Store");
+  assert.equal(approval.element("permission-note").textContent, "approvalPermissionNoteGames|Test Store");
 });
 
 test("the first Handoff for a Storefront asks for its host permission in the Allow click itself, then allows", async () => {

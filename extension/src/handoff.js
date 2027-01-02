@@ -1,13 +1,14 @@
 // A Handoff: the user approves it in the helper's own window (a tab in Firefox
 // for Android, which has no windows), the helper opens
-// the Storefront in a tab, waits until the Storefront's rule finds the sign-in
-// and hands it back to the page that asked. The background loads this file
+// the Storefront in a tab, waits until the Storefront's rule finds the value to
+// hand over (a sign-in, or Battle.net's list of games) and hands it back to the
+// page that asked. The background loads this file
 // after protocol.js and storefronts.js; background.js passes it the requests
 // from the content script's port.
 //
 // One Handoff runs at a time. It ends exactly once, with a value or an error,
 // or without an answer when the page that asked has gone away. It never
-// stores or logs the sign-in, only its length.
+// stores or logs the value, only its length.
 
 /** How often the waiting Handoff checks the rule without an event, in ms. */
 const HANDOFF_CHECK_INTERVAL_MS = 3000;
@@ -213,10 +214,15 @@ class Handoff {
     }
   }
 
-  /** What the approval window shows, and whether its Allow asks for host permission. */
+  /**
+   * What the approval window shows, what the Handoff hands over, which the
+   * window words its question by, and whether its Allow asks for host
+   * permission.
+   */
   async approvalDetails() {
     return {
       storefront: this.rule.name,
+      handsOver: this.rule.handsOver ?? "sign-in",
       origin: this.origin,
       hosts: this.rule.hosts,
       needsPermission: !(await api.permissions.contains({ origins: this.rule.hosts })),
@@ -383,7 +389,10 @@ class Handoff {
     }
     if (this.stage !== "waiting" || !found) return;
 
-    if ("value" in found && typeof found.value === "string" && found.value !== "") {
+    if ("failed" in found) {
+      this.log("the Storefront answered something the rule cannot hand over");
+      await this.end({ error: "failed" });
+    } else if ("value" in found && typeof found.value === "string" && found.value !== "") {
       await this.end({ value: found.value }, { focus: true });
     } else if ("navigate" in found && !this.steered.has(found.navigate)) {
       this.steered.add(found.navigate);
@@ -422,7 +431,7 @@ class Handoff {
     this.jsonPageListener = undefined;
 
     if (!result) this.log("the page went away");
-    else if ("value" in result) this.log(`got a sign-in of ${result.value.length} characters`);
+    else if ("value" in result) this.log(`got a value of ${result.value.length} characters`);
     else this.log(`ended: ${result.error}`);
 
     await Promise.allSettled([

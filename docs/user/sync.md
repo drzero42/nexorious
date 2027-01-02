@@ -117,7 +117,7 @@ Battle.net is the one storefront you do not connect. Nexorious stores no Battle.
 
 Blizzard's licence agreement is the reason: it forbids other software from connecting to Battle.net and collecting its data. A stored sign-in would have the Nexorious server sign in as you, by itself, for as long as the connection exists. Handing the games over keeps Nexorious away from Battle.net: your browser opens two pages you can open by hand, when you ask. The agreement does not expressly allow that either, so it is your choice to use it.
 
-To sync, open **Battle.net** on the **Sync** page:
+To sync, open **Battle.net** on the **Sync** page. With the [Browser helper](browser-helper.md#syncing-battlenet-with-it) paired, choose **Get my games from this browser** and the helper reads the two pages for you. Without it:
 
 1. Sign in at [account.battle.net](https://account.battle.net/).
 2. Open the two pages the card links to. Each shows a block of text. Copy all of it and paste it into the matching box. Firefox shows such a page as a list: choose **Raw Data** above it first, then copy.

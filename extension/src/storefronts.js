@@ -3,13 +3,14 @@
 // announces the Storefronts that have a rule here.
 
 /**
- * What a rule's check found: the sign-in value, a URL to send the Storefront
- * tab to (to a sign-in page when the user is signed out, or to the
- * Storefront's own check of the sign-in), or nothing yet. The Handoff sends
- * the tab to a URL at most once, so the user is not pulled back while signing
- * in.
+ * What a rule's check found: the value to hand over, a URL to send the
+ * Storefront tab to (to a sign-in page when the user is signed out, or to the
+ * Storefront's own check of the sign-in), that the Storefront answered
+ * something the rule cannot hand over, which ends the Handoff as failed, or
+ * nothing yet. The Handoff sends the tab to a URL at most once, so the user is
+ * not pulled back while signing in.
  *
- * @typedef {{ value: string } | { navigate: string } | null} RuleAnswer
+ * @typedef {{ value: string } | { navigate: string } | { failed: true } | null} RuleAnswer
  */
 
 /**
@@ -17,6 +18,9 @@
  * @property {string} storefront Nexorious's name for the Storefront (as in
  *   `storefronts.name`), which the page asks for a Handoff with.
  * @property {string} name The Storefront's name, shown in the approval window.
+ * @property {"games"} [handsOver] What the Handoff hands over when it is not
+ *   a sign-in: the list of the account's games (Battle.net, which Nexorious
+ *   keeps no sign-in for). The approval window words its question by it.
  * @property {string[]} hosts The host permissions (match patterns) the rule
  *   needs; the first Handoff for the Storefront asks for them.
  * @property {(request: { signInUrl?: string }) => string | null} startUrl The
@@ -27,7 +31,7 @@
  *   bodies the check needs. Firefox's JSON viewer refuses scripts, so in
  *   Firefox the Handoff reads these pages' bodies as they load in its tab.
  * @property {(context: RuleContext) => Promise<RuleAnswer>} check Looks at
- *   the Storefront tab for the sign-in. It never throws.
+ *   the Storefront tab for the value to hand over. It never throws.
  */
 
 /**
@@ -366,8 +370,95 @@ const steamRule = /** @type {StorefrontRule} */ ({
   },
 });
 
+/** Battle.net's account site, the only host the Battle.net rule may read. */
+const BATTLE_NET_ORIGIN = "https://account.battle.net";
+
+/**
+ * The account's two lists of games, as the Battle.net Sync takes them, asked
+ * for from inside the account page so the site answers its own page. The CD
+ * keys of the classic games are removed there: none leaves the tab. Null when
+ * the page cannot be read; failed when a list did not answer 200 with JSON.
+ * `/api/` is never asked for: it names the user's IP address.
+ *
+ * @param {number} tabId
+ * @returns {Promise<{ games_and_subs: string, classic_games: string } | { failed: true } | null>}
+ */
+async function battleNetLists(tabId) {
+  let injection;
+  try {
+    [injection] = await api.scripting.executeScript({
+      target: { tabId },
+      func: async () => {
+        /** @param {string} path */
+        const list = async (path) => {
+          const response = await fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" } });
+          if (response.status !== 200) throw new Error("not 200");
+          return JSON.parse(await response.text());
+        };
+        /** @type {(value: unknown) => unknown} */
+        const withoutCdKeys = (value) => {
+          if (Array.isArray(value)) return value.map(withoutCdKeys);
+          if (typeof value !== "object" || value === null) return value;
+          return Object.fromEntries(
+            Object.entries(value)
+              .filter(([key]) => key !== "cdKeys")
+              .map(([key, inner]) => [key, withoutCdKeys(inner)]),
+          );
+        };
+        try {
+          const gamesAndSubs = await list("/api/games-and-subs");
+          const classicGames = await list("/api/classic-games");
+          return { games_and_subs: JSON.stringify(gamesAndSubs), classic_games: JSON.stringify(withoutCdKeys(classicGames)) };
+        } catch {
+          return { failed: true };
+        }
+      },
+    });
+  } catch {
+    return null;
+  }
+  const result = /** @type {Record<string, unknown> | null | undefined} */ (injection?.result);
+  if (typeof result !== "object" || result === null) return null;
+  const { games_and_subs, classic_games } = result;
+  if (typeof games_and_subs !== "string" || typeof classic_games !== "string") return { failed: true };
+  return { games_and_subs, classic_games };
+}
+
+/**
+ * Battle.net: the account's games, not a sign-in, since Nexorious may not
+ * connect to Battle.net (ADR 0027). Signed out, the account page sends the
+ * tab to Blizzard's sign-in on other hosts, which the helper does not see,
+ * and back. The value is the two lists as one JSON object with the names the
+ * Battle.net Sync takes them under.
+ */
+const battleNetRule = /** @type {StorefrontRule} */ ({
+  storefront: "battle-net",
+  name: "Battle.net",
+  handsOver: "games",
+  hosts: [`${BATTLE_NET_ORIGIN}/*`],
+  startUrl: () => `${BATTLE_NET_ORIGIN}/overview`,
+  async check({ tab }) {
+    // Wait until the user is past the sign-in and the account page has loaded.
+    const url = tabUrl(tab);
+    if (!url || url.origin !== BATTLE_NET_ORIGIN || url.pathname.startsWith("/login")) return null;
+    if (tab.status !== "complete" || tab.id === undefined) return null;
+    const lists = await battleNetLists(tab.id);
+    if (lists === null || "failed" in lists) return lists;
+    return { value: JSON.stringify(lists) };
+  },
+});
+
 /** @type {StorefrontRule[]} */
-const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule, nintendoEShopRule, steamRule];
+const storefrontRules = [
+  humbleBundleRule,
+  playStationRule,
+  epicRule,
+  gogRule,
+  amazonGamesRule,
+  nintendoEShopRule,
+  steamRule,
+  battleNetRule,
+];
 
 /**
  * The rule for a Storefront, if the helper has one.

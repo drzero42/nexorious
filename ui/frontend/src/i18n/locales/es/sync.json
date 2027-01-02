@@ -453,6 +453,7 @@
       "title": "Sincronizar {{service}}",
       "description": "Battle.net no tiene conexión. Tu propio navegador lee tus juegos y tú se los entregas a Nexorious, que nunca inicia sesión en Battle.net. Por eso nunca se sincroniza por sí solo: vuelve aquí cuando tu biblioteca haya cambiado.",
       "why": "Por qué Battle.net es diferente",
+      "orPaste": "O pega tú las dos páginas:",
       "signIn": "Inicia sesión en <anchor>account.battle.net <icon /></anchor>.",
       "openGamesAndSubs": "Abre la <anchor>página de juegos y suscripciones <icon /></anchor>, copia todo el texto que muestra y pégalo en el primer cuadro. En Firefox, elige primero <strong>Datos sin procesar</strong> encima de la lista.",
       "openClassicGames": "Abre la <anchor>página de juegos clásicos <icon /></anchor> y pega su texto en el segundo cuadro. Incluye tus claves de CD; Nexorious las descarta y guarda solo los nombres de los juegos.",
@@ -623,6 +624,10 @@
     "signedIn": "Ya he iniciado sesión",
     "busy": "El asistente de navegador ya está obteniendo un inicio de sesión. Termina o cancela ese primero.",
     "failed": "El asistente de navegador no pudo obtener el inicio de sesión. Inténtalo de nuevo o pégalo a mano.",
+    "getGames": "Obtener mis juegos de este navegador",
+    "readGamesInTab": "Inicia sesión en la pestaña que se abrió, si te lo pide. Después el asistente de navegador lee tu lista de juegos.",
+    "gamesBusy": "El asistente de navegador está ocupado con otra solicitud. Termina o cancela esa primero.",
+    "gamesFailed": "El asistente de navegador no pudo leer tu lista de juegos. Inténtalo de nuevo o pega las dos páginas abajo.",
     "install": "O instala el <guide>asistente de navegador</guide> (<firefox>Firefox</firefox> · <chrome>Chrome</chrome>) y haz clic en su botón en esta página para emparejarlo."
   }
 }

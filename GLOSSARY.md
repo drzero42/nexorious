@@ -84,15 +84,15 @@ A user's stored sign-in to a Storefront, made when the user connects it. A Sync 
 _Avoid_: credentials (what a Connection stores), account, integration
 
 **Browser helper**:
-The Nexorious add-on for the user's web browser that hands a Storefront sign-in from the browser to Nexorious.
+The Nexorious add-on for the user's web browser that hands a Storefront sign-in, or for Battle.net the Handed-over library, from the browser to Nexorious.
 _Avoid_: extension, add-on, plugin (in user-facing text)
 
 **Handoff**:
-One round of the Browser helper getting a Storefront sign-in from the browser and giving it to Nexorious to make or renew a Connection, or to add a sign-in to one (Steam's store sign-in). The user starts it and approves it each time.
+One round of the Browser helper getting something from the browser and giving it to Nexorious: a Storefront sign-in, to make or renew a Connection or to add a sign-in to one (Steam's store sign-in), or, for Battle.net, the Handed-over library, which starts a Sync. The user starts it and approves it each time.
 _Avoid_: capture, import, sync
 
 **Handed-over library**:
-The games of a Storefront account as the user's own browser read them and gave them to Nexorious, for a Storefront Nexorious may not connect to (Battle.net, ADR 0027). A Sync of such a Storefront runs on one and starts only when one is handed over. It holds no sign-in, so it is not a Handoff.
+The games of a Storefront account as the user's own browser read them and gave them to Nexorious, for a Storefront Nexorious may not connect to (Battle.net, ADR 0027). A Sync of such a Storefront runs on one and starts only when one is handed over: by a Handoff, or pasted by the user. It holds no sign-in.
 _Avoid_: upload, import, paste (one way of handing it over)
 
 **Pairing**:
