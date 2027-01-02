@@ -76,11 +76,11 @@ _Avoid_: changes (the table), changelog (the app's release notes)
 ## Storefront sync
 
 **Sync**:
-A Job that brings the library of one connected Storefront into the Collection, Acquiring the Games found there. It runs on the Storefront's schedule or when the user asks.
+A Job that brings the library of one Storefront into the Collection, Acquiring the Games found there. It runs on a connected Storefront's schedule or when the user asks. A Battle.net Sync has no Connection: it runs only on a library the user's browser hands over (ADR 0027).
 _Avoid_: service (the Storefront you connect), refresh, import (a one-off from a file)
 
 **Connection**:
-A user's stored sign-in to a Storefront, made when the user connects it. A Sync needs one; disconnecting removes it.
+A user's stored sign-in to a Storefront, made when the user connects it. A Sync needs one, except Battle.net's; disconnecting removes it.
 _Avoid_: credentials (what a Connection stores), account, integration
 
 **Browser helper**:
@@ -90,6 +90,10 @@ _Avoid_: extension, add-on, plugin (in user-facing text)
 **Handoff**:
 One round of the Browser helper getting a Storefront sign-in from the browser and giving it to Nexorious to make or renew a Connection, or to add a sign-in to one (Steam's store sign-in). The user starts it and approves it each time.
 _Avoid_: capture, import, sync
+
+**Handed-over library**:
+The games of a Storefront account as the user's own browser read them and gave them to Nexorious, for a Storefront Nexorious may not connect to (Battle.net, ADR 0027). A Sync of such a Storefront runs on one and starts only when one is handed over. It holds no sign-in, so it is not a Handoff.
+_Avoid_: upload, import, paste (one way of handing it over)
 
 **Pairing**:
 The user telling the Browser helper which Nexorious may ask it for Handoffs.

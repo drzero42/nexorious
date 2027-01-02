@@ -11,6 +11,7 @@ export const helpLinks = {
   userGuide: '/help/user/',
   adminGuide: '/help/admin/',
   browserHelper: '/help/user/browser-helper/',
+  battleNetSync: '/help/user/sync/#syncing-battlenet',
   helpAndFeedback: '/help/user/help-and-feedback/',
   databaseRoleWarning: '/help/admin/database-role/#fixing-the-database-role-warning',
 } as const;

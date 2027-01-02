@@ -235,10 +235,15 @@ var ErrNotConnected = errors.New("storefront: not connected")
 // CanSync reports whether a sync of the user's storefront may start. With no
 // sign-in stored it returns ErrNotConnected. A stored sign-in a sync flagged,
 // or one that does not decrypt, may sync: the failed sync is how the user is
-// told. Any other error is a database failure.
+// told. A storefront that has no Connection returns ErrHandedOver: its sync
+// starts from a hand-over (HandOverBattleNet). Any other error is a database
+// failure.
 func (c *Connections) CanSync(ctx context.Context, userID, storefront string) error {
 	if !Known(storefront) {
 		return fmt.Errorf("can sync: unknown storefront: %s", storefront)
+	}
+	if HandedOver(storefront) {
+		return ErrHandedOver
 	}
 	connected, err := c.stored(ctx, userID, storefront)
 	if err != nil {

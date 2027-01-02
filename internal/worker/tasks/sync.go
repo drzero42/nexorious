@@ -210,6 +210,9 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		// to exactly the one loaded above (none, when it is NULL).
 		return w.failCredentials(ctx, rj, cfg.CredentialsError, &CredentialsErrorFor{Credentials: cfg.StorefrontCredentials, Err: err})
 	}
+	if errors.Is(err, storefront.ErrNoHandedOverLibrary) {
+		return w.fail(ctx, rj, jobfailure.HandedOverLibraryMissing, nil)
+	}
 	if err != nil {
 		return w.fail(ctx, rj, jobfailure.Raw(err.Error()), nil)
 	}
@@ -344,7 +347,10 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		return ctx.Err()
 	}
 
-	if sweeps(p.Storefront) && extrasKnown {
+	// An adapter that read what it knows to be part of the library (a
+	// hand-over with a list missing) adds and updates, and removes nothing.
+	partial, _ := adapter.(storefrontadapter.PartialLibrary)
+	if sweeps(p.Storefront) && extrasKnown && (partial == nil || !partial.PartialLibrary()) {
 		w.sweep(ctx, p, fetchedIDs, seenPlatforms)
 	}
 

@@ -115,7 +115,7 @@ func TestAdapterFactory_BindsStoresToLoadedSignIn(t *testing.T) {
 }
 
 // A missing, undecryptable or undecodable sign-in is a credentials failure
-// for every storefront, and so is a Humble Bundle sign-in of the old shape
+// for every storefront with a Connection, and so is a Humble Bundle sign-in of the old shape
 // once the sync fetches; an unknown storefront is not.
 func TestAdapterFactory_UnusableSignIn(t *testing.T) {
 	enc := testEncrypter(t)
@@ -126,6 +126,9 @@ func TestAdapterFactory_UnusableSignIn(t *testing.T) {
 	}
 	garbage := "enc:v1:not-a-ciphertext"
 	for _, d := range definitions {
+		if d.handedOver != nil {
+			continue // no sign-in: TestBattleNetAdapter_NoLibraryIsNotACredentialsFailure
+		}
 		for name, creds := range map[string]*string{"none": nil, "undecryptable": &garbage, "undecodable": &notJSON} {
 			t.Run(d.slug+"/"+name, func(t *testing.T) {
 				_, err := factory(context.Background(), d.slug, models.UserSyncConfig{UserID: "u1", StorefrontCredentials: creds})

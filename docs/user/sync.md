@@ -7,7 +7,7 @@ sidebar:
 
 Sync is what makes Nexorious worth running if your games are spread across several stores: connect an account once and your purchases there show up in your library automatically, enriched with IGDB metadata. Each person connects their own accounts — your credentials are yours and are stored encrypted on the server.
 
-The **Sync** page shows a card for each supported storefront — **Steam**, **Epic Games Store**, **PlayStation Store**, **GOG**, **Humble Bundle**, **Amazon Games**, **itch.io**, **Microsoft Store (Xbox)**, and **Nintendo eShop** — with its connection status, when it last synced, and how many games are waiting for your attention.
+The **Sync** page shows a card for each supported storefront — **Steam**, **Epic Games Store**, **PlayStation Store**, **GOG**, **Humble Bundle**, **Amazon Games**, **itch.io**, **Microsoft Store (Xbox)**, and **Nintendo eShop** — with its connection status, when it last synced, and how many games are waiting for your attention. **Battle.net** has a card too, but no connection: see [Syncing Battle.net](#syncing-battlenet).
 
 ## Connecting a storefront
 
@@ -111,9 +111,33 @@ A Humble Bundle sync brings in the games you can download from Humble itself, fo
 - **Ebooks, soundtracks and videos are left out**, and so are a few things Humble lists like games that are not, such as asset packs.
 - **A game that leaves your library on Humble is not noticed yet.** Humble is still moving older purchases to its new site, so Nexorious does not treat a game Humble stops listing as removed. This goes for the Vault too.
 
+## Syncing Battle.net
+
+Battle.net is the one storefront you do not connect. Nexorious stores no Battle.net sign-in and never signs in to Battle.net. Your own browser reads your games, and you hand them to Nexorious.
+
+Blizzard's licence agreement is the reason: it forbids other software from connecting to Battle.net and collecting its data. A stored sign-in would have the Nexorious server sign in as you, by itself, for as long as the connection exists. Handing the games over keeps Nexorious away from Battle.net: your browser opens two pages you can open by hand, when you ask. The agreement does not expressly allow that either, so it is your choice to use it.
+
+To sync, open **Battle.net** on the **Sync** page:
+
+1. Sign in at [account.battle.net](https://account.battle.net/).
+2. Open the two pages the card links to. Each shows a block of text. Copy all of it and paste it into the matching box. Firefox shows such a page as a list: choose **Raw Data** above it first, then copy.
+3. Choose **Sync Battle.net**.
+
+What to expect:
+
+- **It never syncs by itself.** There is no schedule and no **Sync Now**. Sync it again when you have bought something, or now and then to notice a game that is gone.
+- **Every game is marked as owned**, on PC (Windows), without playtime. That includes a game you have through Game Pass, which Battle.net does not tell apart from one you bought, and World of Warcraft when your subscription or game time has run out.
+- **Trials, betas, demos and test realms are left out.**
+- **A game with several game accounts is one game.** World of Warcraft has an account per region; it is brought in once.
+- **CD keys are dropped.** The classic games page lists the keys of your older games. Nexorious reads only the games' names from what you paste, and stores and logs nothing else.
+- **Paste both pages to have removed games noticed.** With one page, games are added and updated, and none is [marked as removed](#when-a-store-stops-listing-a-game).
+- **Free-to-play games you have never played may be missing.** Battle.net lists them only once you have an account for them.
+
+If a box is refused, the page you copied was not the list: you were signed out, the text was cut off, or Firefox showed it as a list and you did not choose **Raw Data**. Sign in, open the page again and copy all of it.
+
 ## Sync schedule and running it manually
 
-For each storefront you can choose how often it syncs — manually only, or hourly, daily, or weekly. Whatever the schedule, **Sync Now** runs it on demand. The storefront's page shows the last sync time and the progress of a running one. If a scheduled sync fails, Nexorious tries again after 15 minutes, then waits twice as long after each further failure, but never longer than the schedule itself. You get one **Sync failed** notification when a storefront starts failing, not one per attempt; the next failure after a successful sync notifies again. When a storefront that sent **Sync failed** syncs successfully again, you get a **Sync working again** notification.
+For each storefront you connect, you can choose how often it syncs — manually only, or hourly, daily, or weekly. Whatever the schedule, **Sync Now** runs it on demand. The storefront's page shows the last sync time and the progress of a running one. If a scheduled sync fails, Nexorious tries again after 15 minutes, then waits twice as long after each further failure, but never longer than the schedule itself. You get one **Sync failed** notification when a storefront starts failing, not one per attempt; the next failure after a successful sync notifies again. When a storefront that sent **Sync failed** syncs successfully again, you get a **Sync working again** notification.
 
 ## When a store stops listing a game
 

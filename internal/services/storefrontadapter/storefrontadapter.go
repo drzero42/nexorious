@@ -95,6 +95,16 @@ type ExtraLister interface {
 	GetOwnedExtras(ctx context.Context) ([]OwnedExtra, error)
 }
 
+// PartialLibrary is the optional interface of an Adapter that can read a
+// library it knows to be only part of the account's (a handed-over Battle.net
+// library with one of its two lists missing). When PartialLibrary reports
+// true after GetLibrary, the sync adds and updates the games it read and
+// marks none removed. It differs from IncompleteLibraryError, which fails the
+// sync.
+type PartialLibrary interface {
+	PartialLibrary() bool
+}
+
 // ErrCredentials is returned by an adapter when credentials are invalid,
 // expired, or cannot be decrypted. DispatchSyncWorker marks the job failed on this error.
 var ErrCredentials = errors.New("credentials error")

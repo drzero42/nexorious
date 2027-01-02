@@ -436,6 +436,19 @@
       "helpBody": "The button's link is meant for Nintendo's phone app, so a browser cannot open it. It holds a one-time code that Nexorious exchanges for a sign-in to your Nintendo Account, which it uses only to read the game cards of your digital games. With the Browser helper, choose <strong>$t(browserHelper.getSignIn)</strong> instead and click the button: the helper takes its link for you.",
       "expiry": "<strong>Note:</strong> The link works once. If it does not work, choose “Start a new sign-in”.",
       "startNew": "Start a new sign-in"
+    },
+    "battleNet": {
+      "title": "Sync {{service}}",
+      "description": "Battle.net has no connection. Your own browser reads your games and you hand them to Nexorious, which never signs in to Battle.net. So it never syncs by itself: come back here when your library has changed.",
+      "why": "Why Battle.net is different",
+      "signIn": "Sign in at <anchor>account.battle.net <icon /></anchor>.",
+      "openGamesAndSubs": "Open the <anchor>games and subscriptions page <icon /></anchor>, copy all of the text it shows and paste it in the first box. In Firefox, choose <strong>Raw Data</strong> above the list first.",
+      "openClassicGames": "Open the <anchor>classic games page <icon /></anchor> and paste its text in the second box. It lists your CD keys; Nexorious drops them and stores only the games' names.",
+      "gamesAndSubsLabel": "Games and subscriptions",
+      "classicGamesLabel": "Classic games",
+      "bothNote": "Paste both pages so the sync can notice a game that left your account. With one page, games are added and updated, and none is marked removed.",
+      "nothingPasted": "Paste the text of at least one of the two pages.",
+      "sync": "Sync {{service}}"
     }
   },
   "overview": {
@@ -461,7 +474,8 @@
     "signInError": "Sign-in error",
     "notConnected": "Not connected",
     "syncing": "Syncing...",
-    "syncNow": "Sync Now"
+    "syncNow": "Sync Now",
+    "handOver": "Sync from your browser"
   },
   "storefront": {
     "pageTitle": "{{name}} Sync | Nexorious",

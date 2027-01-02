@@ -27,9 +27,10 @@ Markers used below:
 **Recommendation: no Battle.net Connection.** Nexorious stores no Battle.net sign-in and
 never connects to Battle.net. The user's own signed-in browser reads the two account-website
 lists when the user asks for a sync, and hands the games to Nexorious: the Browser helper
-does it in one step, and pasting the two JSON pages is the fallback without it. The design is
-in [#2285](https://github.com/drzero42/nexorious/issues/2285) (the Sync) and
-[#1920](https://github.com/drzero42/nexorious/issues/1920) (the helper's part).
+does it in one step, and pasting the two JSON pages is the fallback without it. The decision
+is recorded in
+[ADR 0027](../adr/0027-a-battle-net-sync-has-no-connection.md); the helper's part is
+[#1920](https://github.com/drzero42/nexorious/issues/1920).
 
 Why not a stored sign-in like the other Storefronts:
 

@@ -43,6 +43,11 @@ type definition struct {
 	// adapter builds the library adapter from a decrypted stored sign-in.
 	// It returns ErrCredentials when the sign-in does not decode.
 	adapter func(s *signIn) (storefrontadapter.Adapter, error)
+	// handedOver builds the library adapter of a storefront that has no
+	// Connection, from the library the user's browser handed over
+	// (UserSyncConfig.HandedOverLibrary). Such a storefront has no adapter and
+	// stores no sign-in: its sync starts only from a hand-over (ADR 0027).
+	handedOver func(library json.RawMessage) (storefrontadapter.Adapter, error)
 	// account decodes the account's display name from a decrypted stored
 	// sign-in; nil for a storefront that stores none.
 	account func(plain []byte) (string, error)
@@ -73,6 +78,7 @@ var definitions = []definition{
 	{slug: "itch-io", adapter: itchIOAdapter, account: itchIOAccount, storeLinks: &storeLinks{url: itchIOStoreURL}, igdbSource: igdb.SourceItchIO},
 	{slug: "microsoft-store", adapter: microsoftStoreAdapter, account: microsoftStoreAccount, storeLinks: &storeLinks{url: microsoftStoreURL}, igdbSource: igdb.SourceMicrosoftStore},
 	{slug: "nintendo-eshop", adapter: nintendoEShopAdapter},
+	{slug: battleNet, handedOver: battleNetAdapter},
 }
 
 func lookup(storefront string) (definition, bool) {
@@ -97,6 +103,14 @@ func Slugs() []string {
 func Known(slug string) bool {
 	_, ok := lookup(slug)
 	return ok
+}
+
+// HandedOver reports whether the storefront has no Connection: its sync reads
+// a library the user's browser handed over, and starts only from a hand-over
+// (Battle.net, ADR 0027). It is never connected, disconnected or scheduled.
+func HandedOver(slug string) bool {
+	d, _ := lookup(slug)
+	return d.handedOver != nil
 }
 
 // IGDBSource returns the IGDB external game source of the storefront's IGDB
@@ -137,6 +151,13 @@ func (c *Connections) AdapterFactory() AdapterFactory {
 		def, ok := lookup(storefront)
 		if !ok {
 			return nil, fmt.Errorf("unknown storefront: %s", storefront)
+		}
+		if def.handedOver != nil {
+			// Not a credentials failure: there is no sign-in to replace.
+			if len(cfg.HandedOverLibrary) == 0 {
+				return nil, ErrNoHandedOverLibrary
+			}
+			return def.handedOver(cfg.HandedOverLibrary)
 		}
 		if cfg.StorefrontCredentials == nil {
 			return nil, storefrontadapter.ErrCredentials

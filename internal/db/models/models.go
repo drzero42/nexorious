@@ -275,8 +275,12 @@ type UserSyncConfig struct {
 	LastSyncedAt          *time.Time         `bun:"last_synced_at"          json:"last_synced_at"`
 	LastFetchedAt         *time.Time         `bun:"last_fetched_at"         json:"-"`
 	CredentialsError      bool               `bun:"credentials_error"       json:"-"`
-	CreatedAt             time.Time          `bun:"created_at,nullzero,notnull"      json:"created_at"`
-	UpdatedAt             time.Time          `bun:"updated_at,nullzero,notnull"      json:"updated_at"`
+	// HandedOverLibrary is the library the user's browser handed over, for a
+	// storefront whose sync has no Connection; NULL otherwise, and once the
+	// sync it started has read it. Only internal/storefront writes it.
+	HandedOverLibrary json.RawMessage `bun:"handed_over_library,type:jsonb,nullzero" json:"-"`
+	CreatedAt         time.Time       `bun:"created_at,nullzero,notnull"      json:"created_at"`
+	UpdatedAt         time.Time       `bun:"updated_at,nullzero,notnull"      json:"updated_at"`
 }
 
 // OwnedExtra mirrors the owned_extras table: one Owned extra a storefront

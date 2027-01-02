@@ -51,6 +51,17 @@
 // disconnect, best effort: DisconnectAmazonGames signs the removed sign-in's
 // device out of Amazon in the background.
 //
+// Battle.net is in the registry without a Connection (battle_net.go, ADR
+// 0027): Blizzard's EULA forbids Nexorious from connecting to it, so its sync
+// reads a library the user's browser handed over. HandOverBattleNet reduces
+// the two handed-over texts to the games' ids and titles and stores them in
+// handed_over_library, where they wait for the sync that the hand-over
+// starts; RecordFetch removes them once that sync has read them. HandedOver
+// names such a storefront. It has no sign-in to store, flag or schedule:
+// CanSync answers ErrHandedOver, Schedulable never returns it, and its
+// adapter is built from the waiting library, with ErrNoHandedOverLibrary, not
+// a credentials failure, when there is none.
+//
 // Steam's Connection may hold a second, optional sign-in, the store sign-in
 // (steam_store.go, #2081): the refresh token its Owned extras are read with.
 // AddSteamStoreSignIn verifies it, requires the connected Steam account, and
