@@ -77,6 +77,9 @@ var (
 	// storefrontadapter.ErrSiteChanged in a Humble Bundle sync: Humble
 	// changed its site, and the sync cannot work until Nexorious is updated.
 	HumbleSiteChanged = define("humble_site_changed")
+	// storefrontadapter.ErrRateLimited in a Humble Bundle sync: Humble kept
+	// rate-limiting the sync for as long as it waits.
+	HumbleRateLimited = define("humble_rate_limited")
 	// storefrontadapter.ErrSiteChanged in a Nintendo eShop sync: Nintendo no
 	// longer accepts the API key Nexorious ships for its card list (error
 	// 5202), and the sync cannot work until Nexorious is updated.

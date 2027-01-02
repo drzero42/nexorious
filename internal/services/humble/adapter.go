@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 
+	gohumble "github.com/drzero42/go-humblebundle"
+
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
@@ -46,16 +48,24 @@ var notGameBlocklist = map[string]bool{
 	"broken_sword_1_games_design_documents_SY433": true,
 }
 
-// Adapter wraps a Humble client with a session cookie and implements
+// library is what the adapter reads of Humble: go-humblebundle's client.
+type library interface {
+	// Purchased returns every item of the Purchased list.
+	Purchased(ctx context.Context, sessionCookie string) ([]gohumble.Item, error)
+	// Purchase returns the purchase an item came with, with its downloads.
+	Purchase(ctx context.Context, sessionCookie, productEntitlementID string) (*gohumble.Purchase, error)
+}
+
+// Adapter reads a Humble library with a session cookie and implements
 // storefrontadapter.Adapter.
 type Adapter struct {
-	client *Client
-	cookie string
+	library library
+	cookie  string
 }
 
 // NewAdapter returns a storefrontadapter.Adapter for Humble Bundle.
 func NewAdapter(client *Client, cookie string) storefrontadapter.Adapter {
-	return &Adapter{client: client, cookie: cookie}
+	return &Adapter{library: client.api, cookie: cookie}
 }
 
 // GetLibrary reads the whole library before it yields anything: the list,
@@ -68,11 +78,8 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		batchSize = 10
 	}
 	games, err := a.readGames(ctx)
-	if errors.Is(err, ErrCredentials) || errors.Is(err, ErrCookieFormat) {
-		return fmt.Errorf("%w: %w", storefrontadapter.ErrCredentials, err)
-	}
 	if err != nil {
-		return err
+		return syncFailure(err)
 	}
 	for start := 0; start < len(games); start += batchSize {
 		// A fresh slice per batch, so the worker can retain the one it gets.
@@ -83,6 +90,24 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	return nil
 }
 
+// syncFailure is the error of a sync that could not read the library: a
+// credentials failure for a session Humble rejects or a cookie of the wrong
+// form, a changed site or a rate limit as the sync worker knows them, and err
+// otherwise. A cancelled sync fails with the context's error alone.
+func syncFailure(err error) error {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return err
+	case errors.Is(err, ErrCredentials), errors.Is(err, ErrCookieFormat):
+		return fmt.Errorf("%w: %w", storefrontadapter.ErrCredentials, err)
+	case errors.Is(err, gohumble.ErrSiteChanged):
+		return fmt.Errorf("humble: Humble Bundle's site has changed and the library cannot be read: %w: %w", storefrontadapter.ErrSiteChanged, err)
+	case errors.Is(err, gohumble.ErrRateLimited):
+		return fmt.Errorf("%w: %w", storefrontadapter.ErrRateLimited, err)
+	}
+	return err
+}
+
 func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGameEntry, error) {
 	// A stored sign-in from before Humble moved its login is refused here,
 	// without calling Humble.
@@ -90,16 +115,12 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 	if err != nil {
 		return nil, err
 	}
-	actionID, err := a.client.listActionID(ctx, cookie)
-	if err != nil {
-		return nil, err
-	}
-	items, err := a.client.listLibrary(ctx, cookie, actionID)
+	items, err := a.library.Purchased(ctx, cookie)
 	if err != nil {
 		return nil, err
 	}
 
-	drmFree := make(map[string]listItem)
+	drmFree := make(map[string]gohumble.Item)
 	var purchaseIDs []string
 	for _, item := range items {
 		if item.Type != drmFreeType {
@@ -116,7 +137,7 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 	var games []storefrontadapter.ExternalGameEntry
 	index := make(map[string]int) // contentId → its entry in games
 	for _, purchaseID := range purchaseIDs {
-		purchase, err := a.client.readPurchase(ctx, cookie, purchaseID)
+		purchase, err := a.library.Purchase(ctx, cookie, purchaseID)
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +161,7 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 			index[item.ContentID] = len(games)
 			games = append(games, storefrontadapter.ExternalGameEntry{
 				ExternalID:      item.ContentID,
-				Title:           string(item.Title),
+				Title:           item.Title,
 				Platforms:       platforms,
 				OwnershipStatus: enum.OwnershipOwned,
 			})
@@ -152,11 +173,11 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 // gamePlatformsOf returns the platform slugs of ent's game downloads: those
 // whose platform is in gamePlatforms with a file to download. An entitlement
 // with none is not a game.
-func gamePlatformsOf(ent entitlement) []string {
+func gamePlatformsOf(ent gohumble.Entitlement) []string {
 	var slugs []string
 	for _, d := range ent.Downloads {
 		slug, ok := gamePlatforms[d.Platform]
-		if !ok || len(d.DownloadStruct) == 0 || d.DownloadStruct[0].URL.Web == "" {
+		if !ok || len(d.Files) == 0 || d.Files[0].Web == "" {
 			continue
 		}
 		if !slices.Contains(slugs, slug) {
