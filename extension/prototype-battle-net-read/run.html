@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>PROTOTYPE: Battle.net in-page read</title>
+<body style="font: 14px sans-serif; max-width: 860px; margin: 24px auto">
+  <h1>PROTOTYPE: Battle.net in-page read</h1>
+  <p>
+    Throwaway code for #1687. It opens <code>account.battle.net/overview</code> in a tab, waits until you are signed
+    in, reads the two lists from inside that page, closes the tab and shows what came back. Nothing leaves this
+    browser. The log shows shapes, title ids, game names and statuses only: no account names, ids, CD keys or cookies.
+  </p>
+  <p>
+    <button id="run">Run</button>
+    <button id="copy">Copy log</button>
+    <label><input type="checkbox" id="keep" /> Keep the Battle.net tab open afterwards</label>
+  </p>
+  <pre id="log" style="background: #111; color: #ddd; padding: 12px; white-space: pre-wrap; min-height: 240px"></pre>
+  <script src="run.js"></script>
+</body>

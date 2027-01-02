@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "PROTOTYPE Battle.net read (throw away)",
+  "description": "Throwaway prototype for #1687. Not the Nexorious Browser helper.",
+  "version": "0.0.1",
+  "incognito": "not_allowed",
+  "action": {
+    "default_title": "PROTOTYPE: Battle.net read",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["activeTab", "cookies", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "prototype-battle-net-read@nexorious.org",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["websiteContent"] }
+    }
+  }
+}
