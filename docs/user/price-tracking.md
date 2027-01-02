@@ -168,4 +168,4 @@ These have nothing to price:
 - **Physical**, **Telltale Games** and **Amazon Games**
 - **Stadia Store**, **Ouya Store**, **BlackBerry World** and **Zeebo**, which have closed
 
-These aren't followed yet, and may never be: Apple App Store, Battle.net, GamersGate, Google Play Store, Meta Horizon Store, Origin/EA App, Playdate Catalog and UPlay.
+These aren't followed yet, and may never be: Apple App Store, Battle.net, GamersGate, Google Play Store, Meta Horizon Store, Origin/EA App, Playdate Catalog, Rockstar Store and UPlay.

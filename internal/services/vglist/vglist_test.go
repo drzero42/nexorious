@@ -411,6 +411,36 @@ func TestStore_BattleNetSpellings(t *testing.T) {
 	}
 }
 
+func TestStore_RockstarSpellings(t *testing.T) {
+	for _, name := range []string{"Rockstar", "ROCKSTAR", "Rockstar Store", "rockstar store", "Rockstar Games", "rockstar GAMES", "Rockstar Games Launcher", "ROCKSTAR GAMES LAUNCHER"} {
+		g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"Windows"}],"stores":[{"name":"`+name+`"}]}`)
+		if sf, ok := platMap(g)["pc-windows"]; !ok || sf == nil || *sf != "rockstar-store" {
+			t.Errorf("%q: pc-windows storefront = %v, want rockstar-store", name, sf)
+		}
+		if g.PersonalNotes != nil {
+			t.Errorf("%q: unexpected note %q", name, *g.PersonalNotes)
+		}
+	}
+}
+
+// Rockstar Store sells for Windows only (#2267), so an entry with no Windows
+// platform keeps its own and gets a Windows copy beside it.
+func TestStore_RockstarWithoutWindows(t *testing.T) {
+	for label, slug := range map[string]string{"PlayStation 4": "playstation-4", "macOS": "mac"} {
+		g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"`+label+`"}],"stores":[{"name":"Rockstar"}]}`)
+		m := platMap(g)
+		if len(m) != 2 {
+			t.Errorf("%s: platforms = %v, want %s and pc-windows", label, m, slug)
+		}
+		if sf, ok := m[slug]; !ok || sf != nil {
+			t.Errorf("%s: %s storefront = %v (present %v), want none", label, slug, sf, ok)
+		}
+		if sf := m["pc-windows"]; sf == nil || *sf != "rockstar-store" {
+			t.Errorf("%s: pc-windows storefront = %v, want rockstar-store", label, sf)
+		}
+	}
+}
+
 func TestStore_BarePlatformWhenNoStore(t *testing.T) {
 	g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"Nintendo Switch"}],"stores":[]}`)
 	m := platMap(g)
