@@ -7,7 +7,7 @@ import { forgetBrowserHelper, useBrowserHelper } from './presence';
 
 /**
  * Where a card's Handoff is: none running, the helper's approval window open,
- * or the Storefront tab open and the helper waiting for a sign-in.
+ * or the Storefront tab open and the helper waiting for what it hands over.
  */
 type HandoffPhase = 'idle' | 'approving' | 'waiting';
 

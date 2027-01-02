@@ -101,10 +101,16 @@ export function BattleNetHandOverCard({ isSyncing }: { isSyncing: boolean }) {
         toast.error(t('browserHelper.gamesFailed'));
         return;
       }
-      // Nothing was pasted, so a refusal belongs to no box.
-      startSync(lists).catch((err: unknown) =>
-        toast.error(errorText(err, t('storefront.syncStartFailed'))),
-      );
+      // Nothing was pasted: a refused list belongs to no box, and its error
+      // tells how to paste, so the Handoff's own line is shown instead.
+      startSync(lists).catch((err: unknown) => {
+        const refusedList = err instanceof ApiErrorException && err.code && FIELD_BY_CODE[err.code];
+        toast.error(
+          refusedList
+            ? t('browserHelper.gamesFailed')
+            : errorText(err, t('storefront.syncStartFailed')),
+        );
+      });
     });
 
   const onSubmit = async (data: HandOverForm) => {

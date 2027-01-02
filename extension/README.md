@@ -75,7 +75,7 @@ earlier version) answers no Handoff, but the options page still lists it so it c
 A paired Nexorious page asks for a Handoff over `window.postMessage` (`src/protocol.js`). The
 helper asks the user in its approval window, and the first Handoff for a Storefront also asks the
 browser for that Storefront's host permission. It then opens the Storefront in a new tab (in
-Firefox, in the requesting tab's container), waits until the Storefront's rule finds the sign-in,
+Firefox, in the requesting tab's container), waits until the Storefront's rule finds what it hands over,
 closes the tab and hands the value to the page. A rule can also answer that the Storefront gave it
 nothing it can hand over, which ends the Handoff as failed. Closing the approval window declines, and closing
 the Storefront tab cancels. Firefox for Android has no windows: the approval opens as a tab,

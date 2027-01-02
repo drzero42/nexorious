@@ -190,8 +190,40 @@ describe('BattleNetHandOverCard with the Browser helper', () => {
 
     helper.value(handedOver);
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('A sync is already running. Wait for it to finish.'),
+    );
     expect(screen.getByLabelText('Classic games')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('does not tell a user who pasted nothing how to paste, when the server refuses a list', async () => {
+    stubHandOver(
+      vi
+        .fn()
+        .mockRejectedValue(
+          new ApiErrorException(
+            'server-written sentence',
+            400,
+            undefined,
+            'battle_net_games_and_subs_invalid',
+          ),
+        ),
+    );
+    helper = fakeBrowserHelper({ storefronts: ['battle-net'] });
+    render(<BattleNetHandOverCard isSyncing={false} />);
+    await userEvent.click(await screen.findByRole('button', getGames));
+
+    helper.value(handedOver);
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'The Browser helper could not read your list of games. Try again, or paste the two pages below.',
+      ),
+    );
+    expect(screen.getByLabelText('Games and subscriptions')).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
   });
 
   it('cannot start a Handoff while a sync runs', async () => {
