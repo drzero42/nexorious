@@ -189,14 +189,20 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 	}
 
 	// A Vault game has no contentId: the id of its entitlement is the game's
-	// short name, which is what a contentId is. A Vault item has no type, so
-	// the platforms and the blocklist alone say whether it is a game.
+	// short name. It is taken for the contentId the same game has when
+	// bought, which nobody has seen: no account at hand has a game both
+	// bought and in the Vault. If the two differ, such a game is two External
+	// games of one storefront, and its Copy is owned all the same. A Vault
+	// item has no type, so the platforms and the blocklist alone say whether
+	// it is a game.
 	for _, item := range vault.Items {
 		for _, ent := range item.Entitlements.Downloads {
 			if ent.ID == "" || notGameBlocklist[ent.ID] {
 				continue
 			}
-			if _, bought := index[ent.ID]; bought {
+			// Bought, or already taken from the Vault: the game is yielded
+			// once, and a bought one stays owned.
+			if _, seen := index[ent.ID]; seen {
 				continue
 			}
 			platforms := gamePlatformsOf(ent)

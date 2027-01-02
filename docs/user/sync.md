@@ -117,7 +117,7 @@ For each storefront you can choose how often it syncs — manually only, or hour
 
 ## When a store stops listing a game
 
-A game a store no longer lists for your account stays in your library. The sync that notices lists it under **Removed from storefront**. A game you had through a subscription is then marked as no longer owned, since you can no longer play it, unless the store still lists it for you in another way, such as a copy you bought. If the store lists it again, as after you renew a membership, the next sync marks it as a subscription game again. A game you own, borrowed or rented is left as it is.
+A game a store no longer lists for your account stays in your library. The sync that notices lists it under **Removed from storefront**. A game you had through a subscription is then marked as no longer owned, since you can no longer play it, unless the store still lists it for you in another way, such as a copy you bought. If the store lists it again, as after you renew a membership, the next sync marks it as a subscription game again. A game you own, borrowed or rented is left as it is. Humble Bundle is the exception for now: a sync [does not notice](#what-a-humble-bundle-sync-brings-in) a game Humble stops listing.
 
 ## Reviewing matches
 
