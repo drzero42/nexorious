@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.122.0 (2027-01-02)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: sync Amazon Games without nile by @drzero42 in https://github.com/drzero42/nexorious/pull/2255
+### Features
+* feat: change a cover with a small pencil on it by @drzero42 in https://github.com/drzero42/nexorious/pull/2261
+* feat: build the container image on distroless, with only the server in it by @drzero42 in https://github.com/drzero42/nexorious/pull/2262
+* feat: sync Humble Bundle through go-humblebundle by @drzero42 in https://github.com/drzero42/nexorious/pull/2274
+* feat: a subscription game the storefront stops listing becomes no longer owned by @drzero42 in https://github.com/drzero42/nexorious/pull/2276
+* feat: allow MQTT notification channels again by @drzero42 in https://github.com/drzero42/nexorious/pull/2277
+* feat: add Rockstar Store as a manual storefront by @drzero42 in https://github.com/drzero42/nexorious/pull/2278
+* feat: sync the Humble Bundle Vault by @drzero42 in https://github.com/drzero42/nexorious/pull/2280
+* feat: show UPlay as Ubisoft Connect and Origin/EA App as EA app by @drzero42 in https://github.com/drzero42/nexorious/pull/2282
+### Bug fixes
+* fix: accept one restore upload at a time by @drzero42 in https://github.com/drzero42/nexorious/pull/2252
+* fix: stop saying a stopped Epic sync keeps its progress by @drzero42 in https://github.com/drzero42/nexorious/pull/2257
+* fix: save a changed platform of a copy on the edit page by @drzero42 in https://github.com/drzero42/nexorious/pull/2281
+### Dependencies
+* fix(deps): update module github.com/jackc/pgx/v5 to v5.14.1 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2241
+* fix(deps): update module github.com/nicholas-fedor/shoutrrr to v0.29.0 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2270
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.121.0...v0.122.0
+
 ## 0.121.0 (2026-12-30)
 
 ### Summary
