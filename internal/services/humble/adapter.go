@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	gohumble "github.com/drzero42/go-humblebundle"
 
@@ -54,7 +55,13 @@ type library interface {
 	Purchased(ctx context.Context, sessionCookie string) ([]gohumble.Item, error)
 	// Purchase returns the purchase an item came with, with its downloads.
 	Purchase(ctx context.Context, sessionCookie, productEntitlementID string) (*gohumble.Purchase, error)
+	// Vault returns the Vault of a Humble Choice membership, which a player
+	// without one has no tab for and nothing in.
+	Vault(ctx context.Context, sessionCookie string) (*gohumble.Vault, error)
 }
+
+// vaultTitleSuffix ends the title of every game in the Vault.
+const vaultTitleSuffix = " (subscriber_vault)"
 
 // Adapter reads a Humble library with a session cookie and implements
 // storefrontadapter.Adapter.
@@ -69,10 +76,12 @@ func NewAdapter(client *Client, cookie string) storefrontadapter.Adapter {
 }
 
 // GetLibrary reads the whole library before it yields anything: the list,
-// then the detail page of every purchase with a DRM-free entitlement. Any
-// request that fails fails the sync, so a sync never sees part of what Humble
-// lists. A game bought in several purchases is yielded once, with the union of
-// its platforms.
+// the Vault, then the detail page of every purchase with a DRM-free
+// entitlement. Any request that fails fails the sync, so a sync never sees
+// part of what Humble lists. A game bought in several purchases is yielded
+// once, with the union of its platforms. The Vault's games follow the bought
+// ones as subscription games; one that was also bought is yielded once, as
+// the owned game.
 func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	if batchSize <= 0 {
 		batchSize = 10
@@ -120,6 +129,17 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 		return nil, err
 	}
 
+	vault, err := a.library.Vault(ctx, cookie)
+	if err != nil {
+		return nil, err
+	}
+	// A member's Vault has games, and a player without a membership has no
+	// Vault tab. A tab with nothing in it is neither: it is not taken for an
+	// empty Vault, which would say every Vault game is gone.
+	if vault.TabVisible && len(vault.Items) == 0 {
+		return nil, fmt.Errorf("%w: the library page shows a Vault with no games", gohumble.ErrSiteChanged)
+	}
+
 	drmFree := make(map[string]gohumble.Item)
 	var purchaseIDs []string
 	for _, item := range items {
@@ -164,6 +184,31 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 				Title:           item.Title,
 				Platforms:       platforms,
 				OwnershipStatus: enum.OwnershipOwned,
+			})
+		}
+	}
+
+	// A Vault game has no contentId: the id of its entitlement is the game's
+	// short name, which is what a contentId is. A Vault item has no type, so
+	// the platforms and the blocklist alone say whether it is a game.
+	for _, item := range vault.Items {
+		for _, ent := range item.Entitlements.Downloads {
+			if ent.ID == "" || notGameBlocklist[ent.ID] {
+				continue
+			}
+			if _, bought := index[ent.ID]; bought {
+				continue
+			}
+			platforms := gamePlatformsOf(ent)
+			if len(platforms) == 0 {
+				continue
+			}
+			index[ent.ID] = len(games)
+			games = append(games, storefrontadapter.ExternalGameEntry{
+				ExternalID:      ent.ID,
+				Title:           strings.TrimSuffix(ent.Title, vaultTitleSuffix),
+				Platforms:       platforms,
+				OwnershipStatus: enum.OwnershipSubscription,
 			})
 		}
 	}

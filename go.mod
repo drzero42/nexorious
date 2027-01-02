@@ -10,7 +10,7 @@ require (
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/drzero42/go-amazongames v0.3.0
 	github.com/drzero42/go-epicgames v0.3.1
-	github.com/drzero42/go-humblebundle v0.1.0
+	github.com/drzero42/go-humblebundle v0.2.0
 	github.com/google/uuid v1.6.0
 	github.com/itchio/go-itchio v0.0.0-20261209203923-e8e075062c41
 	github.com/jackc/pgx/v5 v5.14.1
@@ -75,7 +75,6 @@ require (
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
-	github.com/eclipse/paho.golang v0.24.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/getlantern/context v0.0.0-20190109183933-c447772a6520 // indirect
 	github.com/getlantern/errors v1.0.1 // indirect
@@ -94,7 +93,6 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
-	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/itchio/headway v0.0.0-20200301160421-e15721f23905 // indirect

@@ -14,6 +14,12 @@
 // another store for. A game is one contentId, with the platforms of every
 // purchase it came with.
 //
+// The Vault of a Humble Choice membership is read too, from the library page.
+// Its games are subscription games, named without the Vault's title suffix;
+// one that was also bought is the owned game and no more. A Vault tab with no
+// games fails the sync as a changed site: only a player without the tab has
+// an empty Vault.
+//
 // go-humblebundle paces the requests and waits out a rate limit for a while;
 // one it could not wait out fails the sync with
 // storefrontadapter.ErrRateLimited, and an answer it cannot read, because

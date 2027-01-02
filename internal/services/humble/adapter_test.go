@@ -20,7 +20,20 @@ type fakeLibrary struct {
 	t           *testing.T
 	listErr     error            // fails Purchased
 	purchaseErr map[string]error // purchase id → what Purchase fails with
+	vault       *gohumble.Vault  // nil: the Vault of a player without a membership
+	vaultErr    error            // fails Vault
 	calls       int
+}
+
+func (f *fakeLibrary) Vault(_ context.Context, cookie string) (*gohumble.Vault, error) {
+	f.called(cookie)
+	if f.vaultErr != nil {
+		return nil, f.vaultErr
+	}
+	if f.vault == nil {
+		return &gohumble.Vault{}, nil
+	}
+	return f.vault, nil
 }
 
 func (f *fakeLibrary) Purchased(_ context.Context, cookie string) ([]gohumble.Item, error) {
@@ -180,6 +193,68 @@ func TestGetLibrary(t *testing.T) {
 	}
 }
 
+// vaultItem is a Vault game as Humble has it: a title with the Vault's
+// suffix, and one entitlement named by the game's short name.
+func vaultItem(shortName, title string, d []gohumble.Download) gohumble.VaultItem {
+	title += " (subscriber_vault)"
+	return gohumble.VaultItem{
+		ID: "vault-" + shortName, Title: title, Collection: "subscriber-vault",
+		Entitlements: gohumble.Entitlements{Downloads: []gohumble.Entitlement{{ID: shortName, Title: title, Downloads: d}}},
+	}
+}
+
+func TestGetLibrary_Vault(t *testing.T) {
+	lib := &fakeLibrary{vault: &gohumble.Vault{TabVisible: true, Items: []gohumble.VaultItem{
+		vaultItem("zodiacxx", "Zodiac XX", downloads("mac", "zodiacxx_mac.zip", "windows", "zodiacxx_win.zip")),
+		// Also bought: it stays the owned game the purchase gave.
+		vaultItem("monaco", "Monaco", downloads("windows", "Monaco-win.exe", "android", "Monaco.apk")),
+		vaultItem("yojimbrawl", "Yojimbrawl", downloads("windows", "freelives/Yojimbrawl_2016_December_9.zip")),
+		// Not games: a soundtrack, a stub with nothing to download, and the launcher.
+		vaultItem("zodiacxx_soundtrack", "Zodiac XX Soundtrack", downloads("audio", "zodiacxx_ost.zip")),
+		vaultItem("comingsoon", "Coming Soon", downloads("windows", "")),
+		vaultItem("uplayclient", "Uplay", downloads("windows", "Uplay.exe")),
+	}}}
+	games, _, err := readAll(t, lib, testCookie, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type game struct {
+		id, title, ownership string
+		platforms            []string
+	}
+	// The bought games first, then the Vault's, without the Vault's suffix.
+	want := []game{
+		{"brokensword5theserpentscurse", "Broken Sword 5", "owned", []string{"pc-windows", "mac", "pc-linux"}},
+		{"brokensword5theserpentscurse_android", "Broken Sword 5 Episode 1", "owned", []string{"android"}},
+		{"monaco", "Monaco", "owned", []string{"pc-linux", "mac", "pc-windows"}},
+		{"antichamber", "Antichamber", "owned", []string{"pc-linux", "mac", "pc-windows"}},
+		{"zodiacxx", "Zodiac XX", "subscription", []string{"mac", "pc-windows"}},
+		{"yojimbrawl", "Yojimbrawl", "subscription", []string{"pc-windows"}},
+	}
+	if len(games) != len(want) {
+		t.Fatalf("got %d games %v, want %d", len(games), games, len(want))
+	}
+	for i, w := range want {
+		g := games[i]
+		if g.ExternalID != w.id || g.Title != w.title || string(g.OwnershipStatus) != w.ownership || !slices.Equal(g.Platforms, w.platforms) {
+			t.Errorf("game %d = %s %q %s %v, want %v", i, g.ExternalID, g.Title, g.OwnershipStatus, g.Platforms, w)
+		}
+	}
+}
+
+// A Vault tab with nothing in it is not what a member's page or a
+// non-member's looks like: taking it for an empty Vault would, once a sync
+// marks what Humble stopped listing, lose a member every Vault game.
+func TestGetLibrary_AVisibleVaultWithoutGamesFailsTheSync(t *testing.T) {
+	_, batches, err := readAll(t, &fakeLibrary{vault: &gohumble.Vault{TabVisible: true}}, testCookie, 10)
+	if !errors.Is(err, storefrontadapter.ErrSiteChanged) {
+		t.Fatalf("err = %v, want %v", err, storefrontadapter.ErrSiteChanged)
+	}
+	if batches != nil {
+		t.Errorf("yielded %v before failing", batches)
+	}
+}
+
 func TestGetLibraryFailures(t *testing.T) {
 	rateLimited := &gohumble.RateLimitError{Call: "read the library list"}
 	siteChanged := fmt.Errorf("%w: the library list answer has no results", gohumble.ErrSiteChanged)
@@ -197,6 +272,9 @@ func TestGetLibraryFailures(t *testing.T) {
 		{name: "a purchase cannot be read", lib: &fakeLibrary{purchaseErr: map[string]error{classicsReturn: siteChanged}}, want: storefrontadapter.ErrSiteChanged},
 		{name: "the list is rate limited", lib: &fakeLibrary{listErr: rateLimited}, want: storefrontadapter.ErrRateLimited},
 		{name: "a purchase is rate limited", lib: &fakeLibrary{purchaseErr: map[string]error{cryengine: rateLimited}}, want: storefrontadapter.ErrRateLimited},
+		{name: "Humble rejects the session for the Vault", lib: &fakeLibrary{vaultErr: gohumble.ErrSessionRejected}, want: storefrontadapter.ErrCredentials},
+		{name: "the Vault cannot be read", lib: &fakeLibrary{vaultErr: fmt.Errorf("%w: the library page has no vaultItems", gohumble.ErrSiteChanged)}, want: storefrontadapter.ErrSiteChanged},
+		{name: "the Vault is rate limited", lib: &fakeLibrary{vaultErr: rateLimited}, want: storefrontadapter.ErrRateLimited},
 		{name: "a purchase fails", lib: &fakeLibrary{purchaseErr: map[string]error{cryengine: plain}}},
 		{name: "the sync is cancelled while rate limited", lib: &fakeLibrary{listErr: &gohumble.RateLimitError{Call: "read the library list", Cause: context.Canceled}}, want: context.Canceled},
 	} {
